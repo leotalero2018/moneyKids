@@ -17,8 +17,6 @@
 }
 .body,
 .coin,
-.armL,
-.armR,
 .dot1,
 .dot2,
 .dot3,
@@ -26,6 +24,11 @@
 .spark2 {
   transform-box: fill-box;
   transform-origin: center bottom;
+}
+.armL,
+.armR {
+  transform-box: fill-box;
+  transform-origin: 80% 80%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -47,6 +50,6 @@
 @keyframes bob { 50% { transform: translateY(-4%); } }
 @keyframes jump { 50% { transform: translateY(-10%) scale(1.03); } }
 @keyframes tilt { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
-@keyframes wave { 50% { transform: translateY(-14px); } }
+@keyframes wave { 50% { transform: rotate(-14deg); } }
 @keyframes twinkle { 50% { transform: scale(0.5); opacity: 0.5; } }
 @keyframes pulse { 50% { opacity: 0.3; } }

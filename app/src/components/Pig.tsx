@@ -15,9 +15,9 @@ function Eye({ mood }: { mood: PigMood }) {
   return (
     <g>
       <circle cx={330 + dx} cy={248 + dy} r="14" fill="var(--c-ink)" />
-      <circle cx={335 + dx} cy={243 + dy} r="5" fill="#ffffff" />
+      <circle cx={335 + dx} cy={243 + dy} r="5" fill="var(--c-surface)" />
       {mood === 'sad' && (
-        <path d="M326 266 C318 280 336 280 328 266 Z" fill="var(--c-learn)" opacity="0.8" />
+        <path d="M326 262 C308 288 344 288 326 262 Z" fill="var(--c-learn)" />
       )}
     </g>
   );
@@ -26,7 +26,12 @@ function Eye({ mood }: { mood: PigMood }) {
 function Mouth({ mood }: { mood: PigMood }) {
   switch (mood) {
     case 'talking':
-      return <ellipse cx="344" cy="322" rx="16" ry="12" fill="var(--c-pink-deep)" />;
+      return (
+        <g>
+          <ellipse cx="354" cy="320" rx="26" ry="22" fill="var(--c-pink-deep)" />
+          <ellipse cx="354" cy="330" rx="13" ry="8" fill="var(--c-pink)" />
+        </g>
+      );
     case 'cheering':
       return <path d="M326 312 Q352 346 380 312 Z" fill="var(--c-pink-deep)" stroke="var(--c-pink-deep)" strokeWidth="6" strokeLinejoin="round" />;
     case 'sad':
@@ -53,21 +58,21 @@ function PigSvg({ mood, size, label }: { mood: PigMood; size: number; label?: st
         {/* coin dropping into the slot */}
         <g className={styles.coin}>
           <circle cx="246" cy="108" r="34" fill="var(--c-coin)" />
-          <circle cx="246" cy="108" r="22" fill="none" stroke="var(--c-warn)" strokeWidth="6" />
+          <circle cx="246" cy="108" r="22" fill="none" stroke="var(--c-coin-rim)" strokeWidth="6" />
         </g>
         {/* legs and tail */}
         <rect x="150" y="336" width="48" height="62" rx="22" fill="var(--c-pink-deep)" />
         <rect x="290" y="336" width="48" height="62" rx="22" fill="var(--c-pink-deep)" />
         <path d="M104 268 C70 262 64 224 92 218 C112 214 112 236 96 238" fill="none" stroke="var(--c-pink-deep)" strokeWidth="14" strokeLinecap="round" />
-        {mood === 'cheering' && (
-          <g fill="var(--c-pink-deep)">
-            <rect className={styles.armL} x="186" y="250" width="40" height="22" rx="11" />
-            <rect className={styles.armR} x="270" y="250" width="40" height="22" rx="11" />
-          </g>
-        )}
         {/* body */}
         <ellipse cx="238" cy="276" rx="152" ry="122" fill="var(--c-pink)" />
         <ellipse cx="224" cy="236" rx="96" ry="52" fill="var(--c-pink-soft)" opacity="0.55" />
+        {mood === 'cheering' && (
+          <g stroke="var(--c-pink-deep)" strokeWidth="24" strokeLinecap="round">
+            <line className={styles.armL} x1="146" y1="204" x2="96" y2="124" />
+            <line className={styles.armR} x1="194" y1="176" x2="176" y2="92" />
+          </g>
+        )}
         {/* ear */}
         <path d={mood === 'sad' ? EAR_DROOP : EAR} fill="var(--c-pink)" stroke="var(--c-pink-deep)" strokeWidth="8" strokeLinejoin="round" />
         {/* snout */}

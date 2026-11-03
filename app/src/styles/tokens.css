@@ -19,6 +19,7 @@
   --c-accent-deep: #6f2aa8;   /* pressable button edge */
   --c-accent-ink: #ffffff;
   --c-coin: #ffc83d;
+  --c-coin-rim: #e8a800;      /* coin edge, as in the logo */
   --c-money: #0b7a4b;
   --c-warn: #a15c07;
   --c-danger: #a4262c;
