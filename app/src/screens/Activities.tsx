@@ -41,6 +41,8 @@ export function Activities() {
   // null until the parent picks one, so the icon keeps following the pillar
   const [pickedIcon, setPickedIcon] = useState<ActivityIconId | null>(null);
   const icon = pickedIcon ?? PILLAR_ICON[category];
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editIcon, setEditIcon] = useState<ActivityIconId>('book');
   const [repeatable, setRepeatable] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,6 +83,17 @@ export function Activities() {
     // untouched createdBy/createdAt satisfy their immutability checks
     try {
       await updateDoc(doc(db, `families/${familyId}/activities/${activity.id}`), { active });
+    } catch {
+      setError(t('common.error'));
+    }
+  }
+
+  async function saveIcon(activity: Activity) {
+    // only `icon` is sent: the rules see the merged doc, so createdBy/createdAt
+    // and every other stored field stay exactly as they were
+    try {
+      await updateDoc(doc(db, `families/${familyId}/activities/${activity.id}`), { icon: editIcon });
+      setEditingId(null);
     } catch {
       setError(t('common.error'));
     }
@@ -168,6 +181,35 @@ export function Activities() {
                   />
                   {t('activities.active')}
                 </label>
+                {editingId === activity.id ? (
+                  <>
+                    <div role="radiogroup" aria-label={t('activities.icon')} className={styles.iconPicker}>
+                      {ACTIVITY_ICONS.map((id) => (
+                        <label key={id} className={styles.iconOption}>
+                          <input
+                            type="radio" name={`icon-${activity.id}`} value={id}
+                            aria-label={t(`activities.icons.${id}`)}
+                            checked={editIcon === id}
+                            onChange={() => setEditIcon(id)}
+                          />
+                          <span aria-hidden="true">{ICON_EMOJI[id]}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <Button onClick={() => saveIcon(activity)}>{t('common.save')}</Button>
+                    <Button onClick={() => setEditingId(null)}>{t('common.cancel')}</Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={() => {
+                      const known = activity.icon && (ACTIVITY_ICONS as readonly string[]).includes(activity.icon);
+                      setEditIcon(known ? (activity.icon as ActivityIconId) : PILLAR_ICON[activity.category]);
+                      setEditingId(activity.id);
+                    }}
+                  >
+                    {t('activities.changeIcon')}
+                  </Button>
+                )}
               </Card>
             ))}
           </section>

@@ -105,7 +105,8 @@
       "trash": "Basura",
       "cook": "Cocinar",
       "star": "Estrella"
-    }
+    },
+    "changeIcon": "Cambiar imagen"
   },
   "inbox": {
     "title": "Facturas pendientes",

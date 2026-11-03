@@ -105,7 +105,8 @@
       "trash": "Trash",
       "cook": "Cooking",
       "star": "Star"
-    }
+    },
+    "changeIcon": "Change picture"
   },
   "inbox": {
     "title": "Pending invoices",
