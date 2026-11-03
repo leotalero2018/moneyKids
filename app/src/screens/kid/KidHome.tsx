@@ -7,6 +7,7 @@ import { useKidSession } from '../../kid/KidSessionContext.js';
 import { Card } from '../../components/Card.js';
 import { Money } from '../../components/Money.js';
 import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { Pig } from '../../components/Pig.js';
 import { CoinPile } from '../../components/CoinPile.js';
 import { useNarration, useVoice } from '../../voice/VoiceContext.js';
 import { amountClips } from '../../voice/amountClips.js';
@@ -28,7 +29,7 @@ export function KidHome() {
   const { familyId, kidId, kid, family, ageMode, status } = useKidSession();
   const isEs = i18n.language === 'es';
 
-  const { say } = useVoice();
+  const { say, replayCurrent } = useVoice();
   useNarration('home_welcome', { auto: ageMode === '5-8' });
 
   const activities = useCollection<Activity>(
@@ -69,6 +70,9 @@ export function KidHome() {
     };
     return (
       <div className={styles.screen}>
+        <div className={styles.pigTop}>
+          <Pig size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />
+        </div>
         <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
         <button type="button" className={styles.hero} onClick={sayBalance}>
           <CoinPile amount={kid.spendableBalance} currency={currency} />
@@ -76,7 +80,12 @@ export function KidHome() {
           <span className={styles.big} data-testid="spendable"><Money amount={kid.spendableBalance} /></span>
         </button>
         {activities.loading && <Spinner />}
-        {!activities.loading && offered.length === 0 && <p>{t('kidHome.empty')}</p>}
+        {!activities.loading && offered.length === 0 && (
+          <div className={styles.empty}>
+            <Pig mood="thinking" size={64} label={t('kidHome.empty')} />
+            <p>{t('kidHome.empty')}</p>
+          </div>
+        )}
         <div className={styles.tiles}>
           {offered.map((activity) => (
             <Link

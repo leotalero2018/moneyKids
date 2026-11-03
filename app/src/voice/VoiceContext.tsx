@@ -19,6 +19,8 @@ export interface Voice {
   muted: boolean;
   setMuted(m: boolean): void;
   unlock(): void;
+  /** Say the line the current screen registered through useNarration. */
+  replayCurrent(): void;
 }
 
 const MUTE_KEY = 'mk.voice.muted';
@@ -48,6 +50,7 @@ export function createDefaultPlayer(
   let el: HTMLAudioElement | null = null;
   let token = 0;
   let cancelCurrent: (() => void) | null = null;
+  let active = 0; // play() calls still running
   const audio = () => (el ??= makeAudio());
 
   function playOne(a: HTMLAudioElement, url: string): Promise<void> {
@@ -80,19 +83,21 @@ export function createDefaultPlayer(
     async play(urls) {
       interrupt(); // resolves any older play() still waiting
       const mine = token;
+      active++;
       try {
         const a = audio();
         for (const url of urls) {
           if (mine !== token) return;
           await playOne(a, url);
         }
-      } catch { /* silent by design */ }
+      } catch { /* silent by design */ } finally { active--; }
     },
     stop() {
       interrupt();
       try { el?.pause(); } catch { /* ignore */ }
     },
     unlock() {
+      if (active > 0) return; // never disturb a clip that is already speaking
       try {
         const a = audio();
         a.src = SILENT_WAV;
@@ -103,11 +108,13 @@ export function createDefaultPlayer(
   };
 }
 
-const SILENT: Voice = {
+const SILENT: Voice & { setCurrentLine(clip: string): () => void } = {
   say: async () => {}, muted: false, setMuted: () => {}, unlock: () => {},
+  replayCurrent: () => {}, setCurrentLine: () => () => {},
 };
 
-const VoiceContext = createContext<Voice>(SILENT);
+type VoiceInternal = Voice & { setCurrentLine(clip: string): () => void };
+const VoiceContext = createContext<VoiceInternal>(SILENT);
 
 export function VoiceProvider(
   { children, player, manifestUrl = '/voice/manifest.json' }:
@@ -181,8 +188,21 @@ export function VoiceProvider(
     try { (playerRef.current ?? defaultPlayer.current)?.stop(); } catch { /* ignore */ }
   }, []);
 
-  const value = useMemo<Voice>(
-    () => ({ say, muted, setMuted, unlock }), [say, muted, setMuted, unlock]);
+  const currentLine = useRef<string | null>(null);
+  const sayRef = useRef(say);
+  sayRef.current = say;
+  const replayCurrent = useCallback(() => {
+    if (currentLine.current) void sayRef.current(currentLine.current);
+  }, []);
+  // returns the cleanup: clears the line only if it is still this clip
+  const setCurrentLine = useCallback((clip: string) => {
+    currentLine.current = clip;
+    return () => { if (currentLine.current === clip) currentLine.current = null; };
+  }, []);
+
+  const value = useMemo<VoiceInternal>(
+    () => ({ say, muted, setMuted, unlock, replayCurrent, setCurrentLine }),
+    [say, muted, setMuted, unlock, replayCurrent, setCurrentLine]);
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
 }
 
@@ -192,9 +212,11 @@ export function useVoice(): Voice {
 
 /** Replay function for a screen's line; with auto, says it once per mount. */
 export function useNarration(clip: string, opts?: { auto: boolean }): () => void {
-  const { say } = useVoice();
+  const { say, setCurrentLine } = useContext(VoiceContext);
   const sayRef = useRef(say);
   sayRef.current = say;
+  // whatever `auto` is, this is now the screen's line (the pig replays it)
+  useEffect(() => setCurrentLine(clip), [clip, setCurrentLine]);
   const clipRef = useRef(clip);
   clipRef.current = clip;
   const auto = opts?.auto ?? false;

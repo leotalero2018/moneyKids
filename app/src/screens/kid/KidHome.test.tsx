@@ -17,7 +17,7 @@ const familyId = 'famHome';
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(async () => { await clearFirestoreData(); await signOut(kidBundle().auth); });
 
-async function seedAll(deductionsEnabled: boolean, ageModeOverride?: string): Promise<string> {
+async function seedAll(deductionsEnabled: boolean, ageModeOverride?: string, spendable = 7000): Promise<string> {
   await signInTestParent('homeparent');
   const uid = parentFb.auth.currentUser!.uid;
   const batch = writeBatch(parentFb.db);
@@ -46,7 +46,7 @@ async function seedAll(deductionsEnabled: boolean, ageModeOverride?: string): Pr
   });
   await seedDoc(`families/${familyId}/kids/k1`, {
     name: 'Mia', birthYear: 2016, deductionsEnabled, ...(ageModeOverride ? { ageModeOverride } : {}),
-    spendableBalance: 7000, savingsBalance: 2000,
+    spendableBalance: spendable, savingsBalance: 2000,
   });
   const { data } = await callables(parentFb).createJoinCode({ familyId, kidId: 'k1' });
   return data.code;
@@ -190,11 +190,43 @@ describe('KidHome', () => {
       renderHome();
       await waitFor(() => expect(play).toHaveBeenCalledWith(['/voice/es/home_welcome.mp3']));
       await screen.findByTestId('spendable');
+      await new Promise((r) => setTimeout(r, 50));
+      expect(play).toHaveBeenCalledTimes(1);
       play.mockClear();
       const clips = amountClips(7000, 'COP', 'es')!;
       fireEvent.click(screen.getByRole('button', { name: /Tienes para gastar/ }));
       await waitFor(() => expect(play).toHaveBeenCalledWith(
         ['home_balance_lead', ...clips].map((id) => `/voice/es/${id}.mp3`)));
+    });
+
+    it('falls back to cheer_generic when the amount cannot be said whole', async () => {
+      await signInTestKid(await seedAll(true, '5-8', 99_999_999_999));
+      renderHome();
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(1)); // welcome
+      play.mockClear();
+      fireEvent.click(await screen.findByRole('button', { name: /Tienes para gastar/ }));
+      await waitFor(() => expect(play).toHaveBeenCalledWith(['/voice/es/cheer_generic.mp3']));
+    });
+
+    it('an unknown icon id shows the pillar icon', async () => {
+      const code = await seedAll(true, '5-8');
+      await seedDoc(`families/${familyId}/activities/act4`, {
+        titleEs: 'Rara', titleEn: 'Odd', descriptionEs: '', descriptionEn: '',
+        suggestedPrice: 1000, category: 'courage', icon: 'nope',
+        repeatable: true, active: true, createdBy: 'p1', createdAt: new Date(),
+      });
+      await signInTestKid(code);
+      renderHome();
+      expect(await screen.findByRole('link', { name: 'Rara' })).toHaveTextContent('🦁');
+    });
+
+    it('has a tappable pig at the top that repeats the welcome', async () => {
+      await signInTestKid(await seedAll(true, '5-8'));
+      renderHome();
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+      play.mockClear();
+      fireEvent.click(await screen.findByRole('button', { name: 'Cerdito: repítelo' }));
+      await waitFor(() => expect(play).toHaveBeenCalledWith(['/voice/es/home_welcome.mp3']));
     });
   });
 });

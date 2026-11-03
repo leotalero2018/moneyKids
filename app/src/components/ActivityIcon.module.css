@@ -1,0 +1,2 @@
+.sm { font-size: var(--f-title); line-height: 1; }
+.lg { font-size: calc(var(--f-title) * 2); line-height: 1; }

@@ -31,9 +31,11 @@
 .tilePrice { font-size: var(--f-body); font-weight: 800; color: var(--c-money); }
 .camera {
   display: flex; align-items: center; justify-content: center;
-  min-height: calc(var(--tap) * 2); font-size: 3rem; text-decoration: none;
+  min-height: calc(var(--tap) * 2); font-size: calc(var(--f-title) * 2); text-decoration: none;
   border-radius: var(--radius); background: var(--c-accent); color: var(--c-accent-ink);
   box-shadow: var(--shadow-press);
 }
 .row { display: block; margin-bottom: var(--s-3); text-decoration: none; color: inherit; }
 .dense .row { margin-bottom: var(--s-2); }
+.pigTop { display: flex; justify-content: center; margin-bottom: var(--s-3); }
+.empty { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }

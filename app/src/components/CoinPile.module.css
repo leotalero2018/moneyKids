@@ -1,0 +1,1 @@
+.pile { display: inline-flex; flex-wrap: wrap; justify-content: center; max-width: 8rem; font-size: var(--f-title); }

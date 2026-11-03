@@ -149,6 +149,40 @@ describe('useNarration', () => {
   });
 });
 
+describe('replayCurrent', () => {
+  function Screen({ clip }: { clip: string }) { useNarration(clip); return null; }
+  function Pigtap() {
+    const { replayCurrent } = useVoice();
+    return <button onClick={replayCurrent}>pig</button>;
+  }
+  const setup = (child: ReactNode) => {
+    const { player, play } = fakePlayer();
+    const utils = render(<VoiceProvider player={player}><Pigtap />{child}</VoiceProvider>);
+    return { play, ...utils, player };
+  };
+  const tap = async (r: ReturnType<typeof setup>) => {
+    await act(async () => { r.getByText('pig').click(); });
+  };
+
+  it('replays the clip the screen registered, without auto', async () => {
+    const r = setup(<Screen clip="home_welcome" />);
+    await tap(r);
+    expect(r.play).toHaveBeenCalledWith(['/voice/es/home_welcome.mp3']);
+  });
+  it('follows the clip when the screen changes it', async () => {
+    const r = setup(<Screen clip="home_welcome" />);
+    r.rerender(<VoiceProvider player={r.player}><Pigtap /><Screen clip="new_photo" /></VoiceProvider>);
+    await tap(r);
+    expect(r.play).toHaveBeenLastCalledWith(['/voice/es/new_photo.mp3']);
+  });
+  it('is cleared on unmount', async () => {
+    const r = setup(<Screen clip="home_welcome" />);
+    r.rerender(<VoiceProvider player={r.player}><Pigtap /></VoiceProvider>);
+    await tap(r);
+    expect(r.play).not.toHaveBeenCalled();
+  });
+});
+
 describe('say with fallback (atomic)', () => {
   it('plays only the fallback when any fragment is missing', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({
@@ -231,6 +265,18 @@ describe('default player', () => {
     a.fire('ended');
     await second;
     expect(a.count()).toBe(0);
+  });
+  it('unlock() does not disturb a clip that is playing', async () => {
+    const a = fakeAudio();
+    const p = createDefaultPlayer(() => a.el);
+    const done = p.play(['/a.mp3']);
+    await tick();
+    p.unlock();
+    expect(a.raw.src).toBe('/a.mp3');
+    a.fire('ended');
+    await done;
+    p.unlock();
+    expect(a.raw.src).toContain('data:audio/wav');
   });
   it('a rejecting audio.play() still resolves', async () => {
     const a = fakeAudio();

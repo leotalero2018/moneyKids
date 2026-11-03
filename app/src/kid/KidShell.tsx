@@ -9,14 +9,14 @@ import { Spinner } from '../components/Spinner.js';
 import { Logo } from '../components/Logo.js';
 import { MuteToggle } from '../components/MuteToggle.js';
 import { Pig } from '../components/Pig.js';
-import { useNarration, useVoice } from '../voice/VoiceContext.js';
+import { useVoice } from '../voice/VoiceContext.js';
+import styles from './KidShell.module.css';
 import { KID_TABS, kidRoutes } from './kidRoutes.js';
 
 export function KidShell() {
   const { status, ageMode } = useKidSession();
   const { t } = useTranslation();
-  const { unlock } = useVoice();
-  const replay = useNarration('home_welcome');
+  const { unlock, replayCurrent } = useVoice();
 
   // iOS only allows audio after a gesture: unlock on the first touch, once
   useEffect(() => {
@@ -37,11 +37,11 @@ export function KidShell() {
 
   return (
     <>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--s-2) var(--s-4)' }}>
+      <header className={styles.header}>
         <Logo variant="mark" />
-        <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-2)' }}>
+        <span className={styles.actions}>
           <MuteToggle />
-          <Pig size={48} label={t('voice.pigReplay')} onTap={replay} />
+          <Pig size={48} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </span>
       </header>
       <main>
