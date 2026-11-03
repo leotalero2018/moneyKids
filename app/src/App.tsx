@@ -10,6 +10,7 @@ import { PARENT_TABS, parentRoutes } from './routes.js';
 import { usePendingCount } from './screens/Inbox.js';
 import { KidSessionProvider } from './kid/KidSessionContext.js';
 import { KidShell } from './kid/KidShell.js';
+import { Logo } from './components/Logo.js';
 import { VoiceProvider } from './voice/VoiceContext.js';
 
 /**
@@ -24,6 +25,7 @@ function ParentShell() {
   const pending = usePendingCount();
   return (
     <PinGate>
+      <header className="parent-header"><Logo variant="full" /></header>
       <main>
         <Routes>
           {parentRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}

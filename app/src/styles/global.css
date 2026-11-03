@@ -17,3 +17,10 @@ button, input, select, textarea { font: inherit; }
 button { min-height: var(--tap); cursor: pointer; }
 h1, h2, h3 { margin: 0 0 var(--s-3); line-height: 1.25; }
 h1 { font-size: var(--f-title); }
+
+/* parent shell: quiet header with the logo, no mascot */
+.parent-header {
+  display: flex;
+  align-items: center;
+  padding: var(--s-3) var(--s-4) 0;
+}

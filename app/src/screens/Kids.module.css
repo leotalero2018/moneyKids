@@ -46,3 +46,9 @@
   outline: 3px solid currentColor;
   outline-offset: 2px;
 }
+
+/* parent lists: denser rows, the same pressable pink/purple language */
+.screen h1 { color: var(--c-accent-deep); font-weight: 800; }
+.screen ul { list-style: none; margin: 0 0 var(--s-3); padding: 0; }
+.screen li + li { border-top: 1px solid var(--c-line); }
+.screen li { padding: var(--s-2) 0; }

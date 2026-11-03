@@ -7,6 +7,7 @@ import { auth, db } from '../firebase.js';
 import { Button } from '../components/Button.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
 import type { Language } from '../i18n/index.js';
+import { Logo } from '../components/Logo.js';
 import styles from './SignIn.module.css';
 
 // the currency list comes from the shared minor-unit table: offering a
@@ -53,6 +54,7 @@ export function CreateFamily() {
 
   return (
     <main className={styles.screen}>
+      <Logo variant="full" />
       <h1>{t('createFamily.title')}</h1>
       {error && <ErrorBanner message={error} />}
       <label htmlFor="fam-name">{t('createFamily.name')}</label>
