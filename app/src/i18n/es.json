@@ -138,7 +138,8 @@
     "voiceReplyReady": "Respuesta de voz lista; se envía con tu respuesta.",
     "voiceReplyDiscard": "Descartar respuesta de voz",
     "voiceReplyFailed": "Tu respuesta se envió, pero no se pudo subir la respuesta de voz.",
-    "voiceReplyRetry": "Reintentar respuesta de voz"
+    "voiceReplyRetry": "Reintentar respuesta de voz",
+    "voiceReplyUploading": "Subiendo la respuesta de voz…"
   },
   "payouts": {
     "title": "Pagos",

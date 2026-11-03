@@ -207,6 +207,18 @@ describe('InvoiceNegotiation', () => {
       expect(play).toHaveBeenCalledTimes(1);
     });
 
+    it('a changed reply auto-plays again in 5-8', async () => {
+      await seedReturned(new Date().getFullYear() - 6);
+      renderNegotiation();
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+        status: 'returned', requestedAmount: 4000, eventCount: 2, createdAt: new Date(),
+        parentVoicePath: 'families/famNeg/kids/k1/invoices/inv1/reply2.webm',
+      });
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    });
+
     it('9-year-olds get the button but no auto-play', async () => {
       await seedReturned(new Date().getFullYear() - 9);
       renderNegotiation();

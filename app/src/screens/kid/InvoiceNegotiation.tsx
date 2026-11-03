@@ -46,9 +46,11 @@ export function InvoiceNegotiation() {
   const replyPath = data && (data.status === 'returned' || data.status === 'countered')
     ? data.parentVoicePath ?? null : null;
   const young = ageMode === '5-8';
+  const open = data?.status === 'returned' || data?.status === 'countered';
+  // an empty clip registers no line (draft/approved/sent have nothing to say here)
   const replay = useNarration(
-    replyPath ? 'parent_message' : data?.status === 'returned' ? 'returned' : 'countered',
-    { auto: young && !replyPath && (data?.status === 'returned' || data?.status === 'countered') },
+    !open ? '' : replyPath ? 'parent_message' : data.status,
+    { auto: young && open && !replyPath },
   );
 
   useEffect(() => { if (data) setText(data.description); }, [loadedId]);

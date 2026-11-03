@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { collection, orderBy, query } from 'firebase/firestore';
@@ -51,6 +51,20 @@ export function InvoiceDetail() {
   // stays there if its upload then fails so retry needs no re-recording
   const [reply, setReply] = useState<Blob | null>(null);
   const [replyFailed, setReplyFailed] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  // the form is gone once the invoice leaves `sent`, so a reply upload still
+  // running must not be lost to a reload or tab close unnoticed
+  useEffect(() => {
+    if (!uploading) return;
+    const guard = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [uploading]);
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
 
   const data = invoice.data;
@@ -85,17 +99,17 @@ export function InvoiceDetail() {
   // Storage-writable, and the invoice stays returned/countered either way
   async function uploadReply(blob: Blob, kidId: string, id: string, previous?: string | null) {
     if (!familyId) return;
-    setBusy(true);
+    setUploading(true);
+    setReplyFailed(false);
     try {
       await attachVoiceNote(fb, {
         familyId, kidId, invoiceId: id, blob, field: 'parentVoicePath', previous,
       });
-      setReply(null);
-      setReplyFailed(false);
+      if (mounted.current) setReply(null);
     } catch {
-      setReplyFailed(true);
+      if (mounted.current) setReplyFailed(true);
     } finally {
-      setBusy(false);
+      if (mounted.current) setUploading(false);
     }
   }
 
@@ -108,10 +122,10 @@ export function InvoiceDetail() {
       await action();
     } catch (e) {
       setError((e as Error).message || t('common.error'));
-      setBusy(false);
+      if (mounted.current) setBusy(false);
       return;
     }
-    setBusy(false);
+    if (mounted.current) setBusy(false);
     if (blob) await uploadReply(blob, data.kidId, data.id, data.parentVoicePath);
   }
 
@@ -137,10 +151,12 @@ export function InvoiceDetail() {
         </section>
       )}
 
+      {uploading && <p role="status">{t('review.voiceReplyUploading')}</p>}
+
       {replyFailed && reply && (
         <>
           <ErrorBanner message={t('review.voiceReplyFailed')} />
-          <Button disabled={busy} onClick={() => void uploadReply(reply, data.kidId, data.id, data.parentVoicePath)}>
+          <Button disabled={uploading} onClick={() => void uploadReply(reply, data.kidId, data.id, data.parentVoicePath)}>
             {t('review.voiceReplyRetry')}
           </Button>
         </>
@@ -173,7 +189,11 @@ export function InvoiceDetail() {
         <Card label={t('review.approve')}>
           <Button
             disabled={busy}
-            onClick={() => run(() => callables(fb).approveInvoice({ familyId, invoiceId: data.id }))}
+            onClick={() => run(() => {
+              // a reply only goes with return or counter
+              setReply(null);
+              return callables(fb).approveInvoice({ familyId, invoiceId: data.id });
+            })}
           >
             {t('review.approve')}
           </Button>

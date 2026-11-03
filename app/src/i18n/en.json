@@ -138,7 +138,8 @@
     "voiceReplyReady": "Voice reply ready; it is sent with your answer.",
     "voiceReplyDiscard": "Discard voice reply",
     "voiceReplyFailed": "Your answer was sent, but the voice reply could not be uploaded.",
-    "voiceReplyRetry": "Retry voice reply"
+    "voiceReplyRetry": "Retry voice reply",
+    "voiceReplyUploading": "Uploading voice reply…"
   },
   "payouts": {
     "title": "Payouts",

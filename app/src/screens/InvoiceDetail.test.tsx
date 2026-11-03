@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { doc, getDocFromServer, writeBatch } from 'firebase/firestore';
@@ -59,7 +59,7 @@ beforeEach(async () => {
   });
 });
 
-async function seedInvoice(extra: Record<string, string> = {}) {
+async function seedInvoice(extra: { [k: string]: string } = {}) {
   await seedDoc(`families/${familyId}/invoices/inv1`, {
     kidId: 'k1', activityId: null, description: 'Leí un libro', photoPaths: [],
     status: 'sent', requestedAmount: 5000, eventCount: 1, createdAt: new Date(), ...extra,
@@ -97,40 +97,87 @@ describe('InvoiceDetail voice', () => {
     expect(screen.queryByRole('button', { name: /escuchar/i })).toBeNull();
   });
 
-  it('uploads the reply after Return resolves', async () => {
-    await seedInvoice();
+  const prev = `families/${familyId}/kids/k1/invoices/inv1/old.webm`;
+
+  it('uploads the reply only after Return resolved, with the right args', async () => {
+    await seedInvoice({ parentVoicePath: prev });
+    const seen: string[] = [];
+    vi.mocked(attachVoiceNote).mockImplementation(async () => {
+      seen.push(await status());
+      return 'p';
+    });
     renderDetail();
     await recordReply();
     await userEvent.click(screen.getByRole('button', { name: /devolver/i }));
     await waitFor(() => expect(attachVoiceNote).toHaveBeenCalledTimes(1));
-    expect(await status()).toBe('returned');
-    expect(vi.mocked(attachVoiceNote).mock.calls[0]![1]).toMatchObject({
-      familyId, kidId: 'k1', invoiceId: 'inv1', field: 'parentVoicePath',
+    await waitFor(() => expect(seen).toEqual(['returned']));
+    const args = vi.mocked(attachVoiceNote).mock.calls[0]![1];
+    expect(args).toMatchObject({
+      familyId, kidId: 'k1', invoiceId: 'inv1', field: 'parentVoicePath', previous: prev,
     });
+    expect(args.blob).toBeInstanceOf(Blob);
   });
 
-  it('uploads the reply after Counter resolves', async () => {
+  it('uploads the reply only after Counter resolved', async () => {
     await seedInvoice();
+    const seen: string[] = [];
+    vi.mocked(attachVoiceNote).mockImplementation(async () => {
+      seen.push(await status());
+      return 'p';
+    });
     renderDetail();
     await recordReply();
     await userEvent.type(screen.getByLabelText(/otro monto/i), '3000');
     await userEvent.click(screen.getByRole('button', { name: /contraofertar/i }));
     await waitFor(() => expect(attachVoiceNote).toHaveBeenCalledTimes(1));
-    expect(await status()).toBe('countered');
+    await waitFor(() => expect(seen).toEqual(['countered']));
+    expect(vi.mocked(attachVoiceNote).mock.calls[0]![1]).toMatchObject({
+      kidId: 'k1', field: 'parentVoicePath',
+    });
   });
 
-  it('keeps the invoice returned and offers a retry when the reply upload fails', async () => {
-    await seedInvoice();
+  it('shows an uploading status while pending, and retries with the same blob and args', async () => {
+    await seedInvoice({ parentVoicePath: prev });
     vi.mocked(attachVoiceNote).mockRejectedValueOnce(new Error('offline'));
     renderDetail();
     await recordReply();
     await userEvent.click(screen.getByRole('button', { name: /devolver/i }));
     const retry = await screen.findByRole('button', { name: /reintentar respuesta de voz/i });
     expect(await status()).toBe('returned');
+    let finish!: (p: string) => void;
+    vi.mocked(attachVoiceNote).mockImplementationOnce(
+      () => new Promise<string>((r) => { finish = r; }));
     await userEvent.click(retry);
-    await waitFor(() => expect(attachVoiceNote).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /reintentar respuesta de voz/i })).toBeNull());
+    expect(await screen.findByRole('status')).toHaveTextContent(/subiendo/i);
+    await act(async () => { finish('p'); });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.queryByRole('button', { name: /reintentar respuesta de voz/i })).toBeNull();
+    const [first, second] = vi.mocked(attachVoiceNote).mock.calls;
+    expect(second![1].blob).toBe(first![1].blob);
+    expect(second![1]).toMatchObject({
+      familyId, kidId: 'k1', invoiceId: 'inv1', field: 'parentVoicePath', previous: prev,
+    });
+  });
+
+  it('keeps the recording and never uploads when the transition fails', async () => {
+    await seedInvoice();
+    renderDetail();
+    await recordReply();
+    // an empty counter amount is rejected before anything is written
+    await userEvent.click(screen.getByRole('button', { name: /contraofertar/i }));
+    await screen.findByRole('alert');
+    expect(attachVoiceNote).not.toHaveBeenCalled();
+    expect(screen.getByText(/respuesta de voz lista/i)).toBeInTheDocument();
+    expect(await status()).toBe('sent');
+  });
+
+  it('discards the recording when the parent approves instead', async () => {
+    await seedInvoice();
+    renderDetail();
+    await recordReply();
+    await userEvent.click(screen.getByRole('button', { name: /^aprobar$/i }));
+    await waitFor(async () => expect(await status()).toBe('approved'), { timeout: 5000 });
+    expect(attachVoiceNote).not.toHaveBeenCalled();
   });
 
   it('returns with no recording exactly as before', async () => {
