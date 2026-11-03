@@ -6,7 +6,9 @@ import { auth, db } from '../firebase.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
+import { ACTIVITY_ICONS, ICON_EMOJI, PILLAR_ICON, type ActivityIconId } from '../lib/activityIcons.js';
 import { seedCatalog, type Pillar } from '../lib/catalog.js';
+import { ActivityIcon } from '../components/ActivityIcon.js';
 import { Button } from '../components/Button.js';
 import { Card } from '../components/Card.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
@@ -22,7 +24,7 @@ interface Activity {
   titleEs: string; titleEn: string;
   descriptionEs: string; descriptionEn: string;
   suggestedPrice: number; category: Pillar;
-  repeatable: boolean; active: boolean;
+  repeatable: boolean; active: boolean; icon?: string;
 }
 
 export function Activities() {
@@ -36,6 +38,9 @@ export function Activities() {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [category, setCategory] = useState<Pillar>('learn');
+  // null until the parent picks one, so the icon keeps following the pillar
+  const [pickedIcon, setPickedIcon] = useState<ActivityIconId | null>(null);
+  const icon = pickedIcon ?? PILLAR_ICON[category];
   const [repeatable, setRepeatable] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,12 +67,13 @@ export function Activities() {
     await setDoc(doc(collection(db, `families/${familyId}/activities`)), {
       titleEs: title.trim(), titleEn: title.trim(),
       descriptionEs: description.trim(), descriptionEn: description.trim(),
-      suggestedPrice: minor, category, repeatable, active: true,
+      suggestedPrice: minor, category, icon, repeatable, active: true,
       createdBy: uid, createdAt: serverTimestamp(),
     });
     setTitle('');
     setDescription('');
     setPrice('');
+    setPickedIcon(null);
   }
 
   async function setActive(activity: Activity, active: boolean) {
@@ -118,6 +124,19 @@ export function Activities() {
         >
           {PILLARS.map((p) => <option key={p} value={p}>{t(`activities.pillars.${p}`)}</option>)}
         </select>
+        <div role="radiogroup" aria-label={t('activities.icon')} className={styles.iconPicker}>
+          {ACTIVITY_ICONS.map((id) => (
+            <label key={id} className={styles.iconOption}>
+              <input
+                type="radio" name="act-icon" value={id}
+                aria-label={t(`activities.icons.${id}`)}
+                checked={icon === id}
+                onChange={() => setPickedIcon(id)}
+              />
+              <span aria-hidden="true">{ICON_EMOJI[id]}</span>
+            </label>
+          ))}
+        </div>
         <label>
           <input
             type="checkbox" checked={repeatable}
@@ -136,7 +155,10 @@ export function Activities() {
             <h2><PillarIcon pillar={pillar} /> {t(`activities.pillars.${pillar}`)}</h2>
             {inPillar.map((activity) => (
               <Card key={activity.id} label={isEs ? activity.titleEs : activity.titleEn}>
-                <h3>{isEs ? activity.titleEs : activity.titleEn}</h3>
+                <h3>
+                  <ActivityIcon icon={activity.icon} category={activity.category} />{' '}
+                  {isEs ? activity.titleEs : activity.titleEn}
+                </h3>
                 <p>{isEs ? activity.descriptionEs : activity.descriptionEn}</p>
                 <p><Money amount={activity.suggestedPrice} /></p>
                 <label>

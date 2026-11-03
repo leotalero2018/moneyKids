@@ -10,3 +10,39 @@
 }
 .screen label { font-size: var(--f-small); color: var(--c-ink-soft); }
 .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+
+.iconPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.iconOption {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  font-size: 1.75rem;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.iconOption input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.iconOption:has(input:checked) {
+  border-color: currentColor;
+}
+
+.iconOption:has(input:focus-visible) {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}

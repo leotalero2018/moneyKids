@@ -82,6 +82,29 @@
       "courage": "Courage",
       "ideas": "Ideas",
       "help": "Help"
+    },
+    "icon": "Picture",
+    "icons": {
+      "book": "Books",
+      "teach": "Teaching",
+      "lion": "Lion",
+      "bulb": "Idea",
+      "helping": "Helping",
+      "broom": "Broom",
+      "dishes": "Dishes",
+      "plant": "Plant",
+      "dog": "Dog",
+      "cat": "Cat",
+      "paint": "Painting",
+      "music": "Music",
+      "ball": "Ball",
+      "bike": "Bike",
+      "bed": "Bed",
+      "tooth": "Toothbrush",
+      "shirt": "Clothes",
+      "trash": "Trash",
+      "cook": "Cooking",
+      "star": "Star"
     }
   },
   "inbox": {

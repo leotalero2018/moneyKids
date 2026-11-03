@@ -82,6 +82,29 @@
       "courage": "Valentía",
       "ideas": "Ideas",
       "help": "Ayudar"
+    },
+    "icon": "Imagen",
+    "icons": {
+      "book": "Libros",
+      "teach": "Enseñar",
+      "lion": "León",
+      "bulb": "Idea",
+      "helping": "Ayudar",
+      "broom": "Escoba",
+      "dishes": "Platos",
+      "plant": "Planta",
+      "dog": "Perro",
+      "cat": "Gato",
+      "paint": "Pintura",
+      "music": "Música",
+      "ball": "Pelota",
+      "bike": "Bicicleta",
+      "bed": "Cama",
+      "tooth": "Cepillo de dientes",
+      "shirt": "Ropa",
+      "trash": "Basura",
+      "cook": "Cocinar",
+      "star": "Estrella"
     }
   },
   "inbox": {
