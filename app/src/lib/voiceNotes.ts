@@ -28,9 +28,14 @@ export function extensionFor(mime: string): 'm4a' | 'webm' | 'ogg' {
 export async function attachVoiceNote(fb: FirebaseBundle, args: {
   familyId: string; kidId: string; invoiceId: string; blob: Blob;
   field: 'voicePath' | 'parentVoicePath'; previous?: string | null;
+  /** the invoice's eventCount right now; recorded with parentVoicePath only */
+  eventCount?: number;
 }): Promise<string> {
   // checked before any upload: Storage would refuse these anyway, but only
   // after the kid has waited for the transfer
+  if (args.field === 'parentVoicePath' && !Number.isInteger(args.eventCount)) {
+    throw new Error('a parent reply needs the invoice eventCount');
+  }
   if (!args.blob.type.startsWith('audio/')) throw new Error('only audio can be attached');
   if (args.blob.size > MAX_VOICE_BYTES) throw new Error('that voice note is too large');
 
@@ -41,6 +46,7 @@ export async function attachVoiceNote(fb: FirebaseBundle, args: {
   try {
     await updateDoc(doc(fb.db, `families/${args.familyId}/invoices/${args.invoiceId}`), {
       [args.field]: path,
+      ...(args.field === 'parentVoicePath' ? { parentVoiceEvent: args.eventCount } : {}),
     });
   } catch (e) {
     await deleteObject(ref(fb.storage, path)).catch(() => undefined);

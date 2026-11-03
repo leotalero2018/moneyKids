@@ -23,6 +23,7 @@
   --c-money: #0b7a4b;
   --c-warn: #a15c07;
   --c-danger: #a4262c;
+  --c-danger-ink: #ffffff;    /* text on a danger-filled badge */
   --c-learn: #3b6ea5;
   --c-courage: #a15c07;
   --c-ideas: #6b4d9b;

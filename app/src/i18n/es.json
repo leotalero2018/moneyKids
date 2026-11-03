@@ -75,6 +75,7 @@
   },
   "activities": {
     "title": "Actividades",
+    "iconTaken": "Otra actividad ya usa este dibujo. Los niños que no leen pueden confundirlas.",
     "seed": "Cargar catálogo inicial",
     "create": "Crear actividad",
     "titleField": "Título",

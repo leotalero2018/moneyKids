@@ -129,4 +129,15 @@ describe('Activities', () => {
       expect(rest).toEqual(before);
     }, { timeout: 5000 });
   });
+
+  it('hints, without blocking, when another active activity already uses the picked icon', async () => {
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: /catálogo/i }));
+    await screen.findByRole('heading', { name: /Lee un libro/ });
+    // the starter catalog uses the book; the default for "learn" is the book
+    expect(await screen.findByRole('note')).toHaveTextContent(/ya usa este dibujo/i);
+    const group = screen.getByRole('radiogroup', { name: /imagen/i });
+    await userEvent.click(within(group).getByRole('radio', { name: /gato/i }));
+    expect(screen.queryByRole('note')).toBeNull();
+  });
 });

@@ -473,25 +473,42 @@ describe('voice notes', () => {
     await assertFails(upd(k, 'x|.*', { voicePath: sibling }));
     await assertSucceeds(upd(k, 'x|.*', { voicePath: 'families/fam1/kids/k1/invoices/x|.*/v.webm' }));
     const p = parentCtx(env, 'p1');
-    await assertFails(upd(p, 'y|.*', { parentVoicePath: sibling }));
-    await assertSucceeds(upd(p, 'y|.*', { parentVoicePath: 'families/fam1/kids/k1/invoices/y|.*/r.m4a' }));
+    await assertFails(upd(p, 'y|.*', { parentVoicePath: sibling, parentVoiceEvent: 2 }));
+    await assertSucceeds(upd(p, 'y|.*', { parentVoicePath: 'families/fam1/kids/k1/invoices/y|.*/r.m4a', parentVoiceEvent: 2 }));
   });
   it('parent sets parentVoicePath on returned and countered invoices only', async () => {
     const p = parentCtx(env, 'p1');
-    await assertSucceeds(upd(p, 'ret1', { parentVoicePath: own('ret1', 'reply-a.m4a') }));
-    await assertSucceeds(upd(p, 'cnt1', { parentVoicePath: own('cnt1', 'reply-a.m4a') }));
+    await assertSucceeds(upd(p, 'ret1', { parentVoicePath: own('ret1', 'reply-a.m4a'), parentVoiceEvent: 2 }));
+    await assertSucceeds(upd(p, 'cnt1', { parentVoicePath: own('cnt1', 'reply-a.m4a'), parentVoiceEvent: 2 }));
     for (const id of ['sent1', 'appr1', 'draft1']) {
-      await assertFails(upd(p, id, { parentVoicePath: own(id, 'reply-a.m4a') }));
+      await assertFails(upd(p, id, { parentVoicePath: own(id, 'reply-a.m4a'), parentVoiceEvent: 2 }));
     }
   });
   it('parent voice reply cannot ride along with any other change', async () => {
     const p = parentCtx(env, 'p1');
     const path = own('ret1', 'reply-a.m4a');
-    await assertFails(upd(p, 'ret1', { parentVoicePath: path, status: 'approved' }));
-    await assertFails(upd(p, 'ret1', { parentVoicePath: path, requestedAmount: 1 }));
-    await assertFails(upd(p, 'ret1', { parentVoicePath: path, voicePath: own('ret1') }));
-    await assertFails(upd(p, 'ret1', { parentVoicePath: own('inv3', 'reply-a.m4a') }));
-    await assertFails(upd(p, 'ret1', { parentVoicePath: 'families/fam1/x' }));
-    await assertFails(upd(p, 'ret1', { parentVoicePath: 42 }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, parentVoiceEvent: 2, status: 'approved' }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, parentVoiceEvent: 2, requestedAmount: 1 }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, parentVoiceEvent: 2, voicePath: own('ret1') }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: own('inv3', 'reply-a.m4a'), parentVoiceEvent: 2 }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: 'families/fam1/x', parentVoiceEvent: 2 }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: 42, parentVoiceEvent: 2 }));
+  });
+  it('parent reply must carry parentVoiceEvent equal to the current eventCount', async () => {
+    const p = parentCtx(env, 'p1');
+    const path = own('ret1', 'reply-a.m4a');
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, parentVoiceEvent: 1 }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, parentVoiceEvent: 3 }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, parentVoiceEvent: '2' }));
+    await assertFails(upd(p, 'ret1', { parentVoiceEvent: 2 }));
+    await assertSucceeds(upd(p, 'ret1', { parentVoicePath: path, parentVoiceEvent: 2 }));
+  });
+  it('a kid can never write parentVoiceEvent', async () => {
+    const k = kidCtx(env, 'fam1', 'k1');
+    for (const id of ['draft1', 'ret1', 'cnt1']) {
+      await assertFails(upd(k, id, { parentVoiceEvent: 2 }));
+    }
+    await assertFails(upd(k, 'ret1', { description: 'y', parentVoiceEvent: 2 }));
   });
 });

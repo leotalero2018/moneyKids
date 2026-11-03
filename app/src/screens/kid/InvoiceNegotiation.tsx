@@ -41,11 +41,13 @@ export function InvoiceNegotiation() {
   const data = invoice.data;
   const loadedId = data?.id;
 
-  // A parent voice reply is the screen's line: the reply itself auto-plays
+  // A parent voice reply is the screen's line, but only while it answers the
+  // current round (a later resend and text-only return leaves it stale): the reply itself auto-plays
   // (5-8, once per device) and the pig's "you have a message" is registered
   // for tap-to-replay only, so the two never talk over each other. Without a
   // reply the status line is narrated automatically in 5-8.
   const replyPath = data && (data.status === 'returned' || data.status === 'countered')
+    && data.parentVoiceEvent === data.eventCount
     ? data.parentVoicePath ?? null : null;
   const young = ageMode === '5-8';
   const open = data?.status === 'returned' || data?.status === 'countered';

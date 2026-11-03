@@ -53,6 +53,8 @@ describe('palette contrast (WCAG AA)', () => {
         expect(contrast(t[name], t['--c-bg'])).toBeGreaterThanOrEqual(4.5);
       });
     }
+    it(`${mode} danger-ink on danger (badge)`, () =>
+      expect(contrast(t['--c-danger-ink'], t['--c-danger'])).toBeGreaterThanOrEqual(4.5));
     it(`${mode} accent-ink on accent (button label)`, () =>
       expect(contrast(t['--c-accent-ink'], t['--c-accent'])).toBeGreaterThanOrEqual(4.5));
     it(`${mode} accent as text/edge on surface`, () =>

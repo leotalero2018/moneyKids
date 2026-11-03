@@ -186,7 +186,7 @@ describe('InvoiceNegotiation', () => {
       await seedDoc(`families/${familyId}/invoices/inv1`, {
         kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
         status: 'returned', requestedAmount: 4000, eventCount: 2, createdAt: new Date(),
-        parentVoicePath: path,
+        parentVoicePath: path, parentVoiceEvent: 2,
       });
       await signInTestKid(code);
     }
@@ -223,8 +223,35 @@ describe('InvoiceNegotiation', () => {
         kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
         status: 'returned', requestedAmount: 4000, eventCount: 2, createdAt: new Date(),
         parentVoicePath: 'families/famNeg/kids/k1/invoices/inv1/reply2.webm',
+        parentVoiceEvent: 2,
       });
       await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    });
+
+    it('a stale reply (eventCount moved on) is not the message: status line instead', async () => {
+      await seedReturned(new Date().getFullYear() - 6);
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+        status: 'returned', requestedAmount: 4000, eventCount: 4, createdAt: new Date(),
+        parentVoicePath: path, parentVoiceEvent: 2,
+      });
+      renderNegotiation();
+      await screen.findByRole('button', { name: /enviar otra vez/i });
+      expect(screen.queryByRole('button', { name: /mensaje de tu mamá/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /escuchar/i })).toBeNull();
+      expect(localStorage.getItem(`mk.heard.inv1:${path}`)).toBeNull();
+    });
+
+    it('a legacy reply with no parentVoiceEvent is not current', async () => {
+      await seedReturned(new Date().getFullYear() - 6);
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+        status: 'returned', requestedAmount: 4000, eventCount: 2, createdAt: new Date(),
+        parentVoicePath: path,
+      });
+      renderNegotiation();
+      await screen.findByRole('button', { name: /enviar otra vez/i });
+      expect(screen.queryByRole('button', { name: /mensaje de tu mamá/i })).toBeNull();
     });
 
     it('9-year-olds get the button but no auto-play', async () => {

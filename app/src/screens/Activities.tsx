@@ -47,6 +47,13 @@ export function Activities() {
   const [error, setError] = useState<string | null>(null);
 
   const isEs = i18n.language === 'es';
+  // a picture shared with another active activity is allowed, but 5-8 tiles
+  // would look identical, so say so (non-blocking)
+  const iconOf = (a: Activity): string => (
+    a.icon && (ACTIVITY_ICONS as readonly string[]).includes(a.icon) ? a.icon : PILLAR_ICON[a.category]
+  );
+  const iconTaken = (id: string, exceptId?: string) =>
+    activities.docs.some((a) => a.active && a.id !== exceptId && iconOf(a) === id);
 
   async function create() {
     // the render guard below cannot narrow inside this closure, and a price
@@ -150,6 +157,7 @@ export function Activities() {
             </label>
           ))}
         </div>
+        {iconTaken(icon) && <p role="note">{t('activities.iconTaken')}</p>}
         <label>
           <input
             type="checkbox" checked={repeatable}
@@ -196,6 +204,7 @@ export function Activities() {
                         </label>
                       ))}
                     </div>
+                    {iconTaken(editIcon, activity.id) && <p role="note">{t('activities.iconTaken')}</p>}
                     <Button onClick={() => saveIcon(activity)}>{t('common.save')}</Button>
                     <Button onClick={() => setEditingId(null)}>{t('common.cancel')}</Button>
                   </>

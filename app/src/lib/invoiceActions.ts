@@ -10,6 +10,8 @@ export interface InvoiceDoc {
   photoPaths: string[];
   voicePath?: string | null;
   parentVoicePath?: string;
+  /** the eventCount the reply was recorded at; current only while it still matches */
+  parentVoiceEvent?: number;
   status: InvoiceStatus;
   requestedAmount: number;
   eventCount: number;

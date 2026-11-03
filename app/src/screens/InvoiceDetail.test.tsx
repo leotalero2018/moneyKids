@@ -114,6 +114,7 @@ describe('InvoiceDetail voice', () => {
     const args = vi.mocked(attachVoiceNote).mock.calls[0]![1];
     expect(args).toMatchObject({
       familyId, kidId: 'k1', invoiceId: 'inv1', field: 'parentVoicePath', previous: prev,
+      eventCount: expect.any(Number),
     });
     expect(args.blob).toBeInstanceOf(Blob);
   });

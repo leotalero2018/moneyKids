@@ -254,8 +254,12 @@ service cloud.firestore {
         allow update: if isFamilyParent()
           && inv().status in ['returned', 'countered']
           && newInv().status == inv().status
-          && newInv().diff(inv()).affectedKeys().hasOnly(['parentVoicePath'])
-          && voicePathValid(newInv().parentVoicePath);
+          && newInv().diff(inv()).affectedKeys().hasOnly(['parentVoicePath', 'parentVoiceEvent'])
+          && voicePathValid(newInv().parentVoicePath)
+          // pins the reply to the round it answers; the kid screen only treats
+          // it as current while this equals the invoice's eventCount
+          && newInv().parentVoiceEvent is int
+          && newInv().parentVoiceEvent == inv().eventCount;
 
         allow delete: if isOwnerKid() && inv().status == 'draft';
 

@@ -17,10 +17,12 @@ function recordingSupported(): boolean {
  * youngest users cannot read. Never throws into the page: a missing or denied
  * microphone becomes a crossed-out mic and the photo path still works.
  */
-export function VoiceRecorder({ onRecorded, disabled, speakUnavailable = false }: {
+export function VoiceRecorder({ onRecorded, disabled, speakUnavailable = false, silent = false }: {
   onRecorded(blob: Blob): void; disabled?: boolean;
   /** speak mic_unavailable unprompted (5-8 only); a denial after a tap always speaks */
   speakUnavailable?: boolean;
+  /** never speak (parent screens): the crossed-out mic is the whole message */
+  silent?: boolean;
 }) {
   const { t } = useTranslation();
   const { say } = useVoice();
@@ -59,11 +61,11 @@ export function VoiceRecorder({ onRecorded, disabled, speakUnavailable = false }
 
   // say it once, whichever way the mic turned out to be unavailable
   useEffect(() => {
-    if (phase === 'unavailable' && !warned.current && (tapped.current || speakUnavailable)) {
+    if (!silent && phase === 'unavailable' && !warned.current && (tapped.current || speakUnavailable)) {
       warned.current = true;
       void say('mic_unavailable');
     }
-  }, [phase, say, speakUnavailable]);
+  }, [phase, say, speakUnavailable, silent]);
 
   useEffect(() => {
     alive.current = true;

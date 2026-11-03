@@ -135,4 +135,12 @@ describe('VoiceRecorder', () => {
     await startRecording();
     expect(say).toHaveBeenCalledTimes(1);
   });
+
+  it('silent never speaks, even after a denied tap or with speakUnavailable', async () => {
+    getUserMedia.mockRejectedValue(new Error('denied'));
+    render(<VoiceRecorder onRecorded={vi.fn()} silent speakUnavailable />);
+    await startRecording();
+    expect(screen.getByRole('button', { name: /micrófono no está disponible/i })).toBeDisabled();
+    expect(say).not.toHaveBeenCalled();
+  });
 });

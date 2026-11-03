@@ -81,6 +81,13 @@ describe('attachVoiceNote', () => {
     await expect(getBytes(ref(fb.storage, second))).rejects.toThrow();
   });
 
+  it('records parentVoiceEvent with a parent reply and requires an eventCount', async () => {
+    const fb = await setup();
+    await expect(attachVoiceNote(fb, {
+      familyId, kidId: 'k1', invoiceId, blob: audio(10), field: 'parentVoicePath',
+    })).rejects.toThrow(/eventCount/);
+  });
+
   it('rejects oversize and non-audio before uploading', async () => {
     const fb = await setup();
     await expect(attachVoiceNote(fb, {

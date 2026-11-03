@@ -97,13 +97,15 @@ export function InvoiceDetail() {
 
   // upload strictly after the transition: a `sent` invoice is not
   // Storage-writable, and the invoice stays returned/countered either way
-  async function uploadReply(blob: Blob, kidId: string, id: string, previous?: string | null) {
+  async function uploadReply(
+    blob: Blob, kidId: string, id: string, eventCount: number, previous?: string | null,
+  ) {
     if (!familyId) return;
     setUploading(true);
     setReplyFailed(false);
     try {
       await attachVoiceNote(fb, {
-        familyId, kidId, invoiceId: id, blob, field: 'parentVoicePath', previous,
+        familyId, kidId, invoiceId: id, blob, field: 'parentVoicePath', previous, eventCount,
       });
       if (mounted.current) setReply(null);
     } catch {
@@ -126,7 +128,10 @@ export function InvoiceDetail() {
       return;
     }
     if (mounted.current) setBusy(false);
-    if (blob) await uploadReply(blob, data.kidId, data.id, data.parentVoicePath);
+    // the transition just bumped eventCount by exactly one (returnInvoice and
+    // the counter both write eventCount + 1), and `data` is the pre-transition
+    // snapshot; the retry button below uses the live doc instead
+    if (blob) await uploadReply(blob, data.kidId, data.id, data.eventCount + 1, data.parentVoicePath);
   }
 
   if (invoice.loading || !family || !familyId) {
@@ -156,7 +161,7 @@ export function InvoiceDetail() {
       {replyFailed && reply && (
         <>
           <ErrorBanner message={t('review.voiceReplyFailed')} />
-          <Button disabled={uploading} onClick={() => void uploadReply(reply, data.kidId, data.id, data.parentVoicePath)}>
+          <Button disabled={uploading} onClick={() => void uploadReply(reply, data.kidId, data.id, data.eventCount, data.parentVoicePath)}>
             {t('review.voiceReplyRetry')}
           </Button>
         </>
@@ -213,7 +218,7 @@ export function InvoiceDetail() {
                 </Button>
               </>
             ) : (
-              <VoiceRecorder disabled={busy} onRecorded={setReply} />
+              <VoiceRecorder silent disabled={busy} onRecorded={setReply} />
             )}
           </section>
           <Button

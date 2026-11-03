@@ -76,6 +76,7 @@
   "activities": {
     "title": "Activities",
     "seed": "Load starter catalog",
+    "iconTaken": "Another activity already uses this picture. Kids who cannot read may mix them up.",
     "create": "Create activity",
     "titleField": "Title",
     "description": "Description",

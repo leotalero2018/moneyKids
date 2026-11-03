@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterAll, beforeAll } from 'vitest';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getBytes } from 'firebase/storage';
+import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 import { setupTestEnv, parentCtx, kidCtx, seed } from './helpers.js';
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing';
 
@@ -69,6 +69,18 @@ describe('voice note storage', () => {
     const storage = parentCtx(env, 'p1').storage();
     await assertSucceeds(uploadBytes(ref(storage, audioPath('ret1', 'reply-a.m4a')), new Uint8Array(1024), { contentType: 'audio/mp4' }));
     await assertSucceeds(uploadBytes(ref(storage, audioPath('cnt1', 'reply-a.m4a')), new Uint8Array(1024), { contentType: 'audio/mp4' }));
+  });
+  it('owner kid cannot upload to or delete a parent reply, parent can; kid voice stays writable', async () => {
+    const kid = kidCtx(env, 'fam1', 'k1').storage();
+    const parent = parentCtx(env, 'p1').storage();
+    const reply = audioPath('ret1', 'reply-x.webm');
+    await assertFails(uploadBytes(ref(kid, reply), new Uint8Array(1024), { contentType: 'audio/webm' }));
+    await assertSucceeds(uploadBytes(ref(parent, reply), new Uint8Array(1024), { contentType: 'audio/webm' }));
+    await assertFails(uploadBytes(ref(kid, reply), new Uint8Array(512), { contentType: 'audio/webm' }));
+    await assertFails(deleteObject(ref(kid, reply)));
+    await assertSucceeds(getBytes(ref(kid, reply)));
+    await assertSucceeds(uploadBytes(ref(kid, audioPath('ret1', 'voice-x.webm')), new Uint8Array(1024), { contentType: 'audio/webm' }));
+    await assertSucceeds(deleteObject(ref(parent, reply)));
   });
   it('audio is capped at 2 MB, images keep 5 MB', async () => {
     const storage = kidCtx(env, 'fam1', 'k1').storage();
