@@ -17,6 +17,17 @@ service cloud.firestore {
         return isKidToken() && request.auth.token.familyId == familyId;
       }
       function authKidId() { return request.auth.token.kidId; }
+      // the three piles the kid taps to fill in an amount: a closed map of whole
+      // minor-unit amounts, strictly ascending, so the picker never shows two
+      // identical piles and a typo cannot become an absurd cap
+      function coinPilesOk(p) {
+        return p is map
+          && p.keys().hasOnly(['small', 'medium', 'big'])
+          && p.keys().hasAll(['small', 'medium', 'big'])
+          && p.small is int && p.medium is int && p.big is int
+          && 0 < p.small && p.small < p.medium && p.medium < p.big
+          && p.big <= 100000000;
+      }
 
       allow get: if isFamilyParent() || isFamilyKid();
       // the founder's member doc must be created in the same batch: a family
@@ -29,7 +40,11 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid));
       allow update: if isFamilyParent()
         && !request.resource.data.diff(resource.data).affectedKeys()
-             .hasAny(['currency', 'createdBy', 'deductionRules']);
+             .hasAny(['currency', 'createdBy', 'deductionRules'])
+        // optional: only validated when this write actually touches it, so old
+        // families (and unrelated edits such as a rename) are unaffected
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['coinPiles'])
+            || coinPilesOk(request.resource.data.coinPiles));
       allow delete: if false;
 
       match /members/{memberId} {
@@ -71,7 +86,7 @@ service cloud.firestore {
         function actShapeOk() {
           return act().keys().hasOnly(['titleEs', 'titleEn', 'descriptionEs', 'descriptionEn',
                                        'suggestedPrice', 'category', 'repeatable', 'active',
-                                       'createdBy', 'createdAt'])
+                                       'createdBy', 'createdAt', 'icon'])
             && act().keys().hasAll(['titleEs', 'titleEn', 'descriptionEs', 'descriptionEn',
                                     'suggestedPrice', 'category', 'repeatable', 'active',
                                     'createdBy', 'createdAt'])
@@ -82,7 +97,14 @@ service cloud.firestore {
             // the four pillars from the spec; anything else is not a category
             && act().category in ['learn', 'courage', 'ideas', 'help']
             && act().repeatable is bool
-            && act().active is bool;
+            && act().active is bool
+            // `icon` is optional (activities saved before icons have none) and
+            // is an id from a closed set, never free text. Keep this list in
+            // step with ACTIVITY_ICONS in app/src/lib/activityIcons.ts; a test
+            // compares them
+            && (!act().keys().hasAny(['icon'])
+                || act().icon in ['book', 'teach', 'lion', 'bulb', 'helping', 'broom', 'dishes', 'plant', 'dog', 'cat',
+                                  'paint', 'music', 'ball', 'bike', 'bed', 'tooth', 'shirt', 'trash', 'cook', 'star']);
         }
         // the spec requires every activity to record the acting parent
         allow create: if isFamilyParent() && actShapeOk()
@@ -112,6 +134,20 @@ service cloud.firestore {
           // so it carries its own.
           return !newInv().keys().hasAny(['category'])
             || newInv().category in ['learn', 'courage', 'ideas', 'help'];
+        }
+        // a voice note lives under this invoice's own Storage prefix: the path
+        // is client-written, so without this a kid could point their invoice at
+        // a sibling's recording and have the parent hear it
+        function voicePathValid(path) {
+          return path is string && path.size() <= 300
+            && path.matches('^families/' + familyId + '/kids/' + inv().kidId
+                            + '/invoices/' + invoiceId + '/[^/]+$');
+        }
+        // optional and nullable: invoices written before voice notes have none
+        function voicePathOk() {
+          return !newInv().keys().hasAny(['voicePath'])
+            || newInv().voicePath == null
+            || voicePathValid(newInv().voicePath);
         }
         function transitionHasEvent() {
           // every transition increments eventCount and the same batch must
@@ -157,11 +193,12 @@ service cloud.firestore {
           && newInv().status == inv().status
           && newInv().diff(inv()).affectedKeys().hasOnly(
                inv().status == 'draft'
-                 ? ['description', 'photoPaths', 'requestedAmount', 'activityId', 'category']
-                 : ['description', 'photoPaths', 'requestedAmount', 'category'])
+                 ? ['description', 'photoPaths', 'requestedAmount', 'activityId', 'category', 'voicePath']
+                 : ['description', 'photoPaths', 'requestedAmount', 'category', 'voicePath'])
           && newInv().requestedAmount is int && newInv().requestedAmount > 0
           && descriptionOk()
           && categoryOk()
+          && voicePathOk()
           && photosWithinCap();
 
         // kid transition to sent (event required)
@@ -170,12 +207,13 @@ service cloud.firestore {
           && newInv().status == 'sent'
           && newInv().diff(inv()).affectedKeys().hasOnly(
                inv().status == 'draft'
-                 ? ['status', 'eventCount', 'description', 'photoPaths', 'requestedAmount', 'activityId', 'category']
-                 : ['status', 'eventCount', 'description', 'photoPaths', 'requestedAmount', 'category'])
+                 ? ['status', 'eventCount', 'description', 'photoPaths', 'requestedAmount', 'activityId', 'category', 'voicePath']
+                 : ['status', 'eventCount', 'description', 'photoPaths', 'requestedAmount', 'category', 'voicePath'])
           && newInv().requestedAmount is int && newInv().requestedAmount > 0
           && descriptionOk()
           && categoryOk()
           && photosWithinCap()
+          && voicePathOk()
           && transitionHasEvent();
 
         // parent returns (event required)
@@ -201,6 +239,15 @@ service cloud.firestore {
           && newInv().counterOffer.parentId == request.auth.uid
           && newInv().counterOffer.at == request.time
           && transitionHasEvent();
+
+        // parent voice reply: a pure attachment, so no transition and no event.
+        // Only while the invoice is back with the kid, and nothing else may
+        // change in the same write (status and money stay parent-transition-only)
+        allow update: if isFamilyParent()
+          && inv().status in ['returned', 'countered']
+          && newInv().status == inv().status
+          && newInv().diff(inv()).affectedKeys().hasOnly(['parentVoicePath'])
+          && voicePathValid(newInv().parentVoicePath);
 
         allow delete: if isOwnerKid() && inv().status == 'draft';
 

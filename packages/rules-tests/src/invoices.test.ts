@@ -99,6 +99,22 @@ describe('activities', () => {
     await assertFails(updateDoc(doc(pdb, 'families/fam1/activities/ok'), { injected: 'x' }));
     await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/activities/ok'), { active: false }));
   });
+
+  it('activity icon is optional and limited to the closed icon set', async () => {
+    const pdb = parentCtx(env, 'p1').firestore();
+    const valid = {
+      titleEs: 'Perro', titleEn: 'Dog', descriptionEs: '', descriptionEn: '',
+      suggestedPrice: 3000, category: 'help', repeatable: true, active: true,
+      createdBy: 'p1', createdAt: serverTimestamp(),
+    };
+    await assertSucceeds(setDoc(doc(pdb, 'families/fam1/activities/ic1'), { ...valid, icon: 'dog' }));
+    // old activities carry no icon and must stay valid
+    await assertSucceeds(setDoc(doc(pdb, 'families/fam1/activities/ic2'), valid));
+    await assertFails(setDoc(doc(pdb, 'families/fam1/activities/ic3'), { ...valid, icon: 'unicorn' }));
+    await assertFails(setDoc(doc(pdb, 'families/fam1/activities/ic4'), { ...valid, icon: 7 }));
+    await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/activities/ic1'), { icon: 'cat' }));
+    await assertFails(updateDoc(doc(pdb, 'families/fam1/activities/ic1'), { icon: 'unicorn' }));
+  });
 });
 
 describe('invoice lifecycle', () => {
@@ -384,5 +400,82 @@ describe('invoice lifecycle', () => {
     await assertFails(getDocs(collection(kdb, 'families/fam1/invoices')));
     await assertFails(getDocs(query(collection(kdb, 'families/fam1/invoices'), where('kidId', '==', 'k2'))));
     await assertSucceeds(getDocs(collection(parentCtx(env, 'p1').firestore(), 'families/fam1/invoices')));
+  });
+});
+
+describe('voice notes', () => {
+  const base = { kidId: 'k1', activityId: null, description: 'x', photoPaths: [], requestedAmount: 5000, eventCount: 2 };
+  const own = (id: string, file = 'voice-a.webm') => `families/fam1/kids/k1/invoices/${id}/${file}`;
+  beforeEach(async () => {
+    await seed(env, async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'families/fam1/invoices/draft1'), { ...base, status: 'draft', eventCount: 0 });
+      await setDoc(doc(db, 'families/fam1/invoices/ret1'), { ...base, status: 'returned' });
+      await setDoc(doc(db, 'families/fam1/invoices/cnt1'), { ...base, status: 'countered' });
+      await setDoc(doc(db, 'families/fam1/invoices/sent1'), { ...base, status: 'sent', eventCount: 1 });
+      await setDoc(doc(db, 'families/fam1/invoices/appr1'), { ...base, status: 'approved', eventCount: 3 });
+      await setDoc(doc(db, 'families/fam1/invoices/inv3'), { ...base, status: 'draft', eventCount: 0 });
+    });
+  });
+  // firestore() may be called once per context, so each context's handle is cached
+  const dbs = new WeakMap<RulesTestContext, ReturnType<RulesTestContext['firestore']>>();
+  const upd = (ctx: RulesTestContext, id: string, data: Record<string, unknown>) => {
+    if (!dbs.has(ctx)) dbs.set(ctx, ctx.firestore());
+    return updateDoc(doc(dbs.get(ctx)!, `families/fam1/invoices/${id}`), data);
+  };
+
+  it('owner kid sets voicePath on own draft, returned and countered invoices', async () => {
+    const k = kidCtx(env, 'fam1', 'k1');
+    await assertSucceeds(upd(k, 'draft1', { voicePath: own('draft1') }));
+    await assertSucceeds(upd(k, 'ret1', { voicePath: own('ret1') }));
+    await assertSucceeds(upd(k, 'cnt1', { voicePath: own('cnt1') }));
+    // clearing it again is allowed
+    await assertSucceeds(upd(k, 'draft1', { voicePath: null }));
+  });
+  it('kid edit without voicePath still passes on old documents', async () => {
+    await assertSucceeds(upd(kidCtx(env, 'fam1', 'k1'), 'ret1', { description: 'nuevo' }));
+  });
+  it('owner kid sends a draft with voicePath in the same update', async () => {
+    const db = kidCtx(env, 'fam1', 'k1').firestore();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'families/fam1/invoices/draft1'), { status: 'sent', eventCount: 1, voicePath: own('draft1') });
+    batch.set(doc(db, 'families/fam1/invoices/draft1/events/e1'), {
+      from: 'draft', to: 'sent', actorUid: 'kid_fam1_k1', at: serverTimestamp(), requestedAmount: 5000, kidId: 'k1',
+    });
+    await assertSucceeds(batch.commit());
+  });
+  it('rejects a voicePath that points outside the invoice prefix', async () => {
+    const k = kidCtx(env, 'fam1', 'k1');
+    await assertFails(upd(k, 'draft1', { voicePath: own('inv3') }));
+    await assertFails(upd(k, 'draft1', { voicePath: 'families/fam1/x' }));
+    await assertFails(upd(k, 'draft1', { voicePath: 'families/fam1/kids/k2/invoices/draft1/v.webm' }));
+    await assertFails(upd(k, 'draft1', { voicePath: own('draft1', 'a/b.webm') }));
+    await assertFails(upd(k, 'draft1', { voicePath: 42 }));
+    await assertFails(upd(k, 'draft1', { voicePath: own('draft1', 'x'.repeat(300)) }));
+  });
+  it('rejects voicePath on a sent invoice and any kid write of parentVoicePath', async () => {
+    const k = kidCtx(env, 'fam1', 'k1');
+    await assertFails(upd(k, 'sent1', { voicePath: own('sent1') }));
+    for (const id of ['draft1', 'ret1', 'cnt1', 'sent1']) {
+      await assertFails(upd(k, id, { parentVoicePath: own(id, 'reply-a.m4a') }));
+    }
+  });
+  it('parent sets parentVoicePath on returned and countered invoices only', async () => {
+    const p = parentCtx(env, 'p1');
+    await assertSucceeds(upd(p, 'ret1', { parentVoicePath: own('ret1', 'reply-a.m4a') }));
+    await assertSucceeds(upd(p, 'cnt1', { parentVoicePath: own('cnt1', 'reply-a.m4a') }));
+    for (const id of ['sent1', 'appr1', 'draft1']) {
+      await assertFails(upd(p, id, { parentVoicePath: own(id, 'reply-a.m4a') }));
+    }
+  });
+  it('parent voice reply cannot ride along with any other change', async () => {
+    const p = parentCtx(env, 'p1');
+    const path = own('ret1', 'reply-a.m4a');
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, status: 'approved' }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, requestedAmount: 1 }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: path, voicePath: own('ret1') }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: own('inv3', 'reply-a.m4a') }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: 'families/fam1/x' }));
+    await assertFails(upd(p, 'ret1', { parentVoicePath: 42 }));
   });
 });
