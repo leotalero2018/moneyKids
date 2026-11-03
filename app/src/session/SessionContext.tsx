@@ -4,6 +4,7 @@ import { auth } from '../firebase.js';
 import { useDoc } from '../hooks/useDoc.js';
 import type { Language } from '../i18n/index.js';
 import type { DeductionRule } from '@money-kids/shared';
+import type { CoinPiles } from '../lib/coinPiles.js';
 
 export interface Family {
   id: string;
@@ -12,6 +13,8 @@ export interface Family {
   currency: string;
   createdBy: string;
   deductionRules: DeductionRule[];
+  /** absent on families created before the Piggy Pop redesign */
+  coinPiles?: CoinPiles;
 }
 
 export interface Session {
