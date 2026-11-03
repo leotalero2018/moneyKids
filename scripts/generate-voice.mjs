@@ -22,7 +22,6 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LINES = resolve(ROOT, 'app/src/voice/lines.json');
 const PUBLIC = resolve(ROOT, 'app/public');
-const VOICE = resolve(PUBLIC, 'voice');
 const LANGS = ['es', 'en'];
 
 export const MODEL_ID = 'eleven_multilingual_v2';
@@ -73,6 +72,92 @@ function readJson(path, fallback) {
   try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; }
 }
 
+/** First problem found in the lines file, or null. */
+export function validateLines(lines) {
+  for (const [id, line] of Object.entries(lines)) {
+    for (const lang of LANGS) {
+      if (typeof line?.[lang] !== 'string' || line[lang].trim() === '') return `line "${id}" has no ${lang} text`;
+    }
+  }
+  return null;
+}
+
+/**
+ * The generation loop. Everything it touches is injected (publicDir, fetchFn,
+ * log) so it can run against a temp directory. The manifest and hashes are
+ * always written, even when a request fails or throws, so they only ever
+ * describe files that exist and a re-run does not re-bill finished clips.
+ * Returns { failed, written, skipped, kept }.
+ */
+export async function generate({ lines, publicDir, placeholder, only, apiKey, voiceId, fetchFn = fetch, log = console }) {
+  const voiceDir = resolve(publicDir, 'voice');
+  const manifestPath = resolve(voiceDir, 'manifest.json');
+  const hashesPath = resolve(voiceDir, '.hashes.json');
+  const manifest = readJson(manifestPath, {});
+  const hashes = readJson(hashesPath, {});
+  const ext = placeholder ? 'wav' : 'mp3';
+  const targets = only ?? Object.keys(lines);
+  let failed = false;
+  let written = 0;
+  let skipped = 0;
+  const kept = [];
+
+  try {
+    outer: for (const id of targets) {
+      for (const lang of LANGS) {
+        const key = `${lang}/${id}`;
+        const rel = `voice/${lang}/${id}.${ext}`;
+        const abs = resolve(publicDir, rel);
+        // a placeholder never replaces a real clip unless that clip is named with --only
+        if (placeholder && !only && String(manifest[key] ?? '').endsWith('.mp3')) { kept.push(key); continue; }
+        const hash = clipHash(lines[id][lang], voiceId);
+        // placeholders are cheap to rewrite; real clips cost money, so skip them when unchanged
+        if (!placeholder && hashes[key] === hash && existsSync(abs)) {
+          manifest[key] = rel;
+          skipped++;
+          continue;
+        }
+        let bytes;
+        if (placeholder) {
+          bytes = placeholderWav(id);
+        } else {
+          const { url, init } = buildRequest(lines[id][lang], voiceId, apiKey);
+          try {
+            const res = await fetchFn(url, init);
+            if (!res.ok) {
+              log.error(`${key}: ElevenLabs answered ${res.status}: ${await res.text()}`);
+              failed = true;
+              break outer;
+            }
+            bytes = Buffer.from(await res.arrayBuffer());
+          } catch (err) {
+            log.error(`${key}: request failed: ${err instanceof Error ? err.message : String(err)}`);
+            failed = true;
+            break outer;
+          }
+        }
+        mkdirSync(dirname(abs), { recursive: true });
+        writeFileSync(abs, bytes);
+        if (!placeholder) log.log(`wrote ${rel}`);
+        // the other format's file for this clip is now stale
+        const stale = resolve(publicDir, `voice/${lang}/${id}.${placeholder ? 'mp3' : 'wav'}`);
+        if (existsSync(stale)) unlinkSync(stale);
+        manifest[key] = rel;
+        hashes[key] = hash;
+        written++;
+      }
+    }
+  } finally {
+    const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+    mkdirSync(voiceDir, { recursive: true });
+    writeFileSync(manifestPath, JSON.stringify(sorted(manifest), null, 2) + '\n');
+    writeFileSync(hashesPath, JSON.stringify(sorted(hashes), null, 2) + '\n');
+  }
+  log.log(`${written} clip(s) written, ${skipped} unchanged; manifest has ${Object.keys(manifest).length} entries.`);
+  if (kept.length) log.warn(`kept ${kept.length} real clips (${kept.join(', ')}); pass --only to replace them`);
+  return { failed, written, skipped, kept };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const placeholder = args.includes('--placeholder');
@@ -87,7 +172,8 @@ async function main() {
   }
 
   const lines = JSON.parse(readFileSync(LINES, 'utf8'));
-  const ids = Object.keys(lines);
+  const problem = validateLines(lines);
+  if (problem) { console.error(problem); process.exit(1); }
   if (only) {
     const unknown = only.filter((id) => !(id in lines));
     if (only.length === 0 || unknown.length) {
@@ -95,57 +181,7 @@ async function main() {
       process.exit(1);
     }
   }
-  const targets = only ?? ids;
-
-  const manifestPath = resolve(VOICE, 'manifest.json');
-  const hashesPath = resolve(VOICE, '.hashes.json');
-  const manifest = readJson(manifestPath, {});
-  const hashes = readJson(hashesPath, {});
-  const ext = placeholder ? 'wav' : 'mp3';
-  let failed = false;
-  let written = 0;
-  let skipped = 0;
-
-  outer: for (const id of targets) {
-    for (const lang of LANGS) {
-      const key = `${lang}/${id}`;
-      const rel = `voice/${lang}/${id}.${ext}`;
-      const abs = resolve(PUBLIC, rel);
-      const hash = clipHash(lines[id][lang], voiceId);
-      // placeholders are cheap to rewrite; real clips cost money, so skip them when unchanged
-      if (!placeholder && hashes[key] === hash && existsSync(abs)) {
-        manifest[key] = rel;
-        skipped++;
-        continue;
-      }
-      mkdirSync(dirname(abs), { recursive: true });
-      if (placeholder) {
-        writeFileSync(abs, placeholderWav(id));
-      } else {
-        const { url, init } = buildRequest(lines[id][lang], voiceId, apiKey);
-        const res = await fetch(url, init);
-        if (!res.ok) {
-          console.error(`${key}: ElevenLabs answered ${res.status}: ${await res.text()}`);
-          failed = true;
-          break outer;
-        }
-        writeFileSync(abs, Buffer.from(await res.arrayBuffer()));
-        console.log(`wrote ${rel}`);
-      }
-      // the other format's file for this clip is now stale
-      const stale = resolve(PUBLIC, `voice/${lang}/${id}.${placeholder ? 'mp3' : 'wav'}`);
-      if (existsSync(stale)) unlinkSync(stale);
-      manifest[key] = rel;
-      hashes[key] = hash;
-      written++;
-    }
-  }
-
-  const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-  mkdirSync(VOICE, { recursive: true });
-  writeFileSync(manifestPath, JSON.stringify(sorted(manifest), null, 2) + '\n');
-  writeFileSync(hashesPath, JSON.stringify(sorted(hashes), null, 2) + '\n');
-  console.log(`${written} clip(s) written, ${skipped} unchanged; manifest has ${Object.keys(manifest).length} entries.`);
+  const { failed } = await generate({ lines, publicDir: PUBLIC, placeholder, only, apiKey, voiceId });
   if (failed) process.exit(1);
 }
 
