@@ -10,10 +10,12 @@ function vars(block: string): Record<string, string> {
   return out;
 }
 
+// the declarations of the rule whose selector list is exactly `selector`
 function blockOf(css: string, selector: string): string {
-  const start = css.indexOf(selector);
-  if (start < 0) return '';
-  return css.slice(start, css.indexOf('}', start));
+  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(`(?:^|[}/])\\s*${esc}\\s*\\{([^}]*)\\}`).exec(css);
+  if (!m) throw new Error(`rule not found: ${selector}`);
+  return m[1]!;
 }
 
 const lum = (hex: string) => {
@@ -30,9 +32,12 @@ const contrast = (a: string | undefined, b: string | undefined) => {
 };
 
 const tok = {
-  root: vars(blockOf(read('./tokens.css'), ':root {')),
+  root: vars(blockOf(read('./tokens.css'), ':root')),
   '12-16': vars(blockOf(read('./ageModes.css'), ":root[data-age-mode='12-16']")),
 };
+
+const modes = [['8-12', tok.root], ['12-16', tok['12-16']]] as const;
+const text = ['--c-ink', '--c-ink-soft', '--c-money', '--c-warn', '--c-danger', '--c-learn', '--c-courage', '--c-ideas', '--c-help'];
 
 describe('palette contrast (WCAG AA)', () => {
   it('ink on bg', () => expect(contrast(tok.root['--c-ink'], tok.root['--c-bg'])).toBeGreaterThanOrEqual(4.5));
@@ -40,4 +45,19 @@ describe('palette contrast (WCAG AA)', () => {
   it('ink-soft on surface', () => expect(contrast(tok.root['--c-ink-soft'], tok.root['--c-surface'])).toBeGreaterThanOrEqual(4.5));
   it('12-16 ink on bg', () => expect(contrast(tok['12-16']['--c-ink'], tok['12-16']['--c-bg'])).toBeGreaterThanOrEqual(4.5));
   it('12-16 ink on surface', () => expect(contrast(tok['12-16']['--c-ink'], tok['12-16']['--c-surface'])).toBeGreaterThanOrEqual(4.5));
+
+  for (const [mode, t] of modes) {
+    for (const name of text) {
+      it(`${mode} ${name} text on surface and bg`, () => {
+        expect(contrast(t[name], t['--c-surface'])).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(t[name], t['--c-bg'])).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+    it(`${mode} accent-ink on accent (button label)`, () =>
+      expect(contrast(t['--c-accent-ink'], t['--c-accent'])).toBeGreaterThanOrEqual(4.5));
+    it(`${mode} accent as text/edge on surface`, () =>
+      expect(contrast(t['--c-accent'], t['--c-surface'])).toBeGreaterThanOrEqual(3));
+    it(`${mode} line (control edge) on surface`, () =>
+      expect(contrast(t['--c-line'], t['--c-surface'])).toBeGreaterThanOrEqual(3));
+  }
 });
