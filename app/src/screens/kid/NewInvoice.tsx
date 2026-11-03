@@ -57,6 +57,9 @@ export function NewInvoice() {
   // A voice note alone is enough too: it is the other way a non-reader says
   // what they did.
   const [hasVoice, setHasVoice] = useState(false);
+  // an upload in flight must finish before the status leaves draft: Storage
+  // and Firestore both refuse writes to a sent invoice
+  const [voiceBusy, setVoiceBusy] = useState(false);
   const canSend = !photoFirst || photoCount > 0 || hasVoice;
 
   const [activityFailed, setActivityFailed] = useState(false);
@@ -283,11 +286,11 @@ export function NewInvoice() {
           />
           <InvoiceVoice
             familyId={familyId} kidId={kidId} invoiceId={invoiceId}
-            onPresentChange={setHasVoice}
+            onPresentChange={setHasVoice} onBusyChange={setVoiceBusy}
           />
           {!canSend && <p role="status">{t('kidNew.needPhoto')}</p>}
           <Button
-            disabled={busy || !canSend}
+            disabled={busy || voiceBusy || !canSend}
             onClick={() => run(async () => {
               // read the invoice back rather than reconstructing it: the send
               // needs the server's eventCount and status, not our guesses

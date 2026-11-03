@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFirebase } from '../../firebase/FirebaseContext.js';
+import { useKidSession } from '../../kid/KidSessionContext.js';
 import { useDoc } from '../../hooks/useDoc.js';
 import { attachVoiceNote } from '../../lib/voiceNotes.js';
 import { Button } from '../../components/Button.js';
@@ -13,10 +14,13 @@ import { VoiceRecorder } from '../../components/VoiceRecorder.js';
  * A failed upload keeps the recording in memory behind a retry button; it is
  * deliberately not persisted across a reload (spec).
  */
-export function InvoiceVoice({ familyId, kidId, invoiceId, onPresentChange }: {
+export function InvoiceVoice({ familyId, kidId, invoiceId, onPresentChange, onBusyChange }: {
   familyId: string; kidId: string; invoiceId: string;
   onPresentChange?: (present: boolean) => void;
+  /** true while an upload is in flight: the caller must not send meanwhile */
+  onBusyChange?: (busy: boolean) => void;
 }) {
+  const { ageMode } = useKidSession();
   const { t } = useTranslation();
   const fb = useFirebase();
   const invoice = useDoc<{ voicePath?: string | null }>(`families/${familyId}/invoices/${invoiceId}`);
@@ -26,6 +30,9 @@ export function InvoiceVoice({ familyId, kidId, invoiceId, onPresentChange }: {
   const [failed, setFailed] = useState<Blob | null>(null);
 
   useEffect(() => { onPresentChange?.(voicePath !== null); }, [voicePath, onPresentChange]);
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
+  // leaving mid-upload must not leave the caller thinking it is still busy
+  useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
   async function upload(blob: Blob) {
     setBusy(true);
@@ -50,6 +57,10 @@ export function InvoiceVoice({ familyId, kidId, invoiceId, onPresentChange }: {
         <>
           <ErrorBanner message={t('voice.failed')} />
           <Button disabled={busy} onClick={() => void upload(failed)}>🔁 {t('voice.retry')}</Button>
+          <button
+            type="button" aria-label={t('voice.redo')} disabled={busy}
+            onClick={() => setFailed(null)}
+          >↺</button>
         </>
       )}
       {voicePath !== null && !redoing && (
@@ -63,7 +74,7 @@ export function InvoiceVoice({ familyId, kidId, invoiceId, onPresentChange }: {
       )}
       {showRecorder && !failed && (
         <>
-          <VoiceRecorder disabled={busy} onRecorded={(b) => void upload(b)} />
+          <VoiceRecorder speakUnavailable={ageMode === '5-8'} disabled={busy} onRecorded={(b) => void upload(b)} />
           {redoing && (
             <button type="button" aria-label={t('voice.cancel')} onClick={() => setRedoing(false)}>✕</button>
           )}

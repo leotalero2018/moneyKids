@@ -32,6 +32,7 @@ export function InvoiceNegotiation() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
 
   const data = invoice.data;
   const loadedId = data?.id;
@@ -83,7 +84,7 @@ export function InvoiceNegotiation() {
         <>
           {data.status === 'countered' && counter && (
             <Button
-              disabled={busy}
+              disabled={busy || voiceBusy}
               onClick={() => run(() => callables(fb).acceptCounterOffer({
                 familyId, invoiceId: data.id,
               }))}
@@ -97,7 +98,9 @@ export function InvoiceNegotiation() {
             </Button>
           )}
 
-          <InvoiceVoice familyId={familyId} kidId={data.kidId} invoiceId={data.id} />
+          <InvoiceVoice
+            familyId={familyId} kidId={data.kidId} invoiceId={data.id} onBusyChange={setVoiceBusy}
+          />
 
           <label htmlFor="neg-text">{t('kidNegotiation.explain')}</label>
           <textarea
@@ -105,7 +108,7 @@ export function InvoiceNegotiation() {
             onChange={(e) => setText(e.target.value)}
           />
           <Button
-            variant="secondary" disabled={busy}
+            variant="secondary" disabled={busy || voiceBusy}
             onClick={() => run(async () => {
               // save the better explanation first, then resend at the SAME
               // price: the point of countering back is the argument, not a

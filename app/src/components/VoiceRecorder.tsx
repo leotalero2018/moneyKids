@@ -17,8 +17,10 @@ function recordingSupported(): boolean {
  * youngest users cannot read. Never throws into the page: a missing or denied
  * microphone becomes a crossed-out mic and the photo path still works.
  */
-export function VoiceRecorder({ onRecorded, disabled }: {
+export function VoiceRecorder({ onRecorded, disabled, speakUnavailable = false }: {
   onRecorded(blob: Blob): void; disabled?: boolean;
+  /** speak mic_unavailable unprompted (5-8 only); a denial after a tap always speaks */
+  speakUnavailable?: boolean;
 }) {
   const { t } = useTranslation();
   const { say } = useVoice();
@@ -34,6 +36,11 @@ export function VoiceRecorder({ onRecorded, disabled }: {
   const player = useRef<HTMLAudioElement | null>(null);
   const alive = useRef(true);
   const warned = useRef(false);
+  const tapped = useRef(false);
+  // set synchronously, before the getUserMedia await: a second tap in that
+  // gap would otherwise open a second stream whose tracks nothing stops
+  const starting = useRef(false);
+  const [startingUi, setStartingUi] = useState(false);
 
   const releaseMic = useCallback(() => {
     if (timer.current) { clearInterval(timer.current); timer.current = null; }
@@ -52,11 +59,11 @@ export function VoiceRecorder({ onRecorded, disabled }: {
 
   // say it once, whichever way the mic turned out to be unavailable
   useEffect(() => {
-    if (phase === 'unavailable' && !warned.current) {
+    if (phase === 'unavailable' && !warned.current && (tapped.current || speakUnavailable)) {
       warned.current = true;
       void say('mic_unavailable');
     }
-  }, [phase, say]);
+  }, [phase, say, speakUnavailable]);
 
   useEffect(() => {
     alive.current = true;
@@ -76,15 +83,21 @@ export function VoiceRecorder({ onRecorded, disabled }: {
   }
 
   async function start() {
-    if (phase !== 'idle') return;
+    if (phase !== 'idle' || starting.current) return;
+    starting.current = true;
+    setStartingUi(true);
+    tapped.current = true;
     let media: MediaStream;
     try {
       media = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      if (alive.current) setPhase('unavailable');
+      starting.current = false;
+      if (alive.current) { setStartingUi(false); setPhase('unavailable'); }
       return;
     }
+    starting.current = false;
     if (!alive.current) { media.getTracks().forEach((track) => track.stop()); return; }
+    setStartingUi(false);
     stream.current = media;
     try {
       const mime = typeof MediaRecorder.isTypeSupported === 'function'
@@ -182,7 +195,7 @@ export function VoiceRecorder({ onRecorded, disabled }: {
         type="button"
         className={`${styles.big} ${recording ? styles.recording : ''}`}
         aria-label={recording ? t('voice.stop') : t('voice.record')}
-        disabled={disabled}
+        disabled={disabled || startingUi}
         onClick={recording ? stop : () => void start()}
       >
         <span className={recording ? styles.dot : undefined}>{recording ? '⏹' : '🎤'}</span>

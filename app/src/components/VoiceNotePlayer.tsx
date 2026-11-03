@@ -18,12 +18,19 @@ export function VoiceNotePlayer({ path, autoPlayKey }: { path: string; autoPlayK
   const fb = useFirebase();
   const [url, setUrl] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     let live = true;
     setUrl(null);
-    getDownloadURL(ref(fb.storage, path)).then((u) => { if (live) setUrl(u); }).catch(() => undefined);
+    setFailed(false);
+    // a new path means a new recording: drop the element built for the old url
+    try { audio.current?.pause(); } catch { /* ignore */ }
+    audio.current = null;
+    setPlaying(false);
+    getDownloadURL(ref(fb.storage, path)).then((u) => { if (live) setUrl(u); })
+      .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [fb.storage, path]);
 
@@ -63,6 +70,7 @@ export function VoiceNotePlayer({ path, autoPlayKey }: { path: string; autoPlayK
     <button
       type="button" className={styles.big} aria-label={t('voice.play')}
       disabled={!url} onClick={toggle}
-    >{playing ? '⏸' : '▶'}</button>
+      data-failed={failed ? 'true' : undefined}
+    >{failed ? '⚠️' : playing ? '⏸' : '▶'}</button>
   );
 }

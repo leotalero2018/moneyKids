@@ -3,6 +3,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { initI18n } from '../i18n/index.js';
 import { VoiceRecorder } from './VoiceRecorder.js';
 
+const say = vi.fn(async () => {});
+vi.mock('../voice/VoiceContext.js', () => ({ useVoice: () => ({ say }) }));
+
 class StubRecorder {
   static instances: StubRecorder[] = [];
   static isTypeSupported = (t: string) => t === 'audio/webm';
@@ -24,6 +27,7 @@ const getUserMedia = vi.fn();
 
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(() => {
+  say.mockClear();
   StubRecorder.instances = [];
   trackStop.mockReset();
   getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [{ stop: trackStop }] });
@@ -89,5 +93,46 @@ describe('VoiceRecorder', () => {
     vi.stubGlobal('MediaRecorder', undefined);
     render(<VoiceRecorder onRecorded={vi.fn()} />);
     expect(screen.getByRole('button', { name: /micrófono no está disponible/i })).toBeDisabled();
+  });
+
+  it('a double tap while the mic is opening starts one recording and leaks no stream', async () => {
+    let grant!: (m: unknown) => void;
+    getUserMedia.mockReset().mockReturnValue(new Promise((r) => { grant = r; }));
+    render(<VoiceRecorder onRecorded={vi.fn()} />);
+    const button = screen.getByRole('button', { name: /grabar mi voz/i });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(button).toBeDisabled();
+    grant({ getTracks: () => [{ stop: trackStop }] });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(StubRecorder.instances).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /parar de grabar/i }));
+    expect(trackStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounting mid-recording stops the tracks and the recorder', async () => {
+    const { unmount } = render(<VoiceRecorder onRecorded={vi.fn()} />);
+    await startRecording();
+    unmount();
+    expect(trackStop).toHaveBeenCalled();
+    expect(StubRecorder.instances[0]!.state).toBe('inactive');
+  });
+
+  it('speaks mic_unavailable unprompted only when asked to (5-8)', () => {
+    vi.stubGlobal('MediaRecorder', undefined);
+    const quiet = render(<VoiceRecorder onRecorded={vi.fn()} />);
+    expect(say).not.toHaveBeenCalled();
+    quiet.unmount();
+    render(<VoiceRecorder onRecorded={vi.fn()} speakUnavailable />);
+    expect(say).toHaveBeenCalledTimes(1);
+    expect(say).toHaveBeenCalledWith('mic_unavailable');
+  });
+
+  it('speaks mic_unavailable once when a tap is denied, in any age mode', async () => {
+    getUserMedia.mockRejectedValue(new Error('denied'));
+    render(<VoiceRecorder onRecorded={vi.fn()} />);
+    await startRecording();
+    expect(say).toHaveBeenCalledTimes(1);
   });
 });

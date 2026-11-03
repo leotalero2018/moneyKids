@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { doc, getDocFromServer, writeBatch } from 'firebase/firestore';
@@ -10,10 +10,17 @@ import { initI18n } from '../../i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../../test/emulator.js';
 import { KidSessionProvider } from '../../kid/KidSessionContext.js';
 import { InvoiceNegotiation } from './InvoiceNegotiation.js';
+import { attachVoiceNote } from '../../lib/voiceNotes.js';
+
+vi.mock('../../lib/voiceNotes.js', async (orig) => {
+  const actual = await orig<typeof import('../../lib/voiceNotes.js')>();
+  return { ...actual, attachVoiceNote: vi.fn(actual.attachVoiceNote) };
+});
 
 const familyId = 'famNeg';
 
 beforeAll(async () => { await initI18n('es'); });
+afterEach(() => { vi.unstubAllGlobals(); });
 beforeEach(async () => { await clearFirestoreData(); await signOut(kidBundle().auth); });
 
 async function seedFamily(): Promise<string> {
@@ -121,5 +128,36 @@ describe('InvoiceNegotiation', () => {
       expect(snap.get('status')).toBe('sent');
       expect(snap.get('description')).toBe('Ahora con detalles');
     }, { timeout: 5000 });
+  });
+
+  it('Accept and Send again wait while a voice upload is in flight', async () => {
+    await seedCountered(5000);
+    class Rec {
+      static isTypeSupported = () => true;
+      state = 'inactive'; mimeType = 'audio/webm';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null; onstop: (() => void) | null = null;
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(10)], { type: 'audio/webm' }) });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Rec);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: async () => ({ getTracks: () => [] }) }, configurable: true,
+    });
+    let finish!: (p: string) => void;
+    vi.mocked(attachVoiceNote).mockImplementationOnce(
+      () => new Promise<string>((r) => { finish = r; }));
+    renderNegotiation();
+    await userEvent.click(await screen.findByRole('button', { name: /grabar mi voz/i }));
+    await userEvent.click(screen.getByRole('button', { name: /parar de grabar/i }));
+    await userEvent.click(screen.getByRole('button', { name: /usar esta grabación/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /aceptar/i })).toBeDisabled());
+    expect(screen.getByRole('button', { name: /enviar otra vez/i })).toBeDisabled();
+    await act(async () => { finish('x'); });
+    await waitFor(() => expect(screen.getByRole('button', { name: /aceptar/i })).toBeEnabled());
+    expect(screen.getByRole('button', { name: /enviar otra vez/i })).toBeEnabled();
   });
 });
