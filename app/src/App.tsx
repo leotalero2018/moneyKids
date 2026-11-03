@@ -59,16 +59,16 @@ export function App() {
   return (
     <BrowserRouter>
       <VoiceProvider>
-      <Routes>
-        {/* the kid app has its own session and its own Firebase instance, and
-            a kid device has no parent session at all — so it sits OUTSIDE the
-            parent session gate */}
-        <Route
-          path="/kid/*"
-          element={<KidSessionProvider><KidShell /></KidSessionProvider>}
-        />
-        <Route path="*" element={<SessionProvider><Shell /></SessionProvider>} />
-      </Routes>
+        <Routes>
+          {/* the kid app has its own session and its own Firebase instance, and
+              a kid device has no parent session at all — so it sits OUTSIDE the
+              parent session gate */}
+          <Route
+            path="/kid/*"
+            element={<KidSessionProvider><KidShell /></KidSessionProvider>}
+          />
+          <Route path="*" element={<SessionProvider><Shell /></SessionProvider>} />
+        </Routes>
       </VoiceProvider>
     </BrowserRouter>
   );

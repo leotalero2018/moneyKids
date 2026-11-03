@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, renderHook, act, waitFor } from '@testing-library/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { initI18n } from '../i18n/index.js';
-import { VoiceProvider, useVoice, useNarration, type VoicePlayer } from './VoiceContext.js';
+import { VoiceProvider, useVoice, useNarration, createDefaultPlayer, type VoicePlayer } from './VoiceContext.js';
 
 const MANIFEST = {
   'es/home_welcome': 'voice/es/home_welcome.mp3',
@@ -146,5 +146,96 @@ describe('useNarration', () => {
     expect(play).not.toHaveBeenCalled();
     await act(async () => { result.current(); await new Promise((r) => setTimeout(r, 10)); });
     expect(play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('say with fallback (atomic)', () => {
+  it('plays only the fallback when any fragment is missing', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true, json: async () => ({ ...MANIFEST, 'es/cheer_generic': 'voice/es/cheer_generic.mp3' }),
+    })));
+    const { player, play } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    await act(async () => { await result.current.say(['n7', 'n21', 'thousand'], { fallback: 'cheer_generic' }); });
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledWith(['/voice/es/cheer_generic.mp3']);
+  });
+  it('plays the whole list when nothing is missing', async () => {
+    const { player, play } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    await act(async () => { await result.current.say(['n7', 'thousand'], { fallback: 'cheer_generic' }); });
+    expect(play).toHaveBeenCalledWith(['/voice/es/n7.mp3', '/voice/es/thousand.mp3']);
+  });
+  it('plays nothing and resolves when the fallback is missing too', async () => {
+    const { player, play } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    await act(async () => {
+      await expect(result.current.say(['n7', 'n21'], { fallback: 'cheer_generic' })).resolves.toBeUndefined();
+    });
+    expect(play).not.toHaveBeenCalled();
+  });
+});
+
+describe('default player', () => {
+  function fakeAudio() {
+    const listeners = new Map<string, Set<() => void>>();
+    const el = {
+      src: '',
+      play: vi.fn(async () => {}),
+      pause: vi.fn(),
+      addEventListener: (e: string, f: () => void) => {
+        if (!listeners.has(e)) listeners.set(e, new Set());
+        listeners.get(e)!.add(f);
+      },
+      removeEventListener: (e: string, f: () => void) => { listeners.get(e)?.delete(f); },
+    };
+    const count = () => [...listeners.values()].reduce((n, s) => n + s.size, 0);
+    const fire = (e: string) => [...(listeners.get(e) ?? [])].forEach((f) => f());
+    return { el: el as unknown as HTMLAudioElement, raw: el, count, fire };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('plays urls in sequence as each one ends', async () => {
+    const a = fakeAudio();
+    const p = createDefaultPlayer(() => a.el);
+    const done = p.play(['/a.mp3', '/b.mp3']);
+    await tick();
+    expect(a.raw.src).toBe('/a.mp3');
+    a.fire('ended');
+    await tick();
+    expect(a.raw.src).toBe('/b.mp3');
+    a.fire('ended');
+    await done;
+    expect(a.count()).toBe(0);
+  });
+  it('stop() resolves the pending play and leaks no listeners', async () => {
+    const a = fakeAudio();
+    const p = createDefaultPlayer(() => a.el);
+    const done = p.play(['/a.mp3', '/b.mp3']);
+    await tick();
+    p.stop();
+    await expect(done).resolves.toBeUndefined();
+    expect(a.raw.pause).toHaveBeenCalled();
+    expect(a.count()).toBe(0);
+    expect(a.raw.src).toBe('/a.mp3'); // the second url never started
+  });
+  it('a new play() resolves the older one', async () => {
+    const a = fakeAudio();
+    const p = createDefaultPlayer(() => a.el);
+    const first = p.play(['/a.mp3']);
+    await tick();
+    const second = p.play(['/b.mp3']);
+    await expect(first).resolves.toBeUndefined();
+    await tick();
+    expect(a.raw.src).toBe('/b.mp3');
+    a.fire('ended');
+    await second;
+    expect(a.count()).toBe(0);
+  });
+  it('a rejecting audio.play() still resolves', async () => {
+    const a = fakeAudio();
+    a.raw.play.mockRejectedValue(new DOMException('blocked', 'NotAllowedError'));
+    const p = createDefaultPlayer(() => a.el);
+    await expect(p.play(['/a.mp3'])).resolves.toBeUndefined();
   });
 });
