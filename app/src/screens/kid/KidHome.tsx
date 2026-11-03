@@ -49,13 +49,14 @@ export function KidHome() {
     familyId && kidId
       ? query(collection(db, `families/${familyId}/invoices`), where('kidId', '==', kidId))
       : null,
+    { includeMetadataChanges: true }, // the celebration baseline must come from the server
   );
   const usedOneTime = new Set(
     mine.docs.filter((i) => i.status === 'approved' && i.activityId).map((i) => i.activityId!),
   );
 
   const { pending, dismiss } = useApprovalCelebration({
-    familyId: familyId ?? '', kidId: kidId ?? '', invoices: mine.docs, loading: mine.loading,
+    familyId: familyId ?? '', kidId: kidId ?? '', invoices: mine.docs, loading: mine.loading, fromCache: mine.fromCache,
   });
   const celebration = pending && (
     <Celebrate

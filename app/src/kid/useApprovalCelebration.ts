@@ -40,54 +40,64 @@ export function markCelebrated(familyId: string, kidId: string, ids: string[]): 
   write(key, [...stored.filter((id) => !ids.includes(id)), ...ids]);
 }
 
+/** Net and savings for a set of approved invoices; pre-deduction data counts approvedAmount, no savings. */
+export function approvalTotals(invoices: CelebrationInvoice[]): { net: number; savings: number } {
+  let net = 0;
+  let savings = 0;
+  for (const i of invoices) {
+    net += i.netAmount ?? i.approvedAmount ?? 0;
+    if (i.netAmount !== undefined) {
+      for (const d of i.deductions ?? []) if (d.destination === 'savings') savings += d.amount;
+    }
+  }
+  return { net, savings };
+}
+
 export function useApprovalCelebration(args: {
   familyId: string; kidId: string; invoices: CelebrationInvoice[]; loading: boolean;
+  /** true while the snapshot comes from the local cache and may be empty or partial */
+  fromCache?: boolean;
 }): { pending: { net: number; savings: number } | null; dismiss(): void } {
-  const { familyId, kidId, invoices, loading } = args;
+  const { familyId, kidId, invoices, loading, fromCache = false } = args;
   const key = familyId && kidId ? keyFor(familyId, kidId) : null;
-  const [seen, setSeen] = useState<string[] | null>(null);
+  const [seenState, setSeenState] = useState<{ key: string; ids: string[] } | null>(null);
+  const seen = seenState && seenState.key === key ? seenState.ids : null;
 
   useEffect(() => {
-    setSeen(null);
-    if (loading || !key) return;
+    if (loading || !key || seen) return;
     const stored = read(key);
     if (stored === 'error') return;
     if (stored === 'none') {
-      // first run on this device: old approvals are history, not news
+      // first run on this device: old approvals are history, not news. Only a
+      // server snapshot is the whole history; a cache one may be empty or partial.
+      if (fromCache) return;
       const ids = invoices.filter((i) => i.status === 'approved').map((i) => i.id);
       write(key, ids);
-      setSeen(ids);
+      setSeenState({ key, ids });
     } else {
-      setSeen(stored);
+      setSeenState({ key, ids: stored });
     }
-    // only when loading finishes or the kid changes; later approvals must stay "new"
+    // later approvals must stay "new": rerun only on these inputs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, key]);
+  }, [loading, key, fromCache, seen === null]);
 
   const fresh = useMemo(() => {
     if (loading || !seen) return [];
     return invoices.filter((i) => i.status === 'approved' && !seen.includes(i.id));
   }, [loading, seen, invoices]);
 
-  const pending = useMemo(() => {
-    if (fresh.length === 0) return null;
-    let net = 0;
-    let savings = 0;
-    for (const i of fresh) {
-      net += i.netAmount ?? i.approvedAmount ?? 0;
-      if (i.netAmount !== undefined) {
-        for (const d of i.deductions ?? []) if (d.destination === 'savings') savings += d.amount;
-      }
-    }
-    return { net, savings };
-  }, [fresh]);
+  const pending = useMemo(() => (fresh.length === 0 ? null : approvalTotals(fresh)), [fresh]);
 
   const dismiss = useCallback(() => {
     if (!key || fresh.length === 0) return;
-    const next = [...(seen ?? []), ...fresh.map((i) => i.id)];
-    write(key, next);
-    setSeen(next);
-  }, [key, fresh, seen]);
+    // keep only ids still approved in the query, then cap: a kid with more
+    // than the cap never re-celebrates an old one
+    const approved = new Set(invoices.filter((i) => i.status === 'approved').map((i) => i.id));
+    const next = [...(seen ?? []), ...fresh.map((i) => i.id)].filter((id) => approved.has(id));
+    const capped = next.slice(-MAX_SEEN);
+    write(key, capped);
+    setSeenState({ key, ids: capped });
+  }, [key, fresh, seen, invoices]);
 
   return { pending, dismiss };
 }

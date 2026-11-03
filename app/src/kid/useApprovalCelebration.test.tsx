@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useApprovalCelebration, markCelebrated, type CelebrationInvoice } from './useApprovalCelebration.js';
+import { useApprovalCelebration, markCelebrated, approvalTotals, type CelebrationInvoice } from './useApprovalCelebration.js';
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -87,12 +87,40 @@ describe('useApprovalCelebration', () => {
   it('caps the stored ids at the newest 500', () => {
     const old = Array.from({ length: 500 }, (_, i) => `o${i}`);
     localStorage.setItem(KEY, JSON.stringify(old));
-    const { result } = mount([third]);
+    const { result } = mount([...old.map((id) => inv(id)), third]);
     act(() => result.current.dismiss());
     const stored = JSON.parse(localStorage.getItem(KEY)!);
     expect(stored).toHaveLength(500);
     expect(stored[499]).toBe('c');
     expect(stored[0]).toBe('o1');
+  });
+
+  it('a first cache snapshot never becomes the baseline; the server one does', () => {
+    const { result, rerender } = renderHook(
+      (p: { invoices: CelebrationInvoice[]; fromCache: boolean }) =>
+        useApprovalCelebration({ familyId: 'f1', kidId: 'k1', loading: false, ...p }),
+      { initialProps: { invoices: [] as CelebrationInvoice[], fromCache: true } },
+    );
+    expect(result.current.pending).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
+    rerender({ invoices: [inv('a'), inv('b')], fromCache: false });
+    expect(result.current.pending).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual(['a', 'b']);
+  });
+
+  it('a partial cache snapshot on first run celebrates nothing', () => {
+    const { result } = renderHook(() => useApprovalCelebration({
+      familyId: 'f1', kidId: 'k1', loading: false, fromCache: true, invoices: [inv('a')],
+    }));
+    expect(result.current.pending).toBeNull();
+  });
+
+  it('after the baseline, cache snapshots celebrate normally', () => {
+    localStorage.setItem(KEY, JSON.stringify(['a']));
+    const { result } = renderHook(() => useApprovalCelebration({
+      familyId: 'f1', kidId: 'k1', loading: false, fromCache: true, invoices: [inv('a'), third],
+    }));
+    expect(result.current.pending).toEqual({ net: 7000, savings: 2000 });
   });
 
   it('a throwing localStorage means nothing pending and never throws', () => {
@@ -111,5 +139,11 @@ describe('useApprovalCelebration', () => {
     localStorage.setItem(KEY, JSON.stringify(['a']));
     markCelebrated('f1', 'k1', ['z']);
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual(['a', 'z']);
+  });
+});
+
+describe('approvalTotals', () => {
+  it('sums net and savings', () => {
+    expect(approvalTotals([third, inv('d')])).toEqual({ net: 8000, savings: 2000 });
   });
 });

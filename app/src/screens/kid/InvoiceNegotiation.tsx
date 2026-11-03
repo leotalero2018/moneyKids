@@ -14,7 +14,7 @@ import { VoiceNotePlayer } from '../../components/VoiceNotePlayer.js';
 import { Button } from '../../components/Button.js';
 import { Card } from '../../components/Card.js';
 import { Celebrate } from '../../components/Celebrate.js';
-import { markCelebrated } from '../../kid/useApprovalCelebration.js';
+import { approvalTotals, markCelebrated } from '../../kid/useApprovalCelebration.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Money } from '../../components/Money.js';
 import { Spinner } from '../../components/Spinner.js';
@@ -88,10 +88,7 @@ export function InvoiceNegotiation() {
       {error && <ErrorBanner message={error} />}
       {data.status === 'approved' && !celebrated && (
         <Celebrate
-          net={data.netAmount ?? data.approvedAmount ?? 0}
-          savings={data.netAmount === undefined ? 0 : (data.deductions ?? [])
-            .filter((d) => d.destination === 'savings')
-            .reduce((sum, d) => sum + d.amount, 0)}
+          {...approvalTotals([data])}
           currency={family.currency}
           onDone={() => setCelebrated(true)}
         />

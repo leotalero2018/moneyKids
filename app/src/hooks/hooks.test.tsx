@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import { collection, doc, query, setDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, disableNetwork, doc, enableNetwork, query, setDoc, where, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { useDoc } from './useDoc.js';
 import { useCollection } from './useCollection.js';
@@ -62,5 +62,31 @@ describe('useCollection', () => {
     const { result } = renderHook(() => useCollection<{ name: string }>(q));
     await waitFor(() => expect(result.current.docs).toHaveLength(1));
     expect(result.current.docs[0]).toMatchObject({ id: 'k1', name: 'Mia' });
+  });
+});
+
+describe('useCollection extras', () => {
+  it('reports loading, not loaded-and-empty, in the render after the query appears', async () => {
+    const { result, rerender } = renderHook(
+      ({ on }: { on: boolean }) => useCollection<{ name: string }>(on ? collection(db, 'families/fam1/kids') : null),
+      { initialProps: { on: false } },
+    );
+    expect(result.current.loading).toBe(false);
+    rerender({ on: true });
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.docs).toHaveLength(1));
+  });
+
+  it('opts in to fromCache: true offline, false from the server', async () => {
+    const q = () => collection(db, 'families/fam1/kids');
+    const { result } = renderHook(() => useCollection(q(), { includeMetadataChanges: true }));
+    await waitFor(() => expect(result.current.docs).toHaveLength(1));
+    expect(result.current.fromCache).toBe(false);
+    await disableNetwork(db);
+    try {
+      const off = renderHook(() => useCollection(q(), { includeMetadataChanges: true }));
+      await waitFor(() => expect(off.result.current.loading).toBe(false));
+      expect(off.result.current.fromCache).toBe(true);
+    } finally { await enableNetwork(db); }
   });
 });
