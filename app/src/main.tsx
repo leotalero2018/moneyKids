@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import { initI18n } from './i18n/index.js';
 import { kidBundle } from './firebase.js';
+import '@fontsource/baloo-2/600.css';
+import '@fontsource/baloo-2/800.css';
 import './styles/global.css';
 
 // initialize inside a .then rather than with a top-level await: top-level

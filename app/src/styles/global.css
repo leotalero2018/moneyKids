@@ -7,7 +7,8 @@ body {
   margin: 0;
   font: var(--f-body) / 1.5 var(--f-stack);
   color: var(--c-ink);
-  background: var(--c-bg);
+  background: var(--c-bg-gradient), var(--c-bg);
+  background-attachment: fixed;
   /* the bottom tab bar sits above the home indicator */
   padding-bottom: env(safe-area-inset-bottom);
 }

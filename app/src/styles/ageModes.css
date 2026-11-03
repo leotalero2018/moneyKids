@@ -23,6 +23,13 @@
 
 /* 12-16: denser, more on screen, less shouting */
 :root[data-age-mode='12-16'] {
+  --c-bg: #2b1a3d;
+  --c-bg-gradient: linear-gradient(160deg, #2b1a3d 0%, #34204b 100%);
+  --c-surface: #3a2652;
+  --c-ink: #f6eaff;
+  --c-ink-soft: #d9c3ee;
+  --c-line: #55407a;
+  --shadow: 0 1px 3px rgb(0 0 0 / 40%);
   --f-body: 0.9375rem;
   --f-small: 0.8125rem;
   --f-title: 1.1875rem;
