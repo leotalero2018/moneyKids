@@ -138,11 +138,10 @@ describe('NewInvoice at 5-8', () => {
     expect(screen.getByRole('button', { name: /ideas/i })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /valentía/i }));
     // COP defaults: 2000 / 5000 / 10000
-    const small = await screen.findByRole('button', { name: /2[.,]?000/ });
+    await screen.findByRole('button', { name: /2[.,]?000/ });
     const medium = screen.getByRole('button', { name: /5[.,]?000/ });
     expect(screen.getByRole('button', { name: /10[.,]?000/ })).toBeInTheDocument();
     expect(screen.queryByTestId('price-choice')).toBeNull();
-    void small;
     await userEvent.click(medium);
     await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
     await waitFor(async () => {
