@@ -460,6 +460,22 @@ describe('voice notes', () => {
       await assertFails(upd(k, id, { parentVoicePath: own(id, 'reply-a.m4a') }));
     }
   });
+  it('a regex-metacharacter invoice id cannot widen the path check', async () => {
+    // ids are kid-chosen; an id such as `x|.*` must be compared literally, not
+    // interpolated into a pattern where `|` would match any path
+    await seed(env, async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'families/fam1/invoices/x|.*'), { ...base, status: 'draft', eventCount: 0 });
+      await setDoc(doc(db, 'families/fam1/invoices/y|.*'), { ...base, status: 'returned' });
+    });
+    const sibling = 'families/fam1/kids/k2/invoices/inv3/v.webm';
+    const k = kidCtx(env, 'fam1', 'k1');
+    await assertFails(upd(k, 'x|.*', { voicePath: sibling }));
+    await assertSucceeds(upd(k, 'x|.*', { voicePath: 'families/fam1/kids/k1/invoices/x|.*/v.webm' }));
+    const p = parentCtx(env, 'p1');
+    await assertFails(upd(p, 'y|.*', { parentVoicePath: sibling }));
+    await assertSucceeds(upd(p, 'y|.*', { parentVoicePath: 'families/fam1/kids/k1/invoices/y|.*/r.m4a' }));
+  });
   it('parent sets parentVoicePath on returned and countered invoices only', async () => {
     const p = parentCtx(env, 'p1');
     await assertSucceeds(upd(p, 'ret1', { parentVoicePath: own('ret1', 'reply-a.m4a') }));

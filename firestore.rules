@@ -139,9 +139,17 @@ service cloud.firestore {
         // is client-written, so without this a kid could point their invoice at
         // a sibling's recording and have the parent hear it
         function voicePathValid(path) {
+          // segments are compared literally, never interpolated into a regex:
+          // invoice ids are kid-chosen and may contain `|`, `*` or `.`
           return path is string && path.size() <= 300
-            && path.matches('^families/' + familyId + '/kids/' + inv().kidId
-                            + '/invoices/' + invoiceId + '/[^/]+$');
+            && path.split('/').size() == 7
+            && path.split('/')[0] == 'families'
+            && path.split('/')[1] == familyId
+            && path.split('/')[2] == 'kids'
+            && path.split('/')[3] == inv().kidId
+            && path.split('/')[4] == 'invoices'
+            && path.split('/')[5] == invoiceId
+            && path.split('/')[6].size() > 0;
         }
         // optional and nullable: invoices written before voice notes have none
         function voicePathOk() {
