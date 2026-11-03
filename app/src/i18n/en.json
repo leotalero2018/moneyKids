@@ -275,5 +275,11 @@
     "failed": "That recording could not be uploaded. Try again. You need a connection.",
     "retry": "Try again",
     "title": "Your voice"
+  },
+  "celebrate": {
+    "pig": "The pig is cheering",
+    "close": "Close",
+    "spending": "{{amount}} to spend",
+    "savings": "{{amount}} to your savings"
   }
 }

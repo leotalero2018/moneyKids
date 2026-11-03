@@ -15,6 +15,8 @@ export interface CollectionState<T> {
   error: Error | null;
 }
 
+interface Held<T> extends CollectionState<T> { forQuery: Query | null }
+
 /**
  * Live query read. Callers build the Query inline, so its identity changes on
  * every render.
@@ -25,8 +27,8 @@ export interface CollectionState<T> {
  * never converge and a screen that span forever.
  */
 export function useCollection<T>(q: Query | null): CollectionState<T> {
-  const [state, setState] = useState<CollectionState<T>>({
-    docs: [], loading: q !== null, error: null,
+  const [state, setState] = useState<Held<T>>({
+    docs: [], loading: q !== null, error: null, forQuery: q,
   });
 
   const stableRef = useRef<Query | null>(q);
@@ -39,10 +41,10 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
 
   useEffect(() => {
     if (stable === null) {
-      setState({ docs: [], loading: false, error: null });
+      setState({ docs: [], loading: false, error: null, forQuery: null });
       return;
     }
-    setState({ docs: [], loading: true, error: null });
+    setState({ docs: [], loading: true, error: null, forQuery: stable });
 
     let cancelled = false;
     let attempt = 0;
@@ -58,6 +60,7 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
             docs: snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T & { id: string }),
             loading: false,
             error: null,
+            forQuery: stable,
           });
         },
         (error) => {
@@ -66,7 +69,7 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
             timer = setTimeout(() => { if (!cancelled) subscribe(); }, RETRY_STEP_MS * attempt);
             return;
           }
-          setState({ docs: [], loading: false, error });
+          setState({ docs: [], loading: false, error, forQuery: stable });
         },
       );
     };
@@ -79,5 +82,11 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
     };
   }, [stable]);
 
-  return state;
+  // In the render right after the query changes, `state` still belongs to the
+  // previous query (the effect has not run yet): report that as loading, or a
+  // consumer would read "loaded, empty" for a query that has not started.
+  if (stable !== null && state.forQuery !== stable) {
+    return { docs: [], loading: true, error: null };
+  }
+  return { docs: state.docs, loading: state.loading, error: state.error };
 }

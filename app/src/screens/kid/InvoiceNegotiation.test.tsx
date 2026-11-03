@@ -83,6 +83,12 @@ describe('InvoiceNegotiation', () => {
   });
 
   it('accepting approves at the parent’s amount and credits the balance', async () => {
+    const store = new Map<string, string>([['mk.celebrated.famNeg.k1', '[]']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    });
     await seedCountered(5000);
     renderNegotiation();
     await userEvent.click(await screen.findByRole('button', { name: /aceptar/i }));
@@ -95,6 +101,8 @@ describe('InvoiceNegotiation', () => {
     expect((await getDocFromServer(doc(kidBundle().db, `families/${familyId}/kids/k1`)))
       .get('spendableBalance')).toBe(5000);
     expect(await screen.findByTestId('celebrate')).toBeInTheDocument();
+    // home must not celebrate this one again
+    await waitFor(() => expect(JSON.parse(store.get('mk.celebrated.famNeg.k1')!)).toEqual(['inv1']));
   });
 
   it('revising and resending keeps the kid’s own price', async () => {

@@ -11,6 +11,8 @@ import { Pig } from '../../components/Pig.js';
 import { CoinPile } from '../../components/CoinPile.js';
 import { useNarration, useVoice } from '../../voice/VoiceContext.js';
 import { amountClips } from '../../voice/amountClips.js';
+import { Celebrate } from '../../components/Celebrate.js';
+import { useApprovalCelebration, type CelebrationInvoice } from '../../kid/useApprovalCelebration.js';
 import { Spinner } from '../../components/Spinner.js';
 import type { Pillar } from '../../lib/catalog.js';
 import styles from './KidHome.module.css';
@@ -43,13 +45,23 @@ export function KidHome() {
   // kid's invoice list is small; a second (kidId, status) index would buy
   // nothing here. The approval function is still the real guard — this is the
   // courtesy the spec asks for, not an invariant.
-  const mine = useCollection<{ activityId: string | null; status: string }>(
+  const mine = useCollection<CelebrationInvoice & { activityId: string | null }>(
     familyId && kidId
       ? query(collection(db, `families/${familyId}/invoices`), where('kidId', '==', kidId))
       : null,
   );
   const usedOneTime = new Set(
     mine.docs.filter((i) => i.status === 'approved' && i.activityId).map((i) => i.activityId!),
+  );
+
+  const { pending, dismiss } = useApprovalCelebration({
+    familyId: familyId ?? '', kidId: kidId ?? '', invoices: mine.docs, loading: mine.loading,
+  });
+  const celebration = pending && (
+    <Celebrate
+      net={pending.net} savings={pending.savings}
+      currency={family?.currency ?? 'COP'} onDone={dismiss}
+    />
   );
 
   if (status !== 'ready' || !kid) return <div className={styles.screen}><Spinner /></div>;
@@ -70,6 +82,7 @@ export function KidHome() {
     };
     return (
       <div className={styles.screen}>
+        {celebration}
         <div className={styles.pigTop}>
           <Pig size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </div>
@@ -108,6 +121,7 @@ export function KidHome() {
 
   return (
     <div className={ageMode === '12-16' ? `${styles.screen} ${styles.dense}` : styles.screen}>
+      {celebration}
       <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
 
       <div className={styles.balances}>

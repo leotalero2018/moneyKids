@@ -139,6 +139,41 @@ describe('KidHome', () => {
     expect(await screen.findByRole('heading', { name: /Lee un libro/ })).toBeInTheDocument();
   });
 
+  it('celebrates a new approval once, never the old ones', async () => {
+    const code = await seedAll(true, '8-12');
+    for (const [id, net] of [['old1', 1000], ['new1', 7000]] as const) {
+      await seedDoc(`families/${familyId}/invoices/${id}`, {
+        kidId: 'k1', activityId: null, description: 'ya', photoPaths: [],
+        status: 'approved', requestedAmount: net, approvedAmount: net, netAmount: net,
+        deductions: id === 'new1'
+          ? [{ nameEs: 'Ahorro', nameEn: 'Savings', basisPoints: 2000, amount: 2000, destination: 'savings' }]
+          : [],
+        eventCount: 2, createdAt: new Date(),
+      });
+    }
+    localStorage.setItem('mk.celebrated.famHome.k1', JSON.stringify(['old1']));
+    await signInTestKid(code);
+    renderHome();
+    expect(await screen.findByTestId('celebrate')).toHaveTextContent(/7[.,]?000/);
+    expect(screen.getByRole('status')).toHaveTextContent(/2[.,]?000/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(screen.queryByTestId('celebrate')).toBeNull());
+    expect(JSON.parse(localStorage.getItem('mk.celebrated.famHome.k1')!)).toEqual(['old1', 'new1']);
+  });
+
+  it('first run on a device does not celebrate old approvals', async () => {
+    const code = await seedAll(true, '8-12');
+    await seedDoc(`families/${familyId}/invoices/old1`, {
+      kidId: 'k1', activityId: null, description: 'ya', photoPaths: [],
+      status: 'approved', requestedAmount: 1000, approvedAmount: 1000, netAmount: 1000,
+      deductions: [], eventCount: 2, createdAt: new Date(),
+    });
+    await signInTestKid(code);
+    renderHome();
+    expect(await screen.findByRole('heading', { name: /Lee un libro/ })).toBeInTheDocument();
+    expect(screen.queryByTestId('celebrate')).toBeNull();
+  });
+
   it('lists only active activities, with their suggested price', async () => {
     await signInTestKid(await seedAll(true));
     renderHome();

@@ -275,5 +275,11 @@
     "failed": "No se pudo subir la grabación. Inténtalo de nuevo. Necesitas conexión.",
     "retry": "Reintentar",
     "title": "Tu voz"
+  },
+  "celebrate": {
+    "pig": "El cerdito celebra",
+    "close": "Cerrar",
+    "spending": "{{amount}} para gastar",
+    "savings": "{{amount}} a tus ahorros"
   }
 }

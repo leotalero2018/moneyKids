@@ -14,6 +14,7 @@ import { VoiceNotePlayer } from '../../components/VoiceNotePlayer.js';
 import { Button } from '../../components/Button.js';
 import { Card } from '../../components/Card.js';
 import { Celebrate } from '../../components/Celebrate.js';
+import { markCelebrated } from '../../kid/useApprovalCelebration.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Money } from '../../components/Money.js';
 import { Spinner } from '../../components/Spinner.js';
@@ -27,7 +28,7 @@ export function InvoiceNegotiation() {
   const { invoiceId } = useParams();
   const fb = useFirebase();
   const { say } = useVoice();
-  const { familyId, family, status, ageMode } = useKidSession();
+  const { familyId, kidId, family, status, ageMode } = useKidSession();
   const invoice = useDoc<InvoiceDoc>(
     familyId && invoiceId ? `families/${familyId}/invoices/${invoiceId}` : null,
   );
@@ -35,6 +36,7 @@ export function InvoiceNegotiation() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [celebrated, setCelebrated] = useState(false);
 
   const data = invoice.data;
   const loadedId = data?.id;
@@ -52,6 +54,12 @@ export function InvoiceNegotiation() {
     !open ? '' : replyPath ? 'parent_message' : data.status,
     { auto: young && open && !replyPath },
   );
+
+  // opening an approved invoice here is its celebration: home must not repeat it
+  const approvedId = data?.status === 'approved' ? data.id : null;
+  useEffect(() => {
+    if (approvedId && familyId && kidId) markCelebrated(familyId, kidId, [approvedId]);
+  }, [approvedId, familyId, kidId]);
 
   useEffect(() => { if (data) setText(data.description); }, [loadedId]);
 
@@ -78,7 +86,16 @@ export function InvoiceNegotiation() {
     <div className={styles.screen}>
       <h1>{t('kidNegotiation.title')}</h1>
       {error && <ErrorBanner message={error} />}
-      {data.status === 'approved' && <Celebrate />}
+      {data.status === 'approved' && !celebrated && (
+        <Celebrate
+          net={data.netAmount ?? data.approvedAmount ?? 0}
+          savings={data.netAmount === undefined ? 0 : (data.deductions ?? [])
+            .filter((d) => d.destination === 'savings')
+            .reduce((sum, d) => sum + d.amount, 0)}
+          currency={family.currency}
+          onDone={() => setCelebrated(true)}
+        />
+      )}
 
       {replyPath && (
         <section aria-label={t('kidNegotiation.parentMessage')}>
