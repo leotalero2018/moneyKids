@@ -10,7 +10,8 @@
   --c-surface: #ffffff;
   --c-ink: #4a2b5e;
   --c-ink-soft: #6b4a80;
-  --c-line: #a47bc8;
+  --c-line: #ead7f5;
+  --c-input-border: #a47bc8;   /* input/textarea borders: 3:1 (WCAG 1.4.11) */
   --c-pink: #ff7eb6;
   --c-pink-deep: #d6336c;
   --c-pink-soft: #ffa8cf;

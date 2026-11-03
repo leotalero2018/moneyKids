@@ -57,7 +57,7 @@ describe('palette contrast (WCAG AA)', () => {
       expect(contrast(t['--c-accent-ink'], t['--c-accent'])).toBeGreaterThanOrEqual(4.5));
     it(`${mode} accent as text/edge on surface`, () =>
       expect(contrast(t['--c-accent'], t['--c-surface'])).toBeGreaterThanOrEqual(3));
-    it(`${mode} line (control edge) on surface`, () =>
-      expect(contrast(t['--c-line'], t['--c-surface'])).toBeGreaterThanOrEqual(3));
+    it(`${mode} input-border on surface`, () =>
+      expect(contrast(t['--c-input-border'], t['--c-surface'])).toBeGreaterThanOrEqual(3));
   }
 });
