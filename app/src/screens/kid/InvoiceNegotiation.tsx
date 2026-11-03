@@ -7,8 +7,10 @@ import { useDoc } from '../../hooks/useDoc.js';
 import { useKidSession } from '../../kid/KidSessionContext.js';
 import { callables } from '../../lib/callables.js';
 import { sendInvoice, updateDraft } from '../../lib/kidInvoice.js';
-import { useVoice } from '../../voice/VoiceContext.js';
+import { useNarration, useVoice } from '../../voice/VoiceContext.js';
 import { InvoiceVoice } from './InvoiceVoice.js';
+import { Pig } from '../../components/Pig.js';
+import { VoiceNotePlayer } from '../../components/VoiceNotePlayer.js';
 import { Button } from '../../components/Button.js';
 import { Card } from '../../components/Card.js';
 import { Celebrate } from '../../components/Celebrate.js';
@@ -25,7 +27,7 @@ export function InvoiceNegotiation() {
   const { invoiceId } = useParams();
   const fb = useFirebase();
   const { say } = useVoice();
-  const { familyId, family, status } = useKidSession();
+  const { familyId, family, status, ageMode } = useKidSession();
   const invoice = useDoc<InvoiceDoc>(
     familyId && invoiceId ? `families/${familyId}/invoices/${invoiceId}` : null,
   );
@@ -36,6 +38,18 @@ export function InvoiceNegotiation() {
 
   const data = invoice.data;
   const loadedId = data?.id;
+
+  // A parent voice reply is the screen's line: the reply itself auto-plays
+  // (5-8, once per device) and the pig's "you have a message" is registered
+  // for tap-to-replay only, so the two never talk over each other. Without a
+  // reply the status line is narrated automatically in 5-8.
+  const replyPath = data && (data.status === 'returned' || data.status === 'countered')
+    ? data.parentVoicePath ?? null : null;
+  const young = ageMode === '5-8';
+  const replay = useNarration(
+    replyPath ? 'parent_message' : data?.status === 'returned' ? 'returned' : 'countered',
+    { auto: young && !replyPath && (data?.status === 'returned' || data?.status === 'countered') },
+  );
 
   useEffect(() => { if (data) setText(data.description); }, [loadedId]);
 
@@ -63,6 +77,16 @@ export function InvoiceNegotiation() {
       <h1>{t('kidNegotiation.title')}</h1>
       {error && <ErrorBanner message={error} />}
       {data.status === 'approved' && <Celebrate />}
+
+      {replyPath && (
+        <section aria-label={t('kidNegotiation.parentMessage')}>
+          <Pig mood="talking" size={96} label={t('kidNegotiation.parentMessage')} onTap={replay} />
+          <VoiceNotePlayer
+            path={replyPath}
+            autoPlayKey={young ? `${data.id}:${replyPath}` : undefined}
+          />
+        </section>
+      )}
 
       <Card label={t('kidNegotiation.title')}>
         <p data-testid="asked">

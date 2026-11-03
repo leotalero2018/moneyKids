@@ -11,6 +11,9 @@ import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
 import { callables } from '../lib/callables.js';
 import { counterInvoice, returnInvoice, type InvoiceDoc } from '../lib/invoiceActions.js';
+import { attachVoiceNote } from '../lib/voiceNotes.js';
+import { VoiceNotePlayer } from '../components/VoiceNotePlayer.js';
+import { VoiceRecorder } from '../components/VoiceRecorder.js';
 import { Button } from '../components/Button.js';
 import { Card } from '../components/Card.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
@@ -44,6 +47,10 @@ export function InvoiceDetail() {
   const [counterText, setCounterText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // the reply recording lives in memory until the transition succeeds, and
+  // stays there if its upload then fails so retry needs no re-recording
+  const [reply, setReply] = useState<Blob | null>(null);
+  const [replyFailed, setReplyFailed] = useState(false);
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
 
   const data = invoice.data;
@@ -74,6 +81,40 @@ export function InvoiceDetail() {
     }
   }
 
+  // upload strictly after the transition: a `sent` invoice is not
+  // Storage-writable, and the invoice stays returned/countered either way
+  async function uploadReply(blob: Blob, kidId: string, id: string, previous?: string | null) {
+    if (!familyId) return;
+    setBusy(true);
+    try {
+      await attachVoiceNote(fb, {
+        familyId, kidId, invoiceId: id, blob, field: 'parentVoicePath', previous,
+      });
+      setReply(null);
+      setReplyFailed(false);
+    } catch {
+      setReplyFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function transition(action: () => Promise<unknown>) {
+    if (!data) return;
+    const blob = reply;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message || t('common.error'));
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    if (blob) await uploadReply(blob, data.kidId, data.id, data.parentVoicePath);
+  }
+
   if (invoice.loading || !family || !familyId) {
     return <div className={styles.screen}><Spinner /></div>;
   }
@@ -88,6 +129,22 @@ export function InvoiceDetail() {
         {t('inbox.requested')}: <Money amount={data.requestedAmount} />
       </p>
       {error && <ErrorBanner message={error} />}
+
+      {data.voicePath && (
+        <section aria-label={t('review.voiceNote')}>
+          <h2>{t('review.voiceNote')}</h2>
+          <VoiceNotePlayer path={data.voicePath} />
+        </section>
+      )}
+
+      {replyFailed && reply && (
+        <>
+          <ErrorBanner message={t('review.voiceReplyFailed')} />
+          <Button disabled={busy} onClick={() => void uploadReply(reply, data.kidId, data.id, data.parentVoicePath)}>
+            {t('review.voiceReplyRetry')}
+          </Button>
+        </>
+      )}
 
       {photoUrls.length > 0 && (
         <Card label={t('inbox.photos')}>
@@ -126,9 +183,22 @@ export function InvoiceDetail() {
             id="review-note" value={note} maxLength={500}
             onChange={(e) => setNote(e.target.value)}
           />
+          <section aria-label={t('review.voiceReply')}>
+            <p>{t('review.voiceReply')}</p>
+            {reply ? (
+              <>
+                <p>{t('review.voiceReplyReady')}</p>
+                <Button variant="secondary" disabled={busy} onClick={() => setReply(null)}>
+                  {t('review.voiceReplyDiscard')}
+                </Button>
+              </>
+            ) : (
+              <VoiceRecorder disabled={busy} onRecorded={setReply} />
+            )}
+          </section>
           <Button
             variant="secondary" disabled={busy}
-            onClick={() => run(() => returnInvoice(fb, familyId, data, note))}
+            onClick={() => transition(() => returnInvoice(fb, familyId, data, note))}
           >
             {t('review.return')}
           </Button>
@@ -140,7 +210,7 @@ export function InvoiceDetail() {
           />
           <Button
             variant="secondary" disabled={busy}
-            onClick={() => run(async () => {
+            onClick={() => transition(async () => {
               let minor: number;
               try {
                 minor = parseMajor(counterText.replace(/[^\d.,]/g, ''), family.currency);

@@ -132,7 +132,13 @@
     "gross": "Approved amount",
     "net": "Goes to spendable",
     "badAmount": "Enter a valid amount.",
-    "noteTooLong": "The message is too long (500 characters maximum)."
+    "noteTooLong": "The message is too long (500 characters maximum).",
+    "voiceNote": "Voice note from the kid",
+    "voiceReply": "Record a voice reply (optional)",
+    "voiceReplyReady": "Voice reply ready; it is sent with your answer.",
+    "voiceReplyDiscard": "Discard voice reply",
+    "voiceReplyFailed": "Your answer was sent, but the voice reply could not be uploaded.",
+    "voiceReplyRetry": "Retry voice reply"
   },
   "payouts": {
     "title": "Payouts",
@@ -226,7 +232,8 @@
     "explain": "Explain why it is worth what you asked",
     "resend": "Send again",
     "approved": "Approved!",
-    "celebrate": "Nice work!"
+    "celebrate": "Nice work!",
+    "parentMessage": "A message from your grown-up"
   },
   "kidInvoices": {
     "title": "My invoices",

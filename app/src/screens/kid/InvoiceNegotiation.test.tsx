@@ -17,6 +17,11 @@ vi.mock('../../lib/voiceNotes.js', async (orig) => {
   return { ...actual, attachVoiceNote: vi.fn(actual.attachVoiceNote) };
 });
 
+vi.mock('firebase/storage', async (orig) => {
+  const actual = await orig<typeof import('firebase/storage')>();
+  return { ...actual, getDownloadURL: vi.fn(async () => 'http://localhost/reply.webm') };
+});
+
 const familyId = 'famNeg';
 
 beforeAll(async () => { await initI18n('es'); });
@@ -159,5 +164,55 @@ describe('InvoiceNegotiation', () => {
     await act(async () => { finish('x'); });
     await waitFor(() => expect(screen.getByRole('button', { name: /aceptar/i })).toBeEnabled());
     expect(screen.getByRole('button', { name: /enviar otra vez/i })).toBeEnabled();
+  });
+
+  describe('parent voice reply', () => {
+    const path = 'families/famNeg/kids/k1/invoices/inv1/reply.webm';
+    const play = vi.fn(async () => undefined);
+    async function seedReturned(ageYear = 2018) {
+      const code = await seedFamily();
+      await seedDoc(`families/${familyId}/kids/k1`, {
+        name: 'Mia', birthYear: ageYear, deductionsEnabled: false,
+        spendableBalance: 0, savingsBalance: 0,
+      });
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+        status: 'returned', requestedAmount: 4000, eventCount: 2, createdAt: new Date(),
+        parentVoicePath: path,
+      });
+      await signInTestKid(code);
+    }
+    beforeEach(() => {
+      play.mockClear();
+      const mem = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => { mem.set(k, v); },
+        removeItem: (k: string) => { mem.delete(k); },
+        clear: () => mem.clear(),
+      });
+      vi.stubGlobal('Audio', class { play = play; pause() {} onended = null; });
+    });
+
+    it('shows the pig and a big play button; 5-8 plays once and a remount stays quiet', async () => {
+      await seedReturned(new Date().getFullYear() - 6);
+      const first = renderNegotiation();
+      expect(await screen.findByRole('button', { name: /mensaje de tu mamá/i })).toBeInTheDocument();
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(localStorage.getItem(`mk.heard.inv1:${path}`)).not.toBeNull());
+      first.unmount();
+      renderNegotiation();
+      await screen.findByRole('button', { name: /escuchar/i });
+      await waitFor(() => expect(screen.getByRole('button', { name: /escuchar/i })).toBeEnabled());
+      expect(play).toHaveBeenCalledTimes(1);
+    });
+
+    it('9-year-olds get the button but no auto-play', async () => {
+      await seedReturned(new Date().getFullYear() - 9);
+      renderNegotiation();
+      await waitFor(() => expect(screen.getByRole('button', { name: /escuchar/i })).toBeEnabled());
+      expect(play).not.toHaveBeenCalled();
+      expect(localStorage.getItem(`mk.heard.inv1:${path}`)).toBeNull();
+    });
   });
 });

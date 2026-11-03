@@ -132,7 +132,13 @@
     "gross": "Monto aprobado",
     "net": "Va al disponible",
     "badAmount": "Escribe un monto válido.",
-    "noteTooLong": "El mensaje es demasiado largo (máximo 500 caracteres)."
+    "noteTooLong": "El mensaje es demasiado largo (máximo 500 caracteres).",
+    "voiceNote": "Nota de voz del niño",
+    "voiceReply": "Grabar una respuesta de voz (opcional)",
+    "voiceReplyReady": "Respuesta de voz lista; se envía con tu respuesta.",
+    "voiceReplyDiscard": "Descartar respuesta de voz",
+    "voiceReplyFailed": "Tu respuesta se envió, pero no se pudo subir la respuesta de voz.",
+    "voiceReplyRetry": "Reintentar respuesta de voz"
   },
   "payouts": {
     "title": "Pagos",
@@ -226,7 +232,8 @@
     "explain": "Explica por qué vale lo que pediste",
     "resend": "Enviar otra vez",
     "approved": "¡Aprobada!",
-    "celebrate": "¡Bien hecho!"
+    "celebrate": "¡Bien hecho!",
+    "parentMessage": "Un mensaje de tu mamá o papá"
   },
   "kidInvoices": {
     "title": "Mis facturas",
