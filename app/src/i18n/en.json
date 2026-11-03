@@ -63,7 +63,15 @@
     "inviteHelp": "The code works once and expires in 7 days. Whoever holds it can approve invoices and record payouts.",
     "inviteUsedBy": "Used by",
     "inviteUnused": "Unused",
-    "language": "Language"
+    "language": "Language",
+    "coinPiles": "Coin piles",
+    "coinPilesHelp": "The three amounts a young child can pick from when asking for money. Each must be bigger than the one before.",
+    "coinPilesSmall": "Small pile",
+    "coinPilesMedium": "Medium pile",
+    "coinPilesBig": "Big pile",
+    "coinPilesSave": "Save piles",
+    "coinPilesInvalid": "Enter three amounts, each bigger than the one before.",
+    "coinPilesSaved": "Saved."
   },
   "activities": {
     "title": "Activities",

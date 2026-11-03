@@ -63,7 +63,15 @@
     "inviteHelp": "El código sirve una sola vez y vence en 7 días. Quien lo tenga podrá aprobar facturas y registrar pagos.",
     "inviteUsedBy": "Usado por",
     "inviteUnused": "Sin usar",
-    "language": "Idioma"
+    "language": "Idioma",
+    "coinPiles": "Montones de monedas",
+    "coinPilesHelp": "Los tres montos que un niño pequeño puede elegir al pedir dinero. Cada uno debe ser mayor que el anterior.",
+    "coinPilesSmall": "Montón pequeño",
+    "coinPilesMedium": "Montón mediano",
+    "coinPilesBig": "Montón grande",
+    "coinPilesSave": "Guardar montones",
+    "coinPilesInvalid": "Escribe tres montos, cada uno mayor que el anterior.",
+    "coinPilesSaved": "Guardado."
   },
   "activities": {
     "title": "Actividades",
