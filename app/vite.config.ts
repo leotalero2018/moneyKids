@@ -29,7 +29,10 @@ export default defineConfig({
         // the app shell only: Firestore and Storage do their own caching, and
         // a service worker caching authenticated API responses is how you
         // serve one family's data to another
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        // plus the pig's voice clips and their manifest, so it talks offline.
+        // Only voice/manifest.json among the JSON files; .hashes.json is dev-only.
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2,mp3,wav}', 'voice/manifest.json'],
+        globIgnores: ['**/.hashes.json'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/__/],
       },
