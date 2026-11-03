@@ -160,6 +160,8 @@
     "spendable": "Tienes para gastar",
     "savings": "Y en tu ahorro",
     "waysToEarn": "Formas de ganar",
+    "showWhatIDid": "Muestra lo que hiciste",
+    "inMyPiggy": "En mi cerdito",
     "freeForm": "Tengo otra idea",
     "empty": "Todavía no hay actividades. Pídele a tu mamá o papá que agreguen algunas."
   },
@@ -217,6 +219,7 @@
     "needPin": "Primero crea un PIN de adulto, si no la vista de adulto queda abierta."
   },
   "voice": {
+    "pigReplay": "Cerdito: repítelo",
     "mute": "Silenciar al cerdito",
     "unmute": "Activar la voz del cerdito"
   }

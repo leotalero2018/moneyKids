@@ -1,14 +1,29 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useKidSession } from './KidSessionContext.js';
 import { JoinKid } from '../screens/kid/JoinKid.js';
 import { BottomTabs } from '../components/BottomTabs.js';
 import { ProfileSwitcher } from '../components/ProfileSwitcher.js';
 import { Spinner } from '../components/Spinner.js';
+import { Logo } from '../components/Logo.js';
+import { MuteToggle } from '../components/MuteToggle.js';
+import { Pig } from '../components/Pig.js';
+import { useNarration, useVoice } from '../voice/VoiceContext.js';
 import { KID_TABS, kidRoutes } from './kidRoutes.js';
 
 export function KidShell() {
   const { status, ageMode } = useKidSession();
+  const { t } = useTranslation();
+  const { unlock } = useVoice();
+  const replay = useNarration('home_welcome');
+
+  // iOS only allows audio after a gesture: unlock on the first touch, once
+  useEffect(() => {
+    const handler = () => unlock();
+    document.addEventListener('pointerdown', handler, { once: true });
+    return () => document.removeEventListener('pointerdown', handler);
+  }, [unlock]);
 
   useEffect(() => {
     // on the ROOT element, so every token override applies to portals and
@@ -22,6 +37,13 @@ export function KidShell() {
 
   return (
     <>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--s-2) var(--s-4)' }}>
+        <Logo variant="mark" />
+        <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-2)' }}>
+          <MuteToggle />
+          <Pig size={48} label={t('voice.pigReplay')} onTap={replay} />
+        </span>
+      </header>
       <main>
         <Routes>
           {kidRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}

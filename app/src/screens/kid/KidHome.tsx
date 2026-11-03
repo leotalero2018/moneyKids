@@ -6,7 +6,10 @@ import { useCollection } from '../../hooks/useCollection.js';
 import { useKidSession } from '../../kid/KidSessionContext.js';
 import { Card } from '../../components/Card.js';
 import { Money } from '../../components/Money.js';
-import { PillarIcon } from '../../components/PillarIcon.js';
+import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { CoinPile } from '../../components/CoinPile.js';
+import { useNarration, useVoice } from '../../voice/VoiceContext.js';
+import { amountClips } from '../../voice/amountClips.js';
 import { Spinner } from '../../components/Spinner.js';
 import type { Pillar } from '../../lib/catalog.js';
 import styles from './KidHome.module.css';
@@ -16,14 +19,17 @@ interface Activity {
   titleEs: string; titleEn: string;
   descriptionEs: string; descriptionEn: string;
   suggestedPrice: number; category: Pillar;
-  repeatable: boolean; active: boolean;
+  repeatable: boolean; active: boolean; icon?: string | null;
 }
 
 export function KidHome() {
   const { t, i18n } = useTranslation();
   const { db } = useFirebase();
-  const { familyId, kidId, kid, status } = useKidSession();
+  const { familyId, kidId, kid, family, ageMode, status } = useKidSession();
   const isEs = i18n.language === 'es';
+
+  const { say } = useVoice();
+  useNarration('home_welcome', { auto: ageMode === '5-8' });
 
   const activities = useCollection<Activity>(
     familyId
@@ -51,12 +57,54 @@ export function KidHome() {
     (activity) => activity.repeatable || !usedOneTime.has(activity.id),
   );
 
+  const title = (a: Activity) => (isEs ? a.titleEs : a.titleEn);
+
+  if (ageMode === '5-8') {
+    const currency = family?.currency ?? 'COP';
+    const sayBalance = () => {
+      const clips = amountClips(kid.spendableBalance, currency, isEs ? 'es' : 'en');
+      // atomic: a partial number is never spoken
+      if (clips) void say(['home_balance_lead', ...clips], { fallback: 'cheer_generic' });
+      else void say('cheer_generic');
+    };
+    return (
+      <div className={styles.screen}>
+        <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
+        <button type="button" className={styles.hero} onClick={sayBalance}>
+          <CoinPile amount={kid.spendableBalance} currency={currency} />
+          <span className={styles.label}>{t('kidHome.spendable')}</span>
+          <span className={styles.big} data-testid="spendable"><Money amount={kid.spendableBalance} /></span>
+        </button>
+        {activities.loading && <Spinner />}
+        {!activities.loading && offered.length === 0 && <p>{t('kidHome.empty')}</p>}
+        <div className={styles.tiles}>
+          {offered.map((activity) => (
+            <Link
+              key={activity.id}
+              to={`/kid/new?activity=${activity.id}`}
+              aria-label={title(activity)}
+              className={styles.tile}
+            >
+              <ActivityIcon icon={activity.icon} category={activity.category} size="lg" />
+              <span className={styles.tilePrice}><Money amount={activity.suggestedPrice} /></span>
+            </Link>
+          ))}
+        </div>
+        <Link to="/kid/new" className={styles.camera} aria-label={t('kidHome.showWhatIDid')}>
+          <span aria-hidden="true">📷</span>
+        </Link>
+      </div>
+    );
+  }
+
   return (
-    <div className={styles.screen}>
+    <div className={ageMode === '12-16' ? `${styles.screen} ${styles.dense}` : styles.screen}>
       <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
 
       <div className={styles.balances}>
-        <p className={styles.label}>{t('kidHome.spendable')}</p>
+        <p className={styles.label}>
+          {ageMode === '8-12' ? t('kidHome.inMyPiggy') : t('kidHome.spendable')}
+        </p>
         <p className={styles.big} data-testid="spendable">
           <Money amount={kid.spendableBalance} />
         </p>
@@ -79,11 +127,12 @@ export function KidHome() {
         <Link
           key={activity.id}
           to={`/kid/new?activity=${activity.id}`}
-          aria-label={isEs ? activity.titleEs : activity.titleEn}
+          aria-label={title(activity)}
+          className={styles.row}
         >
           <Card label={isEs ? activity.titleEs : activity.titleEn}>
             <h3>
-              <PillarIcon pillar={activity.category} />
+              <ActivityIcon icon={activity.icon} category={activity.category} />
               {' '}
               {isEs ? activity.titleEs : activity.titleEn}
             </h3>

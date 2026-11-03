@@ -160,6 +160,8 @@
     "spendable": "You can spend",
     "savings": "And in your savings",
     "waysToEarn": "Ways to earn",
+    "showWhatIDid": "Show what I did",
+    "inMyPiggy": "In my piggy",
     "freeForm": "I have another idea",
     "empty": "No activities yet. Ask a grown-up to add some."
   },
@@ -217,6 +219,7 @@
     "needPin": "Set an adult PIN first, or the adult view stays open."
   },
   "voice": {
+    "pigReplay": "Pig: say it again",
     "mute": "Mute the pig",
     "unmute": "Unmute the pig"
   }
