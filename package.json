@@ -17,7 +17,7 @@
     "test:staging": "npm run test:staging -w @money-kids/functions",
     "dev": "npm run dev -w @money-kids/app",
     "build:app": "npm run build -w @money-kids/app",
-    "test:app": "npm run build -w @money-kids/functions && firebase emulators:exec --only firestore,auth,functions --project money-kids-test \"npm test -w @money-kids/app\"",
+    "test:app": "npm run build -w @money-kids/functions && firebase emulators:exec --only firestore,auth,functions,storage --project money-kids-test \"npm test -w @money-kids/app\"",
     "emulators": "npm run build -w @money-kids/functions && firebase emulators:start --only firestore,auth,functions,storage --project money-kids-test",
     "voice": "node scripts/generate-voice.mjs",
     "seed:demo": "node scripts/seed-demo.mjs",

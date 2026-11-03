@@ -215,7 +215,7 @@
     "removePhoto": "Remove",
     "photoLimit": "You already have 8 photos.",
     "photoFailed": "That photo could not be uploaded. Try again. You need a connection to upload photos.",
-    "needPhoto": "Add a photo of what you did so you can send it.",
+    "needPhoto": "Add a photo or record your voice so you can send it.",
     "saved": "Saved. Now you can add photos or send it."
   },
   "kidNegotiation": {
@@ -255,6 +255,17 @@
   "voice": {
     "pigReplay": "Pig: say it again",
     "mute": "Mute the pig",
-    "unmute": "Unmute the pig"
+    "unmute": "Unmute the pig",
+    "record": "Record my voice",
+    "stop": "Stop recording",
+    "play": "Listen",
+    "useIt": "Use this recording",
+    "redo": "Record again",
+    "cancel": "Cancel",
+    "micUnavailable": "The microphone is not available",
+    "seconds": "{{n}} s",
+    "failed": "That recording could not be uploaded. Try again. You need a connection.",
+    "retry": "Try again",
+    "title": "Your voice"
   }
 }

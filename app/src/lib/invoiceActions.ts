@@ -8,6 +8,8 @@ export interface InvoiceDoc {
   activityId: string | null;
   description: string;
   photoPaths: string[];
+  voicePath?: string | null;
+  parentVoicePath?: string;
   status: InvoiceStatus;
   requestedAmount: number;
   eventCount: number;

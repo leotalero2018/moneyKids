@@ -7,6 +7,8 @@ import { useDoc } from '../../hooks/useDoc.js';
 import { useKidSession } from '../../kid/KidSessionContext.js';
 import { callables } from '../../lib/callables.js';
 import { sendInvoice, updateDraft } from '../../lib/kidInvoice.js';
+import { useVoice } from '../../voice/VoiceContext.js';
+import { InvoiceVoice } from './InvoiceVoice.js';
 import { Button } from '../../components/Button.js';
 import { Card } from '../../components/Card.js';
 import { Celebrate } from '../../components/Celebrate.js';
@@ -22,6 +24,7 @@ export function InvoiceNegotiation() {
   const { t } = useTranslation();
   const { invoiceId } = useParams();
   const fb = useFirebase();
+  const { say } = useVoice();
   const { familyId, family, status } = useKidSession();
   const invoice = useDoc<InvoiceDoc>(
     familyId && invoiceId ? `families/${familyId}/invoices/${invoiceId}` : null,
@@ -94,6 +97,8 @@ export function InvoiceNegotiation() {
             </Button>
           )}
 
+          <InvoiceVoice familyId={familyId} kidId={data.kidId} invoiceId={data.id} />
+
           <label htmlFor="neg-text">{t('kidNegotiation.explain')}</label>
           <textarea
             id="neg-text" value={text} maxLength={1000}
@@ -113,6 +118,7 @@ export function InvoiceNegotiation() {
                 familyId,
                 invoice: { ...data, description: text.trim() },
               });
+              void say('sent');
             })}
           >
             {t('kidNegotiation.resend')}

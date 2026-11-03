@@ -17,6 +17,7 @@ import { Money } from '../../components/Money.js';
 import { PillarIcon } from '../../components/PillarIcon.js';
 import { Spinner } from '../../components/Spinner.js';
 import { InvoicePhotos } from './InvoicePhotos.js';
+import { InvoiceVoice } from './InvoiceVoice.js';
 import type { Pillar } from '../../lib/catalog.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
 import styles from './NewInvoice.module.css';
@@ -53,7 +54,10 @@ export function NewInvoice() {
   // an invoice with no photo carries neither description nor evidence and is
   // not reviewable. The photo IS the description in this mode, so sending
   // without one is blocked rather than merely discouraged.
-  const canSend = !photoFirst || photoCount > 0;
+  // A voice note alone is enough too: it is the other way a non-reader says
+  // what they did.
+  const [hasVoice, setHasVoice] = useState(false);
+  const canSend = !photoFirst || photoCount > 0 || hasVoice;
 
   const [activityFailed, setActivityFailed] = useState(false);
 
@@ -106,7 +110,12 @@ export function NewInvoice() {
   const step = category === null && !activityId ? 'pillar' : 'price';
   // one hook, the clip follows the step, so the header pig repeats what is on screen
   const pickLine = step === 'pillar' ? 'new_pick_activity' : 'new_pick_price';
-  useNarration(invoiceId !== null ? 'new_photo' : pickLine, {
+  // after the draft exists the clip follows what the kid has done so far:
+  // nothing -> take a photo; a photo -> now record your voice; a voice note
+  // -> send it. (A photo alone can already be sent, but the voice is the
+  // step still on offer.)
+  const draftLine = hasVoice ? 'new_send' : photoCount > 0 ? 'new_record' : 'new_photo';
+  useNarration(invoiceId !== null ? draftLine : pickLine, {
     auto: photoFirst && (!activityId || invoiceId !== null),
   });
   const { say: sayOops } = useVoice();
@@ -272,6 +281,10 @@ export function NewInvoice() {
             familyId={familyId} kidId={kidId} invoiceId={invoiceId}
             onCountChange={setPhotoCount}
           />
+          <InvoiceVoice
+            familyId={familyId} kidId={kidId} invoiceId={invoiceId}
+            onPresentChange={setHasVoice}
+          />
           {!canSend && <p role="status">{t('kidNew.needPhoto')}</p>}
           <Button
             disabled={busy || !canSend}
@@ -283,6 +296,7 @@ export function NewInvoice() {
                 familyId,
                 invoice: { id: invoiceId, ...snap.data() } as InvoiceDoc,
               });
+              void say('sent');
               navigate('/kid/invoices');
             })}
           >

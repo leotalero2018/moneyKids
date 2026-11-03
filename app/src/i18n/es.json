@@ -215,7 +215,7 @@
     "removePhoto": "Quitar",
     "photoLimit": "Ya tienes 8 fotos.",
     "photoFailed": "Esa foto no se pudo subir. Intenta otra vez. Necesitas internet para subir fotos.",
-    "needPhoto": "Agrega una foto de lo que hiciste para poder enviarla.",
+    "needPhoto": "Agrega una foto o graba tu voz para poder enviar.",
     "saved": "Guardada. Ahora puedes agregar fotos o enviarla."
   },
   "kidNegotiation": {
@@ -255,6 +255,17 @@
   "voice": {
     "pigReplay": "Cerdito: repítelo",
     "mute": "Silenciar al cerdito",
-    "unmute": "Activar la voz del cerdito"
+    "unmute": "Activar la voz del cerdito",
+    "record": "Grabar mi voz",
+    "stop": "Parar de grabar",
+    "play": "Escuchar",
+    "useIt": "Usar esta grabación",
+    "redo": "Grabar otra vez",
+    "cancel": "Cancelar",
+    "micUnavailable": "El micrófono no está disponible",
+    "seconds": "{{n}} s",
+    "failed": "No se pudo subir la grabación. Inténtalo de nuevo. Necesitas conexión.",
+    "retry": "Reintentar",
+    "title": "Tu voz"
   }
 }

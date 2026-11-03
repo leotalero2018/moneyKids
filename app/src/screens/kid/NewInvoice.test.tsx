@@ -276,6 +276,22 @@ describe('sending from the builder', () => {
       expect(screen.getByRole('button', { name: /enviar/i })).toBeEnabled(), { timeout: 5000 });
   });
 
+  it('a 5-8 invoice can be sent with only a voice note', async () => {
+    await signInTestKid(await seedKid(2020)); // age 6
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /2[.,]?000/ }));
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    expect(await screen.findByRole('button', { name: /enviar/i })).toBeDisabled();
+
+    const id = await waitForServerDraft();
+    await updateDoc(doc(kidBundle().db, `families/${familyId}/invoices/${id}`), {
+      voicePath: `families/${familyId}/kids/k1/invoices/${id}/voice-1.webm`,
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /enviar/i })).toBeEnabled(), { timeout: 5000 });
+  });
+
   it('an 8-12 invoice can be sent without a photo, because it has words', async () => {
     await signInTestKid(await seedKid(2016));
     renderNew();
