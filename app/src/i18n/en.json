@@ -215,5 +215,9 @@
     "toKid": "Hand the phone to a kid",
     "toParent": "Back to a grown-up",
     "needPin": "Set an adult PIN first, or the adult view stays open."
+  },
+  "voice": {
+    "mute": "Mute the pig",
+    "unmute": "Unmute the pig"
   }
 }

@@ -215,5 +215,9 @@
     "toKid": "Pasar el teléfono a un niño",
     "toParent": "Volver con un adulto",
     "needPin": "Primero crea un PIN de adulto, si no la vista de adulto queda abierta."
+  },
+  "voice": {
+    "mute": "Silenciar al cerdito",
+    "unmute": "Activar la voz del cerdito"
   }
 }

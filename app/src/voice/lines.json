@@ -1,0 +1,558 @@
+{
+  "home_welcome": {
+    "es": "¡Hola! ¿Qué vamos a ganar hoy?",
+    "en": "Hi! What are we going to earn today?"
+  },
+  "home_balance_lead": {
+    "es": "Tienes",
+    "en": "You have"
+  },
+  "new_pick_activity": {
+    "es": "¿Qué hiciste? Toca una imagen.",
+    "en": "What did you do? Tap a picture."
+  },
+  "new_pick_price": {
+    "es": "¿Cuánto vale? Elige el precio.",
+    "en": "How much is it worth? Pick a price."
+  },
+  "new_photo": {
+    "es": "¡Muéstrame! Toma una foto.",
+    "en": "Show me! Take a photo."
+  },
+  "new_record": {
+    "es": "Cuéntame con tu voz cómo te fue.",
+    "en": "Tell me with your voice how it went."
+  },
+  "new_send": {
+    "es": "¡Listo! Toca para enviar.",
+    "en": "All set! Tap to send."
+  },
+  "sent": {
+    "es": "¡Enviado! Qué bien trabajas.",
+    "en": "Sent! Great work."
+  },
+  "returned": {
+    "es": "Casi listo. Mira lo que dice tu mamá o tu papá.",
+    "en": "Almost there. Check what your grown-up says."
+  },
+  "countered": {
+    "es": "Tu mamá o tu papá te hizo una oferta. ¡Mírala!",
+    "en": "Your grown-up made you an offer. Take a look!"
+  },
+  "parent_message": {
+    "es": "Tienes un mensaje.",
+    "en": "You have a message."
+  },
+  "cheer_approved": {
+    "es": "¡Hurra! Te aprobaron.",
+    "en": "Hooray! You got approved."
+  },
+  "cheer_generic": {
+    "es": "¡Bravo! ¡Qué buen trabajo!",
+    "en": "Yay! Great job!"
+  },
+  "oops": {
+    "es": "Ups, inténtalo otra vez.",
+    "en": "Oops, let us try again."
+  },
+  "mic_unavailable": {
+    "es": "No puedo oírte ahora, pero puedes seguir.",
+    "en": "I can not hear you right now, but you can keep going."
+  },
+  "lead_you_got": {
+    "es": "Recibiste",
+    "en": "You got"
+  },
+  "lead_and": {
+    "es": "y",
+    "en": "and"
+  },
+  "went_to_savings": {
+    "es": "¡se fueron a tus ahorros!",
+    "en": "went to your savings!"
+  },
+  "pile_small": {
+    "es": "una montañita",
+    "en": "a little pile"
+  },
+  "pile_medium": {
+    "es": "un buen montón",
+    "en": "a nice pile"
+  },
+  "pile_big": {
+    "es": "una montaña enorme",
+    "en": "a huge pile"
+  },
+  "thousand": {
+    "es": "mil",
+    "en": "thousand"
+  },
+  "and": {
+    "es": "con",
+    "en": "and"
+  },
+  "cur_USD_one": {
+    "es": "dólar",
+    "en": "dollar"
+  },
+  "cur_USD_many": {
+    "es": "dólares",
+    "en": "dollars"
+  },
+  "cur_COP_one": {
+    "es": "peso",
+    "en": "peso"
+  },
+  "cur_COP_many": {
+    "es": "pesos",
+    "en": "pesos"
+  },
+  "cents_one": {
+    "es": "centavo",
+    "en": "cent"
+  },
+  "cents_many": {
+    "es": "centavos",
+    "en": "cents"
+  },
+  "h1_exact": {
+    "es": "cien",
+    "en": "one hundred"
+  },
+  "n0": {
+    "es": "cero",
+    "en": "zero"
+  },
+  "n1": {
+    "es": "un",
+    "en": "one"
+  },
+  "n2": {
+    "es": "dos",
+    "en": "two"
+  },
+  "n3": {
+    "es": "tres",
+    "en": "three"
+  },
+  "n4": {
+    "es": "cuatro",
+    "en": "four"
+  },
+  "n5": {
+    "es": "cinco",
+    "en": "five"
+  },
+  "n6": {
+    "es": "seis",
+    "en": "six"
+  },
+  "n7": {
+    "es": "siete",
+    "en": "seven"
+  },
+  "n8": {
+    "es": "ocho",
+    "en": "eight"
+  },
+  "n9": {
+    "es": "nueve",
+    "en": "nine"
+  },
+  "n10": {
+    "es": "diez",
+    "en": "ten"
+  },
+  "n11": {
+    "es": "once",
+    "en": "eleven"
+  },
+  "n12": {
+    "es": "doce",
+    "en": "twelve"
+  },
+  "n13": {
+    "es": "trece",
+    "en": "thirteen"
+  },
+  "n14": {
+    "es": "catorce",
+    "en": "fourteen"
+  },
+  "n15": {
+    "es": "quince",
+    "en": "fifteen"
+  },
+  "n16": {
+    "es": "dieciséis",
+    "en": "sixteen"
+  },
+  "n17": {
+    "es": "diecisiete",
+    "en": "seventeen"
+  },
+  "n18": {
+    "es": "dieciocho",
+    "en": "eighteen"
+  },
+  "n19": {
+    "es": "diecinueve",
+    "en": "nineteen"
+  },
+  "n20": {
+    "es": "veinte",
+    "en": "twenty"
+  },
+  "n21": {
+    "es": "veintiún",
+    "en": "twenty-one"
+  },
+  "n22": {
+    "es": "veintidós",
+    "en": "twenty-two"
+  },
+  "n23": {
+    "es": "veintitrés",
+    "en": "twenty-three"
+  },
+  "n24": {
+    "es": "veinticuatro",
+    "en": "twenty-four"
+  },
+  "n25": {
+    "es": "veinticinco",
+    "en": "twenty-five"
+  },
+  "n26": {
+    "es": "veintiséis",
+    "en": "twenty-six"
+  },
+  "n27": {
+    "es": "veintisiete",
+    "en": "twenty-seven"
+  },
+  "n28": {
+    "es": "veintiocho",
+    "en": "twenty-eight"
+  },
+  "n29": {
+    "es": "veintinueve",
+    "en": "twenty-nine"
+  },
+  "n30": {
+    "es": "treinta",
+    "en": "thirty"
+  },
+  "n31": {
+    "es": "treinta y un",
+    "en": "thirty-one"
+  },
+  "n32": {
+    "es": "treinta y dos",
+    "en": "thirty-two"
+  },
+  "n33": {
+    "es": "treinta y tres",
+    "en": "thirty-three"
+  },
+  "n34": {
+    "es": "treinta y cuatro",
+    "en": "thirty-four"
+  },
+  "n35": {
+    "es": "treinta y cinco",
+    "en": "thirty-five"
+  },
+  "n36": {
+    "es": "treinta y seis",
+    "en": "thirty-six"
+  },
+  "n37": {
+    "es": "treinta y siete",
+    "en": "thirty-seven"
+  },
+  "n38": {
+    "es": "treinta y ocho",
+    "en": "thirty-eight"
+  },
+  "n39": {
+    "es": "treinta y nueve",
+    "en": "thirty-nine"
+  },
+  "n40": {
+    "es": "cuarenta",
+    "en": "forty"
+  },
+  "n41": {
+    "es": "cuarenta y un",
+    "en": "forty-one"
+  },
+  "n42": {
+    "es": "cuarenta y dos",
+    "en": "forty-two"
+  },
+  "n43": {
+    "es": "cuarenta y tres",
+    "en": "forty-three"
+  },
+  "n44": {
+    "es": "cuarenta y cuatro",
+    "en": "forty-four"
+  },
+  "n45": {
+    "es": "cuarenta y cinco",
+    "en": "forty-five"
+  },
+  "n46": {
+    "es": "cuarenta y seis",
+    "en": "forty-six"
+  },
+  "n47": {
+    "es": "cuarenta y siete",
+    "en": "forty-seven"
+  },
+  "n48": {
+    "es": "cuarenta y ocho",
+    "en": "forty-eight"
+  },
+  "n49": {
+    "es": "cuarenta y nueve",
+    "en": "forty-nine"
+  },
+  "n50": {
+    "es": "cincuenta",
+    "en": "fifty"
+  },
+  "n51": {
+    "es": "cincuenta y un",
+    "en": "fifty-one"
+  },
+  "n52": {
+    "es": "cincuenta y dos",
+    "en": "fifty-two"
+  },
+  "n53": {
+    "es": "cincuenta y tres",
+    "en": "fifty-three"
+  },
+  "n54": {
+    "es": "cincuenta y cuatro",
+    "en": "fifty-four"
+  },
+  "n55": {
+    "es": "cincuenta y cinco",
+    "en": "fifty-five"
+  },
+  "n56": {
+    "es": "cincuenta y seis",
+    "en": "fifty-six"
+  },
+  "n57": {
+    "es": "cincuenta y siete",
+    "en": "fifty-seven"
+  },
+  "n58": {
+    "es": "cincuenta y ocho",
+    "en": "fifty-eight"
+  },
+  "n59": {
+    "es": "cincuenta y nueve",
+    "en": "fifty-nine"
+  },
+  "n60": {
+    "es": "sesenta",
+    "en": "sixty"
+  },
+  "n61": {
+    "es": "sesenta y un",
+    "en": "sixty-one"
+  },
+  "n62": {
+    "es": "sesenta y dos",
+    "en": "sixty-two"
+  },
+  "n63": {
+    "es": "sesenta y tres",
+    "en": "sixty-three"
+  },
+  "n64": {
+    "es": "sesenta y cuatro",
+    "en": "sixty-four"
+  },
+  "n65": {
+    "es": "sesenta y cinco",
+    "en": "sixty-five"
+  },
+  "n66": {
+    "es": "sesenta y seis",
+    "en": "sixty-six"
+  },
+  "n67": {
+    "es": "sesenta y siete",
+    "en": "sixty-seven"
+  },
+  "n68": {
+    "es": "sesenta y ocho",
+    "en": "sixty-eight"
+  },
+  "n69": {
+    "es": "sesenta y nueve",
+    "en": "sixty-nine"
+  },
+  "n70": {
+    "es": "setenta",
+    "en": "seventy"
+  },
+  "n71": {
+    "es": "setenta y un",
+    "en": "seventy-one"
+  },
+  "n72": {
+    "es": "setenta y dos",
+    "en": "seventy-two"
+  },
+  "n73": {
+    "es": "setenta y tres",
+    "en": "seventy-three"
+  },
+  "n74": {
+    "es": "setenta y cuatro",
+    "en": "seventy-four"
+  },
+  "n75": {
+    "es": "setenta y cinco",
+    "en": "seventy-five"
+  },
+  "n76": {
+    "es": "setenta y seis",
+    "en": "seventy-six"
+  },
+  "n77": {
+    "es": "setenta y siete",
+    "en": "seventy-seven"
+  },
+  "n78": {
+    "es": "setenta y ocho",
+    "en": "seventy-eight"
+  },
+  "n79": {
+    "es": "setenta y nueve",
+    "en": "seventy-nine"
+  },
+  "n80": {
+    "es": "ochenta",
+    "en": "eighty"
+  },
+  "n81": {
+    "es": "ochenta y un",
+    "en": "eighty-one"
+  },
+  "n82": {
+    "es": "ochenta y dos",
+    "en": "eighty-two"
+  },
+  "n83": {
+    "es": "ochenta y tres",
+    "en": "eighty-three"
+  },
+  "n84": {
+    "es": "ochenta y cuatro",
+    "en": "eighty-four"
+  },
+  "n85": {
+    "es": "ochenta y cinco",
+    "en": "eighty-five"
+  },
+  "n86": {
+    "es": "ochenta y seis",
+    "en": "eighty-six"
+  },
+  "n87": {
+    "es": "ochenta y siete",
+    "en": "eighty-seven"
+  },
+  "n88": {
+    "es": "ochenta y ocho",
+    "en": "eighty-eight"
+  },
+  "n89": {
+    "es": "ochenta y nueve",
+    "en": "eighty-nine"
+  },
+  "n90": {
+    "es": "noventa",
+    "en": "ninety"
+  },
+  "n91": {
+    "es": "noventa y un",
+    "en": "ninety-one"
+  },
+  "n92": {
+    "es": "noventa y dos",
+    "en": "ninety-two"
+  },
+  "n93": {
+    "es": "noventa y tres",
+    "en": "ninety-three"
+  },
+  "n94": {
+    "es": "noventa y cuatro",
+    "en": "ninety-four"
+  },
+  "n95": {
+    "es": "noventa y cinco",
+    "en": "ninety-five"
+  },
+  "n96": {
+    "es": "noventa y seis",
+    "en": "ninety-six"
+  },
+  "n97": {
+    "es": "noventa y siete",
+    "en": "ninety-seven"
+  },
+  "n98": {
+    "es": "noventa y ocho",
+    "en": "ninety-eight"
+  },
+  "n99": {
+    "es": "noventa y nueve",
+    "en": "ninety-nine"
+  },
+  "h1": {
+    "es": "ciento",
+    "en": "one hundred"
+  },
+  "h2": {
+    "es": "doscientos",
+    "en": "two hundred"
+  },
+  "h3": {
+    "es": "trescientos",
+    "en": "three hundred"
+  },
+  "h4": {
+    "es": "cuatrocientos",
+    "en": "four hundred"
+  },
+  "h5": {
+    "es": "quinientos",
+    "en": "five hundred"
+  },
+  "h6": {
+    "es": "seiscientos",
+    "en": "six hundred"
+  },
+  "h7": {
+    "es": "setecientos",
+    "en": "seven hundred"
+  },
+  "h8": {
+    "es": "ochocientos",
+    "en": "eight hundred"
+  },
+  "h9": {
+    "es": "novecientos",
+    "en": "nine hundred"
+  }
+}

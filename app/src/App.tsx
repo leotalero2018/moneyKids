@@ -10,6 +10,7 @@ import { PARENT_TABS, parentRoutes } from './routes.js';
 import { usePendingCount } from './screens/Inbox.js';
 import { KidSessionProvider } from './kid/KidSessionContext.js';
 import { KidShell } from './kid/KidShell.js';
+import { VoiceProvider } from './voice/VoiceContext.js';
 
 /**
  * The signed-in shell is its OWN component, not a branch inside Shell.
@@ -57,6 +58,7 @@ function Shell() {
 export function App() {
   return (
     <BrowserRouter>
+      <VoiceProvider>
       <Routes>
         {/* the kid app has its own session and its own Firebase instance, and
             a kid device has no parent session at all — so it sits OUTSIDE the
@@ -67,6 +69,7 @@ export function App() {
         />
         <Route path="*" element={<SessionProvider><Shell /></SessionProvider>} />
       </Routes>
+      </VoiceProvider>
     </BrowserRouter>
   );
 }
