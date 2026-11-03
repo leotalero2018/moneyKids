@@ -198,6 +198,8 @@
     "empty": "Todavía no hay actividades. Pídele a tu mamá o papá que agreguen algunas."
   },
   "kidNew": {
+    "backHome": "Volver al inicio",
+    "backToPillars": "Volver a las imágenes",
     "title": "Nueva factura",
     "what": "¿Qué hiciste?",
     "whatHint": "Una frase está bien.",

@@ -198,6 +198,8 @@
     "empty": "No activities yet. Ask a grown-up to add some."
   },
   "kidNew": {
+    "backHome": "Back home",
+    "backToPillars": "Back to the pictures",
     "title": "New invoice",
     "what": "What did you do?",
     "whatHint": "One sentence is fine.",

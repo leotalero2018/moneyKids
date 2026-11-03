@@ -220,11 +220,13 @@ export function useNarration(clip: string, opts?: { auto: boolean }): () => void
   const clipRef = useRef(clip);
   clipRef.current = clip;
   const auto = opts?.auto ?? false;
-  const done = useRef(false);
+  // each distinct clip is spoken once, so a screen that moves to its next
+  // step says the new line but a re-render never repeats the same one
+  const lastSpoken = useRef<string | null>(null);
   useEffect(() => {
-    if (!auto || done.current) return;
-    done.current = true;
-    void sayRef.current(clipRef.current);
-  }, [auto]);
+    if (!auto || lastSpoken.current === clip) return;
+    lastSpoken.current = clip;
+    void sayRef.current(clip);
+  }, [auto, clip]);
   return useCallback(() => { void sayRef.current(clipRef.current); }, []);
 }

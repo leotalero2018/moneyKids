@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -19,6 +19,7 @@ const familyId = 'famNew';
 
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(async () => { await clearFirestoreData(); await signOut(kidBundle().auth); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 async function seedKid(birthYear: number): Promise<string> {
   await signInTestParent('newparent');
@@ -186,7 +187,32 @@ describe('NewInvoice at 5-8', () => {
     await userEvent.click(await screen.findByRole('button', { name: /5[.,]?000/ }));
     await waitFor(() => expect(play).toHaveBeenCalledWith(
       ['pile_medium', ...amountClips(5000, 'COP', 'es')!].map((id) => `/voice/es/${id}.mp3`)));
-    vi.unstubAllGlobals();
+  });
+
+  it('free-form: a back arrow returns from the piles to the pillars', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /volver a las imágenes/i }));
+    expect(await screen.findByRole('button', { name: /ayudar/i })).toBeInTheDocument();
+  });
+
+  it('a missing activity shows an error and a way home, not dead piles', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderNew('?activity=nope');
+    expect(await screen.findByRole('link', { name: /volver al inicio/i })).toHaveAttribute('href', '/kid');
+    expect(screen.queryByRole('button', { name: /2[.,]?000/ })).toBeNull();
+  });
+
+  it('visiting the same activity twice reuses the one draft', async () => {
+    await signInTestKid(await seedKid(2020));
+    const first = renderNew('?activity=act1');
+    await waitForServerDraft();
+    await screen.findByRole('button', { name: /enviar/i });
+    first.unmount();
+    renderNew('?activity=act1');
+    await screen.findByRole('button', { name: /enviar/i });
+    expect((await invoices()).size).toBe(1);
   });
 
   it('from an activity: no pillar, no price, draft carries the suggested price', async () => {

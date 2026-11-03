@@ -20,3 +20,8 @@
   gap: var(--s-2);
 }
 .thumbs img { width: 100%; border-radius: var(--radius); display: block; }
+.back {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: var(--tap); min-height: var(--tap); font-size: 2rem;
+  margin-bottom: var(--s-3); background: none; border: none; cursor: pointer; text-decoration: none;
+}

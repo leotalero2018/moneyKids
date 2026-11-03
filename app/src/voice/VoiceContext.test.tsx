@@ -139,6 +139,20 @@ describe('useNarration', () => {
     expect(play).toHaveBeenCalledWith(['/voice/es/new_photo.mp3']);
   });
 
+  it('says each new clip once as the clip changes', async () => {
+    const { player, play } = fakePlayer();
+    function Steps({ clip }: { clip: string }) { useNarration(clip, { auto: true }); return null; }
+    const ui = (clip: string) => <VoiceProvider player={player}><Steps clip={clip} /></VoiceProvider>;
+    const { rerender } = render(ui('new_photo'));
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+    rerender(ui('home_welcome'));
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    expect(play).toHaveBeenLastCalledWith(['/voice/es/home_welcome.mp3']);
+    rerender(ui('home_welcome'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
   it('stays quiet without auto but returns a replay function', async () => {
     const { player, play } = fakePlayer();
     const { result } = renderHook(() => useNarration('new_photo'), { wrapper: wrapperFor(player) });
