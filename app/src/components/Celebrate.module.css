@@ -1,15 +1,66 @@
-.celebrate {
-  font-size: var(--f-money);
-  font-weight: 800;
-  color: var(--c-money);
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--c-ink) 55%, transparent);
+  overflow: hidden;
+}
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  margin: 1rem;
+  border-radius: 1.5rem;
+  background: var(--c-surface);
+  color: var(--c-ink);
   text-align: center;
-  animation: pop 420ms ease-out;
+}
+.title { margin: 0; font-size: var(--f-title); font-weight: 800; }
+.amount { margin: 0; font-size: var(--f-money); font-weight: 800; color: var(--c-money); }
+.close {
+  position: absolute;
+  top: 1rem;
+  inset-inline-end: 1rem;
+  min-width: 3rem;
+  min-height: 3rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.coins { position: absolute; inset: 0; pointer-events: none; }
+/* coins exist only for people who accept motion; reduced motion gets the
+   static pig and the text */
+.coin { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .coin {
+    display: block;
+    position: absolute;
+    top: -2rem;
+    left: calc(var(--i) * 7% + 1%);
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: var(--c-coin);
+    border: 3px solid var(--c-coin-rim);
+    animation: fall 2.4s linear infinite;
+    animation-delay: calc(var(--i) * -0.37s);
+  }
+  .card { animation: pop 420ms ease-out; }
+}
+@keyframes fall {
+  from { transform: translateY(0) rotate(0deg); }
+  to { transform: translateY(110vh) rotate(360deg); }
 }
 @keyframes pop {
   from { transform: scale(0.7); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
-}
-/* a celebration must never be a vestibular problem */
-@media (prefers-reduced-motion: reduce) {
-  .celebrate { animation: none; }
 }

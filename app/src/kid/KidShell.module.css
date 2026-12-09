@@ -1,0 +1,7 @@
+.header { display: flex; align-items: center; justify-content: space-between; padding: var(--s-2) var(--s-4); }
+.actions { display: flex; align-items: center; gap: var(--s-2); }
+.actions > button {
+  min-width: var(--tap); min-height: var(--tap);
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; background: none; cursor: pointer; font-size: var(--f-title);
+}

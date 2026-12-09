@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { collection, query } from 'firebase/firestore';
+import { collection, doc, query, updateDoc } from 'firebase/firestore';
+import { minorDigits, parseMajor } from '@money-kids/shared';
+import { coinPilesFor, isValidCoinPiles } from '../lib/coinPiles.js';
 import { db } from '../firebase.js';
 import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
@@ -15,6 +17,64 @@ import { ErrorBanner } from '../components/ErrorBanner.js';
 import styles from './Kids.module.css';
 
 interface InviteLogEntry { id: string; createdBy: string; usedBy: string | null }
+
+const PILE_KEYS = ['small', 'medium', 'big'] as const;
+
+function CoinPileSettings() {
+  const { t } = useTranslation();
+  const { familyId, family } = useSession();
+  const [texts, setTexts] = useState<Record<(typeof PILE_KEYS)[number], string> | null>(null);
+  const [message, setMessage] = useState<'invalid' | 'saved' | 'error' | null>(null);
+  if (!family || !familyId) return null;
+  const current = coinPilesFor(family);
+  const unit = 10 ** minorDigits(family.currency);
+  const shown = texts ?? {
+    small: String(current.small / unit), medium: String(current.medium / unit), big: String(current.big / unit),
+  };
+
+  async function save() {
+    let piles: unknown;
+    try {
+      piles = {
+        small: parseMajor(shown.small, family!.currency),
+        medium: parseMajor(shown.medium, family!.currency),
+        big: parseMajor(shown.big, family!.currency),
+      };
+    } catch {
+      setMessage('invalid');
+      return;
+    }
+    if (!isValidCoinPiles(piles)) { setMessage('invalid'); return; }
+    try {
+      await updateDoc(doc(db, 'families', familyId!), { coinPiles: piles });
+      setMessage('saved');
+    } catch {
+      setMessage('error');
+    }
+  }
+
+  return (
+    <Card label={t('settings.coinPiles')}>
+      <h2>{t('settings.coinPiles')}</h2>
+      <p><small>{t('settings.coinPilesHelp')}</small></p>
+      {PILE_KEYS.map((key) => (
+        <div key={key}>
+          <label htmlFor={`pile-${key}`}>
+            {t(`settings.coinPiles${key[0]!.toUpperCase()}${key.slice(1)}`)}
+          </label>
+          <input
+            id={`pile-${key}`} inputMode="decimal" value={shown[key]}
+            onChange={(e) => { setTexts({ ...shown, [key]: e.target.value }); setMessage(null); }}
+          />
+        </div>
+      ))}
+      {message === 'invalid' && <ErrorBanner message={t('settings.coinPilesInvalid')} />}
+      {message === 'error' && <ErrorBanner message={t('common.error')} />}
+      {message === 'saved' && <p role="status">{t('settings.coinPilesSaved')}</p>}
+      <Button onClick={save}>{t('settings.coinPilesSave')}</Button>
+    </Card>
+  );
+}
 
 export function Settings() {
   const { t, i18n } = useTranslation();
@@ -46,6 +106,8 @@ export function Settings() {
       {error && <ErrorBanner message={error} />}
 
       <DeductionSettings />
+
+      <CoinPileSettings />
 
       <Card label={t('settings.invites')}>
         <h2>{t('settings.invites')}</h2>

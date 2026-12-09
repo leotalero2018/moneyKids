@@ -63,10 +63,19 @@
     "inviteHelp": "El código sirve una sola vez y vence en 7 días. Quien lo tenga podrá aprobar facturas y registrar pagos.",
     "inviteUsedBy": "Usado por",
     "inviteUnused": "Sin usar",
-    "language": "Idioma"
+    "language": "Idioma",
+    "coinPiles": "Montones de monedas",
+    "coinPilesHelp": "Los tres montos que un niño pequeño puede elegir al pedir dinero. Cada uno debe ser mayor que el anterior.",
+    "coinPilesSmall": "Montón pequeño",
+    "coinPilesMedium": "Montón mediano",
+    "coinPilesBig": "Montón grande",
+    "coinPilesSave": "Guardar montones",
+    "coinPilesInvalid": "Escribe tres montos, cada uno mayor que el anterior.",
+    "coinPilesSaved": "Guardado."
   },
   "activities": {
     "title": "Actividades",
+    "iconTaken": "Otra actividad ya usa este dibujo. Los niños que no leen pueden confundirlas.",
     "seed": "Cargar catálogo inicial",
     "create": "Crear actividad",
     "titleField": "Título",
@@ -82,7 +91,31 @@
       "courage": "Valentía",
       "ideas": "Ideas",
       "help": "Ayudar"
-    }
+    },
+    "icon": "Imagen",
+    "icons": {
+      "book": "Libros",
+      "teach": "Enseñar",
+      "lion": "León",
+      "bulb": "Idea",
+      "helping": "Ayudar",
+      "broom": "Escoba",
+      "dishes": "Platos",
+      "plant": "Planta",
+      "dog": "Perro",
+      "cat": "Gato",
+      "paint": "Pintura",
+      "music": "Música",
+      "ball": "Pelota",
+      "bike": "Bicicleta",
+      "bed": "Cama",
+      "tooth": "Cepillo de dientes",
+      "shirt": "Ropa",
+      "trash": "Basura",
+      "cook": "Cocinar",
+      "star": "Estrella"
+    },
+    "changeIcon": "Cambiar imagen"
   },
   "inbox": {
     "title": "Facturas pendientes",
@@ -100,7 +133,14 @@
     "gross": "Monto aprobado",
     "net": "Va al disponible",
     "badAmount": "Escribe un monto válido.",
-    "noteTooLong": "El mensaje es demasiado largo (máximo 500 caracteres)."
+    "noteTooLong": "El mensaje es demasiado largo (máximo 500 caracteres).",
+    "voiceNote": "Nota de voz del niño",
+    "voiceReply": "Grabar una respuesta de voz (opcional)",
+    "voiceReplyReady": "Respuesta de voz lista; se envía con tu respuesta.",
+    "voiceReplyDiscard": "Descartar respuesta de voz",
+    "voiceReplyFailed": "Tu respuesta se envió, pero no se pudo subir la respuesta de voz.",
+    "voiceReplyRetry": "Reintentar respuesta de voz",
+    "voiceReplyUploading": "Subiendo la respuesta de voz…"
   },
   "payouts": {
     "title": "Pagos",
@@ -160,10 +200,14 @@
     "spendable": "Tienes para gastar",
     "savings": "Y en tu ahorro",
     "waysToEarn": "Formas de ganar",
+    "showWhatIDid": "Muestra lo que hiciste",
+    "inMyPiggy": "En mi cerdito",
     "freeForm": "Tengo otra idea",
     "empty": "Todavía no hay actividades. Pídele a tu mamá o papá que agreguen algunas."
   },
   "kidNew": {
+    "backHome": "Volver al inicio",
+    "backToPillars": "Volver a las imágenes",
     "title": "Nueva factura",
     "what": "¿Qué hiciste?",
     "whatHint": "Una frase está bien.",
@@ -179,7 +223,7 @@
     "removePhoto": "Quitar",
     "photoLimit": "Ya tienes 8 fotos.",
     "photoFailed": "Esa foto no se pudo subir. Intenta otra vez. Necesitas internet para subir fotos.",
-    "needPhoto": "Agrega una foto de lo que hiciste para poder enviarla.",
+    "needPhoto": "Agrega una foto o graba tu voz para poder enviar.",
     "saved": "Guardada. Ahora puedes agregar fotos o enviarla."
   },
   "kidNegotiation": {
@@ -190,7 +234,8 @@
     "explain": "Explica por qué vale lo que pediste",
     "resend": "Enviar otra vez",
     "approved": "¡Aprobada!",
-    "celebrate": "¡Bien hecho!"
+    "celebrate": "¡Bien hecho!",
+    "parentMessage": "Un mensaje de tu mamá o papá"
   },
   "kidInvoices": {
     "title": "Mis facturas",
@@ -215,5 +260,27 @@
     "toKid": "Pasar el teléfono a un niño",
     "toParent": "Volver con un adulto",
     "needPin": "Primero crea un PIN de adulto, si no la vista de adulto queda abierta."
+  },
+  "voice": {
+    "pigReplay": "Cerdito: repítelo",
+    "mute": "Silenciar al cerdito",
+    "unmute": "Activar la voz del cerdito",
+    "record": "Grabar mi voz",
+    "stop": "Parar de grabar",
+    "play": "Escuchar",
+    "useIt": "Usar esta grabación",
+    "redo": "Grabar otra vez",
+    "cancel": "Cancelar",
+    "micUnavailable": "El micrófono no está disponible",
+    "seconds": "{{n}} s",
+    "failed": "No se pudo subir la grabación. Inténtalo de nuevo. Necesitas conexión.",
+    "retry": "Reintentar",
+    "title": "Tu voz"
+  },
+  "celebrate": {
+    "pig": "El cerdito celebra",
+    "close": "Cerrar",
+    "spending": "{{amount}} para gastar",
+    "savings": "{{amount}} a tus ahorros"
   }
 }

@@ -13,7 +13,11 @@ export interface CollectionState<T> {
   docs: Array<T & { id: string }>;
   loading: boolean;
   error: Error | null;
+  /** snapshot came from the local cache; only meaningful with includeMetadataChanges */
+  fromCache: boolean;
 }
+
+interface Held<T> extends CollectionState<T> { forQuery: Query | null }
 
 /**
  * Live query read. Callers build the Query inline, so its identity changes on
@@ -24,9 +28,13 @@ export interface CollectionState<T> {
  * which resubscribed and reset the retry counter — a listener that could
  * never converge and a screen that span forever.
  */
-export function useCollection<T>(q: Query | null): CollectionState<T> {
-  const [state, setState] = useState<CollectionState<T>>({
-    docs: [], loading: q !== null, error: null,
+export function useCollection<T>(
+  q: Query | null,
+  options: { includeMetadataChanges?: boolean } = {},
+): CollectionState<T> {
+  const includeMetadataChanges = options.includeMetadataChanges ?? false;
+  const [state, setState] = useState<Held<T>>({
+    docs: [], loading: q !== null, error: null, fromCache: false, forQuery: q,
   });
 
   const stableRef = useRef<Query | null>(q);
@@ -39,10 +47,10 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
 
   useEffect(() => {
     if (stable === null) {
-      setState({ docs: [], loading: false, error: null });
+      setState({ docs: [], loading: false, error: null, fromCache: false, forQuery: null });
       return;
     }
-    setState({ docs: [], loading: true, error: null });
+    setState({ docs: [], loading: true, error: null, fromCache: false, forQuery: stable });
 
     let cancelled = false;
     let attempt = 0;
@@ -52,12 +60,15 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
     const subscribe = (): void => {
       unsub = onSnapshot(
         stable,
+        { includeMetadataChanges },
         (snap) => {
           attempt = 0;
           setState({
             docs: snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T & { id: string }),
             loading: false,
             error: null,
+            fromCache: snap.metadata.fromCache,
+            forQuery: stable,
           });
         },
         (error) => {
@@ -66,7 +77,7 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
             timer = setTimeout(() => { if (!cancelled) subscribe(); }, RETRY_STEP_MS * attempt);
             return;
           }
-          setState({ docs: [], loading: false, error });
+          setState({ docs: [], loading: false, error, fromCache: false, forQuery: stable });
         },
       );
     };
@@ -77,7 +88,13 @@ export function useCollection<T>(q: Query | null): CollectionState<T> {
       if (timer) clearTimeout(timer);
       unsub();
     };
-  }, [stable]);
+  }, [stable, includeMetadataChanges]);
 
-  return state;
+  // In the render right after the query changes, `state` still belongs to the
+  // previous query (the effect has not run yet): report that as loading, or a
+  // consumer would read "loaded, empty" for a query that has not started.
+  if (stable !== null && state.forQuery !== stable) {
+    return { docs: [], loading: true, error: null, fromCache: false };
+  }
+  return { docs: state.docs, loading: state.loading, error: state.error, fromCache: state.fromCache };
 }

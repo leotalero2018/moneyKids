@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { collection, doc, getDocsFromServer, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, doc, getDocsFromServer, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { initI18n } from '../i18n/index.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { SessionProvider } from '../session/SessionContext.js';
+import { ACTIVITY_ICONS } from '../lib/activityIcons.js';
 import { Activities } from './Activities.js';
 
 const familyId = 'famA';
@@ -39,6 +40,7 @@ describe('Activities', () => {
       // every seeded doc must satisfy the activity rules, including attribution
       expect(activities.docs[0]!.get('createdBy')).toBe(auth.currentUser!.uid);
       expect(activities.docs[0]!.get('active')).toBe(true);
+      for (const d of activities.docs) expect(ACTIVITY_ICONS).toContain(d.get('icon'));
     });
     expect(await screen.findByRole('heading', { name: /Lee un libro/ })).toBeInTheDocument();
   });
@@ -70,5 +72,72 @@ describe('Activities', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     const activities = await getDocsFromServer(collection(db, `families/${familyId}/activities`));
     expect(activities.size).toBe(0);
+  });
+
+  it('offers an icon radio group that follows the pillar until one is picked', async () => {
+    renderScreen();
+    const group = await screen.findByRole('radiogroup', { name: /imagen/i });
+    expect(within(group).getAllByRole('radio')).toHaveLength(20);
+    expect(within(group).getByRole('radio', { name: 'Libros' })).toBeChecked();
+    await userEvent.selectOptions(screen.getByLabelText(/categoría/i), 'courage');
+    expect(within(group).getByRole('radio', { name: 'León' })).toBeChecked();
+    await userEvent.click(within(group).getByRole('radio', { name: 'Perro' }));
+    await userEvent.selectOptions(screen.getByLabelText(/categoría/i), 'ideas');
+    expect(within(group).getByRole('radio', { name: 'Perro' })).toBeChecked();
+  });
+
+  it('saves the picked icon, and the pillar default when none was picked', async () => {
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/título/i), 'Pasea al perro');
+    await userEvent.type(screen.getByLabelText(/precio/i), '2000');
+    await userEvent.selectOptions(screen.getByLabelText(/categoría/i), 'help');
+    await userEvent.click(screen.getByRole('radio', { name: 'Perro' }));
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    await waitFor(async () => {
+      const activities = await getDocsFromServer(collection(db, `families/${familyId}/activities`));
+      expect(activities.docs[0]!.get('icon')).toBe('dog');
+    }, { timeout: 5000 });
+
+    await userEvent.type(screen.getByLabelText(/título/i), 'Otra');
+    await userEvent.type(screen.getByLabelText(/precio/i), '1000');
+    await userEvent.selectOptions(screen.getByLabelText(/categoría/i), 'courage');
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    await waitFor(async () => {
+      const activities = await getDocsFromServer(collection(db, `families/${familyId}/activities`));
+      expect(activities.docs.map((d) => d.get('icon')).sort()).toEqual(['dog', 'lion']);
+    }, { timeout: 5000 });
+  });
+
+  it('changes the picture of an icon-less activity and leaves the other fields alone', async () => {
+    const ref = await addDoc(collection(db, `families/${familyId}/activities`), {
+      titleEs: 'Vieja', titleEn: 'Old', descriptionEs: 'd', descriptionEn: 'd',
+      suggestedPrice: 3000, category: 'courage', repeatable: false, active: true,
+      createdBy: auth.currentUser!.uid, createdAt: serverTimestamp(),
+    });
+    const before = (await getDocsFromServer(collection(db, `families/${familyId}/activities`))).docs[0]!.data();
+    renderScreen();
+    const card = await screen.findByRole('group', { name: /Vieja/ });
+    await userEvent.click(within(card).getByRole('button', { name: /cambiar imagen/i }));
+    expect(within(card).getByRole('radio', { name: 'León' })).toBeChecked();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Gato' }));
+    await userEvent.click(within(card).getByRole('button', { name: /guardar/i }));
+    await waitFor(async () => {
+      const snap = await getDocsFromServer(collection(db, `families/${familyId}/activities`));
+      const after = snap.docs.find((d) => d.id === ref.id)!.data();
+      expect(after.icon).toBe('cat');
+      const { icon: _icon, ...rest } = after;
+      expect(rest).toEqual(before);
+    }, { timeout: 5000 });
+  });
+
+  it('hints, without blocking, when another active activity already uses the picked icon', async () => {
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: /catálogo/i }));
+    await screen.findByRole('heading', { name: /Lee un libro/ });
+    // the starter catalog uses the book; the default for "learn" is the book
+    expect(await screen.findByRole('note')).toHaveTextContent(/ya usa este dibujo/i);
+    const group = screen.getByRole('radiogroup', { name: /imagen/i });
+    await userEvent.click(within(group).getByRole('radio', { name: /gato/i }));
+    expect(screen.queryByRole('note')).toBeNull();
   });
 });

@@ -25,9 +25,16 @@ service firebase.storage {
       allow read: if isFamilyParent() || isOwnerKid();
       allow write: if (isFamilyParent() || isOwnerKid())
         && invoiceWritable()
+        // parent replies are the parent's alone: the owner kid may read them but
+        // must not overwrite or delete them
+        && (isFamilyParent() || !fileName.matches('reply-.*'))
+        // separate caps: a 30 s voice note is far smaller than a phone photo,
+        // so audio gets a tighter limit instead of sharing the image one
         && (request.resource == null
-            || (request.resource.size <= 5 * 1024 * 1024
-                && request.resource.contentType.matches('image/.*')));
+            || (request.resource.contentType.matches('image/.*')
+                && request.resource.size <= 5 * 1024 * 1024)
+            || (request.resource.contentType.matches('audio/.*')
+                && request.resource.size <= 2 * 1024 * 1024));
     }
     match /{allPaths=**} {
       allow read, write: if false;

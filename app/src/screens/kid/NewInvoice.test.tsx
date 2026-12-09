@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -11,12 +11,15 @@ import { callables } from '../../lib/callables.js';
 import { initI18n } from '../../i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../../test/emulator.js';
 import { KidSessionProvider } from '../../kid/KidSessionContext.js';
+import { amountClips } from '../../voice/amountClips.js';
+import { VoiceProvider, type VoicePlayer } from '../../voice/VoiceContext.js';
 import { NewInvoice } from './NewInvoice.js';
 
 const familyId = 'famNew';
 
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(async () => { await clearFirestoreData(); await signOut(kidBundle().auth); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 async function seedKid(birthYear: number): Promise<string> {
   await signInTestParent('newparent');
@@ -45,10 +48,13 @@ async function seedKid(birthYear: number): Promise<string> {
   return data.code;
 }
 
-function renderNew(search = '') {
+function renderNew(search = '', player?: VoicePlayer) {
+  const page = <KidSessionProvider><NewInvoice /></KidSessionProvider>;
   return render(
     <MemoryRouter initialEntries={[`/kid/new${search}`]}>
-      <KidSessionProvider><NewInvoice /></KidSessionProvider>
+      {player
+        ? <VoiceProvider player={player} manifestUrl="/voice/manifest.json">{page}</VoiceProvider>
+        : page}
     </MemoryRouter>,
   );
 }
@@ -124,25 +130,103 @@ describe('NewInvoice at 8-12', () => {
 });
 
 describe('NewInvoice at 5-8', () => {
-  it('offers price choices and a category picker instead of typing', async () => {
+  it('free-form: pillar pictures, then three coin piles, no typing', async () => {
     await signInTestKid(await seedKid(2020)); // age 6
     renderNew();
-    // no free-text price field at this age
     await waitFor(() => expect(screen.queryByLabelText(/cuánto/i)).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
-    const choices = screen.getAllByTestId('price-choice');
-    expect(choices.length).toBeGreaterThanOrEqual(3);
-    await userEvent.click(choices[1]!);
+    expect(await screen.findByRole('button', { name: /aprender/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ayudar/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ideas/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /valentía/i }));
+    // COP defaults: 2000 / 5000 / 10000
+    await screen.findByRole('button', { name: /2[.,]?000/ });
+    const medium = screen.getByRole('button', { name: /5[.,]?000/ });
+    expect(screen.getByRole('button', { name: /10[.,]?000/ })).toBeInTheDocument();
+    expect(screen.queryByTestId('price-choice')).toBeNull();
+    await userEvent.click(medium);
     await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
     await waitFor(async () => {
       const all = await invoices();
       expect(all.size).toBe(1);
-      expect(all.docs[0]!.get('requestedAmount')).toBeGreaterThan(0);
-      // the category becomes the description at this age, since the kid did
-      // not type anything — the photo is the evidence
+      expect(all.docs[0]!.get('requestedAmount')).toBe(5000);
       expect(all.docs[0]!.get('description')).toMatch(/valentía/i);
       expect(all.docs[0]!.get('category')).toBe('courage');
     }, { timeout: 5000 });
+  });
+
+  it('uses the family’s own coin piles', async () => {
+    const code = await seedKid(2020);
+    await updateDoc(doc(parentFb.db, 'families', familyId), {
+      coinPiles: { small: 1000, medium: 4000, big: 7000 },
+    });
+    await signInTestKid(code);
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
+    expect(await screen.findByRole('button', { name: /4[.,]?000/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /7[.,]?000/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /10[.,]?000/ })).toBeNull();
+  });
+
+  it('tapping a pile speaks its amount', async () => {
+    await signInTestKid(await seedKid(2020));
+    const play = vi.fn<(urls: string[]) => Promise<void>>(async () => {});
+    const realFetch = globalThis.fetch;
+    const ids = ['new_pick_activity', 'new_pick_price', 'pile_medium', 'cheer_generic', 'n5', 'thousand',
+      'cur_COP_many', 'cur_COP_one'];
+    const manifest = Object.fromEntries(ids.map((id) => [`es/${id}`, `voice/es/${id}.mp3`]));
+    const data = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); },
+      removeItem: (k: string) => { data.delete(k); }, clear: () => data.clear(),
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (
+      String(input).endsWith('/voice/manifest.json')
+        ? { ok: true, json: async () => manifest } : realFetch(input, init))));
+    renderNew('', { play, stop: vi.fn() });
+    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /5[.,]?000/ }));
+    await waitFor(() => expect(play).toHaveBeenCalledWith(
+      ['pile_medium', ...amountClips(5000, 'COP', 'es')!].map((id) => `/voice/es/${id}.mp3`)));
+  });
+
+  it('free-form: a back arrow returns from the piles to the pillars', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /volver a las imágenes/i }));
+    expect(await screen.findByRole('button', { name: /ayudar/i })).toBeInTheDocument();
+  });
+
+  it('a missing activity shows an error and a way home, not dead piles', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderNew('?activity=nope');
+    expect(await screen.findByRole('link', { name: /volver al inicio/i })).toHaveAttribute('href', '/kid');
+    expect(screen.queryByRole('button', { name: /2[.,]?000/ })).toBeNull();
+  });
+
+  it('visiting the same activity twice reuses the one draft', async () => {
+    await signInTestKid(await seedKid(2020));
+    const first = renderNew('?activity=act1');
+    await waitForServerDraft();
+    await screen.findByRole('button', { name: /enviar/i });
+    first.unmount();
+    renderNew('?activity=act1');
+    await screen.findByRole('button', { name: /enviar/i });
+    expect((await invoices()).size).toBe(1);
+  });
+
+  it('from an activity: no pillar, no price, draft carries the suggested price', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderNew('?activity=act1');
+    await waitFor(async () => {
+      const all = await invoices();
+      expect(all.size).toBe(1);
+      expect(all.docs[0]!.get('requestedAmount')).toBe(5000);
+      expect(all.docs[0]!.get('activityId')).toBe('act1');
+      expect(all.docs[0]!.get('category')).toBe('learn');
+    }, { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: /valentía/i })).toBeNull();
+    expect(await screen.findByRole('button', { name: /enviar/i })).toBeDisabled();
   });
 });
 
@@ -171,7 +255,7 @@ describe('sending from the builder', () => {
     await signInTestKid(await seedKid(2020)); // age 6
     renderNew();
     await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
-    await userEvent.click(screen.getAllByTestId('price-choice')[0]!);
+    await userEvent.click(await screen.findByRole('button', { name: /2[.,]?000/ }));
     await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
 
     // at this age the kid typed nothing, so with no photo there is nothing
@@ -187,6 +271,22 @@ describe('sending from the builder', () => {
     const id = await waitForServerDraft();
     await updateDoc(doc(kidBundle().db, `families/${familyId}/invoices/${id}`), {
       photoPaths: [`families/${familyId}/kids/k1/invoices/${id}/p0.jpg`],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /enviar/i })).toBeEnabled(), { timeout: 5000 });
+  });
+
+  it('a 5-8 invoice can be sent with only a voice note', async () => {
+    await signInTestKid(await seedKid(2020)); // age 6
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /2[.,]?000/ }));
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    expect(await screen.findByRole('button', { name: /enviar/i })).toBeDisabled();
+
+    const id = await waitForServerDraft();
+    await updateDoc(doc(kidBundle().db, `families/${familyId}/invoices/${id}`), {
+      voicePath: `families/${familyId}/kids/k1/invoices/${id}/voice-1.webm`,
     });
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /enviar/i })).toBeEnabled(), { timeout: 5000 });

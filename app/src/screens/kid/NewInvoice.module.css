@@ -2,7 +2,7 @@
 .screen textarea, .screen input {
   display: block; width: 100%; margin-bottom: var(--s-3);
   padding: var(--s-2) var(--s-3);
-  border: 1px solid var(--c-line); border-radius: var(--radius);
+  border: 1px solid var(--c-input-border); border-radius: var(--radius);
 }
 .screen label { display: block; font-size: var(--f-small); color: var(--c-ink-soft); }
 .pillars, .prices {
@@ -20,3 +20,8 @@
   gap: var(--s-2);
 }
 .thumbs img { width: 100%; border-radius: var(--radius); display: block; }
+.back {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: var(--tap); min-height: var(--tap); font-size: 2rem;
+  margin-bottom: var(--s-3); background: none; border: none; cursor: pointer; text-decoration: none;
+}

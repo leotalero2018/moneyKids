@@ -12,3 +12,6 @@ ui-debug.log
 *.local
 functions/deploy/*
 !functions/deploy/.gitkeep
+
+# brainstorming mockups (visual companion)
+.superpowers/

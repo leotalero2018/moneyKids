@@ -26,6 +26,11 @@ export default defineConfig({
     // ::1 here, so polling the IPv4 literal never sees the server come up
     baseURL: 'http://localhost:5173',
     trace: 'retain-on-failure',
+    // the voice-note step records from Chromium's fake microphone (a tone)
+    permissions: ['microphone'],
+    launchOptions: {
+      args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    },
   },
   webServer: {
     command: 'npm run dev',

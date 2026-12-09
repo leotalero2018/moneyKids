@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
@@ -8,6 +8,8 @@ import { callables } from '../../lib/callables.js';
 import { initI18n } from '../../i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../../test/emulator.js';
 import { KidSessionProvider } from '../../kid/KidSessionContext.js';
+import { VoiceProvider, type VoicePlayer } from '../../voice/VoiceContext.js';
+import { amountClips } from '../../voice/amountClips.js';
 import { KidHome } from './KidHome.js';
 
 const familyId = 'famHome';
@@ -15,7 +17,7 @@ const familyId = 'famHome';
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(async () => { await clearFirestoreData(); await signOut(kidBundle().auth); });
 
-async function seedAll(deductionsEnabled: boolean): Promise<string> {
+async function seedAll(deductionsEnabled: boolean, ageModeOverride?: string, spendable = 7000): Promise<string> {
   await signInTestParent('homeparent');
   const uid = parentFb.auth.currentUser!.uid;
   const batch = writeBatch(parentFb.db);
@@ -43,17 +45,47 @@ async function seedAll(deductionsEnabled: boolean): Promise<string> {
     repeatable: true, active: false, createdBy: uid, createdAt: serverTimestamp(),
   });
   await seedDoc(`families/${familyId}/kids/k1`, {
-    name: 'Mia', birthYear: 2016, deductionsEnabled,
-    spendableBalance: 7000, savingsBalance: 2000,
+    name: 'Mia', birthYear: 2016, deductionsEnabled, ...(ageModeOverride ? { ageModeOverride } : {}),
+    spendableBalance: spendable, savingsBalance: 2000,
   });
   const { data } = await callables(parentFb).createJoinCode({ familyId, kidId: 'k1' });
   return data.code;
 }
 
+const MANIFEST: Record<string, string> = {};
+for (const id of ['home_welcome', 'home_balance_lead', 'cheer_generic', 'n7', 'thousand', 'cur_COP_many', 'cur_COP_one']) {
+  MANIFEST[`es/${id}`] = `voice/es/${id}.mp3`;
+}
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => { data.set(k, v); },
+    removeItem: (k: string) => { data.delete(k); },
+    clear: () => data.clear(),
+  };
+}
+let play: ReturnType<typeof vi.fn<(urls: string[]) => Promise<void>>>;
+beforeEach(() => {
+  play = vi.fn<(urls: string[]) => Promise<void>>(async () => {});
+  vi.stubGlobal('localStorage', memoryStorage());
+  const realFetch = globalThis.fetch;
+  // only the voice manifest is stubbed; the emulators still need the real fetch
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (
+    String(input).endsWith('/voice/manifest.json')
+      ? { ok: true, json: async () => MANIFEST }
+      : realFetch(input, init)
+  )));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
 function renderHome() {
+  const player: VoicePlayer = { play, stop: vi.fn() };
   return render(
     <MemoryRouter>
-      <KidSessionProvider><KidHome /></KidSessionProvider>
+      <VoiceProvider player={player} manifestUrl="/voice/manifest.json">
+        <KidSessionProvider><KidHome /></KidSessionProvider>
+      </VoiceProvider>
     </MemoryRouter>,
   );
 }
@@ -107,6 +139,41 @@ describe('KidHome', () => {
     expect(await screen.findByRole('heading', { name: /Lee un libro/ })).toBeInTheDocument();
   });
 
+  it('celebrates a new approval once, never the old ones', async () => {
+    const code = await seedAll(true, '8-12');
+    for (const [id, net] of [['old1', 1000], ['new1', 7000]] as const) {
+      await seedDoc(`families/${familyId}/invoices/${id}`, {
+        kidId: 'k1', activityId: null, description: 'ya', photoPaths: [],
+        status: 'approved', requestedAmount: net, approvedAmount: net, netAmount: net,
+        deductions: id === 'new1'
+          ? [{ nameEs: 'Ahorro', nameEn: 'Savings', basisPoints: 2000, amount: 2000, destination: 'savings' }]
+          : [],
+        eventCount: 2, createdAt: new Date(),
+      });
+    }
+    localStorage.setItem('mk.celebrated.famHome.k1', JSON.stringify(['old1']));
+    await signInTestKid(code);
+    renderHome();
+    expect(await screen.findByTestId('celebrate')).toHaveTextContent(/7[.,]?000/);
+    expect(screen.getByRole('status')).toHaveTextContent(/2[.,]?000/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(screen.queryByTestId('celebrate')).toBeNull());
+    expect(JSON.parse(localStorage.getItem('mk.celebrated.famHome.k1')!)).toEqual(['old1', 'new1']);
+  });
+
+  it('first run on a device does not celebrate old approvals', async () => {
+    const code = await seedAll(true, '8-12');
+    await seedDoc(`families/${familyId}/invoices/old1`, {
+      kidId: 'k1', activityId: null, description: 'ya', photoPaths: [],
+      status: 'approved', requestedAmount: 1000, approvedAmount: 1000, netAmount: 1000,
+      deductions: [], eventCount: 2, createdAt: new Date(),
+    });
+    await signInTestKid(code);
+    renderHome();
+    expect(await screen.findByRole('heading', { name: /Lee un libro/ })).toBeInTheDocument();
+    expect(screen.queryByTestId('celebrate')).toBeNull();
+  });
+
   it('lists only active activities, with their suggested price', async () => {
     await signInTestKid(await seedAll(true));
     renderHome();
@@ -114,5 +181,87 @@ describe('KidHome', () => {
     expect(screen.queryByRole('heading', { name: /Actividad guardada/ })).toBeNull();
     expect(screen.getByRole('link', { name: /Lee un libro/ }).getAttribute('href'))
       .toContain('/kid/new?activity=act1');
+  });
+
+  it('8-12: lists titles and plays nothing on its own', async () => {
+    await signInTestKid(await seedAll(true, '8-12'));
+    renderHome();
+    expect(await screen.findByRole('heading', { name: /Lee un libro/ })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  describe('5-8 mode', () => {
+    async function seedExtra(): Promise<string> {
+      const code = await seedAll(true, '5-8');
+      await seedDoc(`families/${familyId}/activities/act3`, {
+        titleEs: 'Pasea al perro', titleEn: 'Walk the dog', descriptionEs: '', descriptionEn: '',
+        suggestedPrice: 3000, category: 'help', icon: 'dog',
+        repeatable: true, active: true, createdBy: 'p1', createdAt: new Date(),
+      });
+      return code;
+    }
+
+    it('shows activities as picture tiles: price, no visible title', async () => {
+      await signInTestKid(await seedExtra());
+      renderHome();
+      const tile = await screen.findByRole('link', { name: 'Lee un libro' });
+      expect(tile).toHaveTextContent(/5[.,]?000/);
+      expect(screen.queryByText('Lee un libro')).toBeNull();
+      expect(tile).toHaveTextContent('📚'); // no icon: pillar emoji (learn)
+      expect(screen.getByRole('link', { name: 'Pasea al perro' })).toHaveTextContent('🐶');
+    });
+
+    it('has a big camera link to /kid/new', async () => {
+      await signInTestKid(await seedExtra());
+      renderHome();
+      const cam = await screen.findByRole('link', { name: 'Muestra lo que hiciste' });
+      expect(cam).toHaveTextContent('📷');
+      expect(cam.getAttribute('href')).toBe('/kid/new');
+    });
+
+    it('narrates the welcome once, and the balance when tapped', async () => {
+      await signInTestKid(await seedExtra());
+      renderHome();
+      await waitFor(() => expect(play).toHaveBeenCalledWith(['/voice/es/home_welcome.mp3']));
+      await screen.findByTestId('spendable');
+      await new Promise((r) => setTimeout(r, 50));
+      expect(play).toHaveBeenCalledTimes(1);
+      play.mockClear();
+      const clips = amountClips(7000, 'COP', 'es')!;
+      fireEvent.click(screen.getByRole('button', { name: /Tienes para gastar/ }));
+      await waitFor(() => expect(play).toHaveBeenCalledWith(
+        ['home_balance_lead', ...clips].map((id) => `/voice/es/${id}.mp3`)));
+    });
+
+    it('falls back to cheer_generic when the amount cannot be said whole', async () => {
+      await signInTestKid(await seedAll(true, '5-8', 99_999_999_999));
+      renderHome();
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(1)); // welcome
+      play.mockClear();
+      fireEvent.click(await screen.findByRole('button', { name: /Tienes para gastar/ }));
+      await waitFor(() => expect(play).toHaveBeenCalledWith(['/voice/es/cheer_generic.mp3']));
+    });
+
+    it('an unknown icon id shows the pillar icon', async () => {
+      const code = await seedAll(true, '5-8');
+      await seedDoc(`families/${familyId}/activities/act4`, {
+        titleEs: 'Rara', titleEn: 'Odd', descriptionEs: '', descriptionEn: '',
+        suggestedPrice: 1000, category: 'courage', icon: 'nope',
+        repeatable: true, active: true, createdBy: 'p1', createdAt: new Date(),
+      });
+      await signInTestKid(code);
+      renderHome();
+      expect(await screen.findByRole('link', { name: 'Rara' })).toHaveTextContent('🦁');
+    });
+
+    it('has a tappable pig at the top that repeats the welcome', async () => {
+      await signInTestKid(await seedAll(true, '5-8'));
+      renderHome();
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+      play.mockClear();
+      fireEvent.click(await screen.findByRole('button', { name: 'Cerdito: repítelo' }));
+      await waitFor(() => expect(play).toHaveBeenCalledWith(['/voice/es/home_welcome.mp3']));
+    });
   });
 });

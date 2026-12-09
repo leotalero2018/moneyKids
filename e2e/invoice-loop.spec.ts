@@ -109,7 +109,16 @@ test('the whole invoice loop, on a phone-sized screen', async ({ page }) => {
   await (await chooser).setFiles(resolve(here, 'fixtures/photo.png'));
   await expect(page.getByText('(1/8)')).toBeVisible();
 
-  await page.getByRole('button', { name: /enviar/i }).click();
+  // --- kid: record ~2 s of the fake microphone and keep it ---
+  await page.getByRole('button', { name: /grabar mi voz/i }).click();
+  await page.waitForTimeout(2000);
+  await page.getByRole('button', { name: /parar de grabar/i }).click();
+  await page.getByRole('button', { name: /usar esta grabación/i }).click();
+  // the upload is done when a player for the saved note appears and send is enabled
+  const send = page.getByRole('button', { name: /enviar/i });
+  await expect(send).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^escuchar$/i }).first()).toBeVisible();
+  await send.click();
 
   // --- kid: the invoice shows as waiting ---
   // wait for the app's OWN navigation rather than forcing one: a goto here
@@ -122,6 +131,11 @@ test('the whole invoice loop, on a phone-sized screen', async ({ page }) => {
   await page.getByRole('link', { name: /Mia/ }).click();
   // the kid's photo is readable by the parent
   await expect(page.locator('img').first()).toBeVisible();
+  // and so is the kid's voice note
+  await expect(
+    page.getByRole('region', { name: /nota de voz del niño/i })
+      .getByRole('button', { name: /^escuchar$/i }),
+  ).toBeVisible();
   await page.getByRole('button', { name: /^aprobar$/i }).click();
   // wait for the approval to come back before navigating: it is a callable
   // round trip, and a goto here tears the page down mid-call

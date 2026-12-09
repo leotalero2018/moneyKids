@@ -13,3 +13,12 @@
   border-top: 1px dashed var(--c-line);
   font-size: var(--f-small);
 }
+
+.status { color: var(--c-accent-deep); font-weight: 800; }
+.stub {
+  border-top: 2px dashed var(--c-pink);
+  background: var(--c-bg);
+  border-radius: var(--radius);
+  padding: var(--s-3);
+  font-weight: 600;
+}

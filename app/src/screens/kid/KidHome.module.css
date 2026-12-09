@@ -1,4 +1,4 @@
-.screen { padding: var(--s-4) var(--s-4) calc(var(--tap) + var(--s-6)); }
+.screen { padding: var(--s-4) var(--s-4) calc(var(--tap) * 2 + var(--s-6)); }
 .balances {
   text-align: center;
   padding: var(--s-5) var(--s-4);
@@ -7,7 +7,35 @@
   background: var(--c-surface);
   box-shadow: var(--shadow);
 }
+.hero {
+  display: block; width: 100%; font: inherit; color: var(--c-ink); cursor: pointer;
+  border: 0; text-align: center;
+  padding: var(--s-5) var(--s-4);
+  margin-bottom: var(--s-5);
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-press);
+}
+.dense .balances { background: var(--c-bg-gradient); padding: var(--s-4); margin-bottom: var(--s-4); }
 .label { margin: 0; font-size: var(--f-small); color: var(--c-ink-soft); }
 .big { margin: 0 0 var(--s-3); font-size: var(--f-money); font-weight: 800; color: var(--c-money); }
 .medium { margin: 0; font-size: calc(var(--f-money) * 0.6); font-weight: 700; color: var(--c-money); }
 .freeForm { display: inline-block; margin-bottom: var(--s-4); color: var(--c-accent); }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4); margin-bottom: var(--s-5); }
+.tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--s-2); min-height: calc(var(--tap) * 2.5);
+  border-radius: var(--radius); background: var(--c-surface);
+  box-shadow: var(--shadow-press); text-decoration: none; color: var(--c-ink);
+}
+.tilePrice { font-size: var(--f-body); font-weight: 800; color: var(--c-money); }
+.camera {
+  display: flex; align-items: center; justify-content: center;
+  min-height: calc(var(--tap) * 2); font-size: calc(var(--f-title) * 2); text-decoration: none;
+  border-radius: var(--radius); background: var(--c-accent); color: var(--c-accent-ink);
+  box-shadow: var(--shadow-press);
+}
+.row { display: block; margin-bottom: var(--s-3); text-decoration: none; color: inherit; }
+.dense .row { margin-bottom: var(--s-2); }
+.pigTop { display: flex; justify-content: center; margin-bottom: var(--s-3); }
+.empty { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }

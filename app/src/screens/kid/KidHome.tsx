@@ -6,7 +6,13 @@ import { useCollection } from '../../hooks/useCollection.js';
 import { useKidSession } from '../../kid/KidSessionContext.js';
 import { Card } from '../../components/Card.js';
 import { Money } from '../../components/Money.js';
-import { PillarIcon } from '../../components/PillarIcon.js';
+import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { Pig } from '../../components/Pig.js';
+import { CoinPile } from '../../components/CoinPile.js';
+import { useNarration, useVoice } from '../../voice/VoiceContext.js';
+import { amountClips } from '../../voice/amountClips.js';
+import { Celebrate } from '../../components/Celebrate.js';
+import { useApprovalCelebration, type CelebrationInvoice } from '../../kid/useApprovalCelebration.js';
 import { Spinner } from '../../components/Spinner.js';
 import type { Pillar } from '../../lib/catalog.js';
 import styles from './KidHome.module.css';
@@ -16,14 +22,17 @@ interface Activity {
   titleEs: string; titleEn: string;
   descriptionEs: string; descriptionEn: string;
   suggestedPrice: number; category: Pillar;
-  repeatable: boolean; active: boolean;
+  repeatable: boolean; active: boolean; icon?: string | null;
 }
 
 export function KidHome() {
   const { t, i18n } = useTranslation();
   const { db } = useFirebase();
-  const { familyId, kidId, kid, status } = useKidSession();
+  const { familyId, kidId, kid, family, ageMode, status } = useKidSession();
   const isEs = i18n.language === 'es';
+
+  const { say, replayCurrent } = useVoice();
+  useNarration('home_welcome', { auto: ageMode === '5-8' });
 
   const activities = useCollection<Activity>(
     familyId
@@ -36,13 +45,24 @@ export function KidHome() {
   // kid's invoice list is small; a second (kidId, status) index would buy
   // nothing here. The approval function is still the real guard — this is the
   // courtesy the spec asks for, not an invariant.
-  const mine = useCollection<{ activityId: string | null; status: string }>(
+  const mine = useCollection<CelebrationInvoice & { activityId: string | null }>(
     familyId && kidId
       ? query(collection(db, `families/${familyId}/invoices`), where('kidId', '==', kidId))
       : null,
+    { includeMetadataChanges: true }, // the celebration baseline must come from the server
   );
   const usedOneTime = new Set(
     mine.docs.filter((i) => i.status === 'approved' && i.activityId).map((i) => i.activityId!),
+  );
+
+  const { pending, dismiss } = useApprovalCelebration({
+    familyId: familyId ?? '', kidId: kidId ?? '', invoices: mine.docs, loading: mine.loading, fromCache: mine.fromCache,
+  });
+  const celebration = pending && (
+    <Celebrate
+      net={pending.net} savings={pending.savings}
+      currency={family?.currency ?? 'COP'} onDone={dismiss}
+    />
   );
 
   if (status !== 'ready' || !kid) return <div className={styles.screen}><Spinner /></div>;
@@ -51,12 +71,64 @@ export function KidHome() {
     (activity) => activity.repeatable || !usedOneTime.has(activity.id),
   );
 
+  const title = (a: Activity) => (isEs ? a.titleEs : a.titleEn);
+
+  if (ageMode === '5-8') {
+    const currency = family?.currency ?? 'COP';
+    const sayBalance = () => {
+      const clips = amountClips(kid.spendableBalance, currency, isEs ? 'es' : 'en');
+      // atomic: a partial number is never spoken
+      if (clips) void say(['home_balance_lead', ...clips], { fallback: 'cheer_generic' });
+      else void say('cheer_generic');
+    };
+    return (
+      <div className={styles.screen}>
+        {celebration}
+        <div className={styles.pigTop}>
+          <Pig size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />
+        </div>
+        <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
+        <button type="button" className={styles.hero} onClick={sayBalance}>
+          <CoinPile amount={kid.spendableBalance} currency={currency} />
+          <span className={styles.label}>{t('kidHome.spendable')}</span>
+          <span className={styles.big} data-testid="spendable"><Money amount={kid.spendableBalance} /></span>
+        </button>
+        {activities.loading && <Spinner />}
+        {!activities.loading && offered.length === 0 && (
+          <div className={styles.empty}>
+            <Pig mood="thinking" size={64} label={t('kidHome.empty')} />
+            <p>{t('kidHome.empty')}</p>
+          </div>
+        )}
+        <div className={styles.tiles}>
+          {offered.map((activity) => (
+            <Link
+              key={activity.id}
+              to={`/kid/new?activity=${activity.id}`}
+              aria-label={title(activity)}
+              className={styles.tile}
+            >
+              <ActivityIcon icon={activity.icon} category={activity.category} size="lg" />
+              <span className={styles.tilePrice}><Money amount={activity.suggestedPrice} /></span>
+            </Link>
+          ))}
+        </div>
+        <Link to="/kid/new" className={styles.camera} aria-label={t('kidHome.showWhatIDid')}>
+          <span aria-hidden="true">📷</span>
+        </Link>
+      </div>
+    );
+  }
+
   return (
-    <div className={styles.screen}>
+    <div className={ageMode === '12-16' ? `${styles.screen} ${styles.dense}` : styles.screen}>
+      {celebration}
       <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
 
       <div className={styles.balances}>
-        <p className={styles.label}>{t('kidHome.spendable')}</p>
+        <p className={styles.label}>
+          {ageMode === '8-12' ? t('kidHome.inMyPiggy') : t('kidHome.spendable')}
+        </p>
         <p className={styles.big} data-testid="spendable">
           <Money amount={kid.spendableBalance} />
         </p>
@@ -79,11 +151,12 @@ export function KidHome() {
         <Link
           key={activity.id}
           to={`/kid/new?activity=${activity.id}`}
-          aria-label={isEs ? activity.titleEs : activity.titleEn}
+          aria-label={title(activity)}
+          className={styles.row}
         >
           <Card label={isEs ? activity.titleEs : activity.titleEn}>
             <h3>
-              <PillarIcon pillar={activity.category} />
+              <ActivityIcon icon={activity.icon} category={activity.category} />
               {' '}
               {isEs ? activity.titleEs : activity.titleEn}
             </h3>

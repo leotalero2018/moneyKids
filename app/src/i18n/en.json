@@ -63,11 +63,20 @@
     "inviteHelp": "The code works once and expires in 7 days. Whoever holds it can approve invoices and record payouts.",
     "inviteUsedBy": "Used by",
     "inviteUnused": "Unused",
-    "language": "Language"
+    "language": "Language",
+    "coinPiles": "Coin piles",
+    "coinPilesHelp": "The three amounts a young child can pick from when asking for money. Each must be bigger than the one before.",
+    "coinPilesSmall": "Small pile",
+    "coinPilesMedium": "Medium pile",
+    "coinPilesBig": "Big pile",
+    "coinPilesSave": "Save piles",
+    "coinPilesInvalid": "Enter three amounts, each bigger than the one before.",
+    "coinPilesSaved": "Saved."
   },
   "activities": {
     "title": "Activities",
     "seed": "Load starter catalog",
+    "iconTaken": "Another activity already uses this picture. Kids who cannot read may mix them up.",
     "create": "Create activity",
     "titleField": "Title",
     "description": "Description",
@@ -82,7 +91,31 @@
       "courage": "Courage",
       "ideas": "Ideas",
       "help": "Help"
-    }
+    },
+    "icon": "Picture",
+    "icons": {
+      "book": "Books",
+      "teach": "Teaching",
+      "lion": "Lion",
+      "bulb": "Idea",
+      "helping": "Helping",
+      "broom": "Broom",
+      "dishes": "Dishes",
+      "plant": "Plant",
+      "dog": "Dog",
+      "cat": "Cat",
+      "paint": "Painting",
+      "music": "Music",
+      "ball": "Ball",
+      "bike": "Bike",
+      "bed": "Bed",
+      "tooth": "Toothbrush",
+      "shirt": "Clothes",
+      "trash": "Trash",
+      "cook": "Cooking",
+      "star": "Star"
+    },
+    "changeIcon": "Change picture"
   },
   "inbox": {
     "title": "Pending invoices",
@@ -100,7 +133,14 @@
     "gross": "Approved amount",
     "net": "Goes to spendable",
     "badAmount": "Enter a valid amount.",
-    "noteTooLong": "The message is too long (500 characters maximum)."
+    "noteTooLong": "The message is too long (500 characters maximum).",
+    "voiceNote": "Voice note from the kid",
+    "voiceReply": "Record a voice reply (optional)",
+    "voiceReplyReady": "Voice reply ready; it is sent with your answer.",
+    "voiceReplyDiscard": "Discard voice reply",
+    "voiceReplyFailed": "Your answer was sent, but the voice reply could not be uploaded.",
+    "voiceReplyRetry": "Retry voice reply",
+    "voiceReplyUploading": "Uploading voice reply…"
   },
   "payouts": {
     "title": "Payouts",
@@ -160,10 +200,14 @@
     "spendable": "You can spend",
     "savings": "And in your savings",
     "waysToEarn": "Ways to earn",
+    "showWhatIDid": "Show what I did",
+    "inMyPiggy": "In my piggy",
     "freeForm": "I have another idea",
     "empty": "No activities yet. Ask a grown-up to add some."
   },
   "kidNew": {
+    "backHome": "Back home",
+    "backToPillars": "Back to the pictures",
     "title": "New invoice",
     "what": "What did you do?",
     "whatHint": "One sentence is fine.",
@@ -179,7 +223,7 @@
     "removePhoto": "Remove",
     "photoLimit": "You already have 8 photos.",
     "photoFailed": "That photo could not be uploaded. Try again. You need a connection to upload photos.",
-    "needPhoto": "Add a photo of what you did so you can send it.",
+    "needPhoto": "Add a photo or record your voice so you can send it.",
     "saved": "Saved. Now you can add photos or send it."
   },
   "kidNegotiation": {
@@ -190,7 +234,8 @@
     "explain": "Explain why it is worth what you asked",
     "resend": "Send again",
     "approved": "Approved!",
-    "celebrate": "Nice work!"
+    "celebrate": "Nice work!",
+    "parentMessage": "A message from your grown-up"
   },
   "kidInvoices": {
     "title": "My invoices",
@@ -215,5 +260,27 @@
     "toKid": "Hand the phone to a kid",
     "toParent": "Back to a grown-up",
     "needPin": "Set an adult PIN first, or the adult view stays open."
+  },
+  "voice": {
+    "pigReplay": "Pig: say it again",
+    "mute": "Mute the pig",
+    "unmute": "Unmute the pig",
+    "record": "Record my voice",
+    "stop": "Stop recording",
+    "play": "Listen",
+    "useIt": "Use this recording",
+    "redo": "Record again",
+    "cancel": "Cancel",
+    "micUnavailable": "The microphone is not available",
+    "seconds": "{{n}} s",
+    "failed": "That recording could not be uploaded. Try again. You need a connection.",
+    "retry": "Try again",
+    "title": "Your voice"
+  },
+  "celebrate": {
+    "pig": "The pig is cheering",
+    "close": "Close",
+    "spending": "{{amount}} to spend",
+    "savings": "{{amount}} to your savings"
   }
 }

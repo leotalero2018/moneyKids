@@ -1,11 +1,22 @@
 .button {
   border: 1px solid transparent;
-  border-radius: var(--radius);
-  padding: var(--s-2) var(--s-4);
+  border-radius: 999px;
+  padding: var(--s-2) var(--s-5);
   min-height: var(--tap);
-  font-weight: 600;
+  font-weight: 800;
+  transition: transform 80ms, box-shadow 80ms;
 }
+.button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .button:disabled { opacity: 0.5; cursor: default; }
-.primary { background: var(--c-accent); color: var(--c-accent-ink); }
-.secondary { background: var(--c-surface); color: var(--c-ink); border-color: var(--c-line); }
-.danger { background: var(--c-surface); color: var(--c-danger); border-color: var(--c-danger); }
+.primary { background: var(--c-accent); color: var(--c-accent-ink); box-shadow: var(--shadow-press); }
+.secondary {
+  background: var(--c-surface); color: var(--c-ink); border-color: var(--c-line);
+  box-shadow: 0 4px 0 var(--c-line);
+}
+.danger {
+  background: var(--c-surface); color: var(--c-danger); border-color: var(--c-danger);
+  box-shadow: 0 4px 0 var(--c-danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+}

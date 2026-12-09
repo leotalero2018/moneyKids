@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { ACTIVITY_ICONS } from './activityIcons.js';
 import { STARTER_CATALOG, catalogPriceInMinor } from './catalog.js';
 
 describe('starter catalog', () => {
@@ -16,6 +17,13 @@ describe('starter catalog', () => {
       expect(entry.descriptionEs.length).toBeLessThanOrEqual(500);
       expect(entry.descriptionEn.length).toBeLessThanOrEqual(500);
     }
+  });
+  it('gives every entry a known icon', () => {
+    for (const entry of STARTER_CATALOG) expect(ACTIVITY_ICONS).toContain(entry.icon);
+  });
+  it('gives every entry a distinct icon (5-8 tiles must be tellable apart)', () => {
+    const icons = STARTER_CATALOG.map((e) => e.icon);
+    expect(new Set(icons).size).toBe(icons.length);
   });
   it('scales suggested prices into the family currency minor units', () => {
     // 5 major units is 500 cents in USD but 5 pesos in COP

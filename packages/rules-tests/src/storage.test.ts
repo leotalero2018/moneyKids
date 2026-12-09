@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterAll, beforeAll } from 'vitest';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getBytes } from 'firebase/storage';
+import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 import { setupTestEnv, parentCtx, kidCtx, seed } from './helpers.js';
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing';
 
@@ -22,6 +22,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'families/fam1/invoices/inv1'), { kidId: 'k1', status: 'draft', requestedAmount: 100, description: '', photoPaths: [] });
     await setDoc(doc(db, 'families/fam1/invoices/inv2'), { kidId: 'k1', status: 'approved', requestedAmount: 100, description: '', photoPaths: [] });
     // sibling k2's editable invoice — used to prove path/owner binding
+    await setDoc(doc(db, 'families/fam1/invoices/ret1'), { kidId: 'k1', status: 'returned', requestedAmount: 100, description: '', photoPaths: [] });
+    await setDoc(doc(db, 'families/fam1/invoices/cnt1'), { kidId: 'k1', status: 'countered', requestedAmount: 100, description: '', photoPaths: [] });
     await setDoc(doc(db, 'families/fam1/invoices/inv3'), { kidId: 'k2', status: 'draft', requestedAmount: 100, description: '', photoPaths: [] });
   });
 });
@@ -54,5 +56,48 @@ describe('photo storage', () => {
     const storage = kidCtx(env, 'fam1', 'k1').storage();
     await assertFails(uploadBytes(ref(storage, path('k1', 'inv2')), png, { contentType: 'image/png' }));
     await assertFails(uploadBytes(ref(storage, path('k1', 'inv1')), png, { contentType: 'application/pdf' }));
+  });
+});
+
+describe('voice note storage', () => {
+  const audioPath = (inv: string, file: string) => `families/fam1/kids/k1/invoices/${inv}/${file}`;
+  it('owner kid uploads audio to an editable invoice', async () => {
+    const storage = kidCtx(env, 'fam1', 'k1').storage();
+    await assertSucceeds(uploadBytes(ref(storage, audioPath('inv1', 'voice-a.webm')), new Uint8Array(1024), { contentType: 'audio/webm' }));
+  });
+  it('parent uploads a voice reply to returned and countered invoices', async () => {
+    const storage = parentCtx(env, 'p1').storage();
+    await assertSucceeds(uploadBytes(ref(storage, audioPath('ret1', 'reply-a.m4a')), new Uint8Array(1024), { contentType: 'audio/mp4' }));
+    await assertSucceeds(uploadBytes(ref(storage, audioPath('cnt1', 'reply-a.m4a')), new Uint8Array(1024), { contentType: 'audio/mp4' }));
+  });
+  it('owner kid cannot upload to or delete a parent reply, parent can; kid voice stays writable', async () => {
+    const kid = kidCtx(env, 'fam1', 'k1').storage();
+    const parent = parentCtx(env, 'p1').storage();
+    const reply = audioPath('ret1', 'reply-x.webm');
+    await assertFails(uploadBytes(ref(kid, reply), new Uint8Array(1024), { contentType: 'audio/webm' }));
+    await assertSucceeds(uploadBytes(ref(parent, reply), new Uint8Array(1024), { contentType: 'audio/webm' }));
+    await assertFails(uploadBytes(ref(kid, reply), new Uint8Array(512), { contentType: 'audio/webm' }));
+    await assertFails(deleteObject(ref(kid, reply)));
+    await assertSucceeds(getBytes(ref(kid, reply)));
+    await assertSucceeds(uploadBytes(ref(kid, audioPath('ret1', 'voice-x.webm')), new Uint8Array(1024), { contentType: 'audio/webm' }));
+    await assertSucceeds(deleteObject(ref(parent, reply)));
+  });
+  it('audio is capped at 2 MB, images keep 5 MB', async () => {
+    const storage = kidCtx(env, 'fam1', 'k1').storage();
+    const MB = 1024 * 1024;
+    await assertSucceeds(uploadBytes(ref(storage, audioPath('inv1', 'ok.webm')), new Uint8Array(2 * MB), { contentType: 'audio/webm' }));
+    await assertFails(uploadBytes(ref(storage, audioPath('inv1', 'big.webm')), new Uint8Array(2 * MB + 1), { contentType: 'audio/webm' }));
+    await assertSucceeds(uploadBytes(ref(storage, audioPath('inv1', 'p3.png')), new Uint8Array(3 * MB), { contentType: 'image/png' }));
+    await assertFails(uploadBytes(ref(storage, audioPath('inv1', 'p6.png')), new Uint8Array(5 * MB + 1), { contentType: 'image/png' }));
+  });
+  it('a sibling kid cannot read the owner\'s audio', async () => {
+    const owner = kidCtx(env, 'fam1', 'k1').storage();
+    await assertSucceeds(uploadBytes(ref(owner, audioPath('inv1', 'voice-a.webm')), new Uint8Array(1024), { contentType: 'audio/webm' }));
+    await assertFails(getBytes(ref(kidCtx(env, 'fam1', 'k2').storage(), audioPath('inv1', 'voice-a.webm'))));
+  });
+  it('still rejects other content types and non-writable invoices', async () => {
+    const storage = kidCtx(env, 'fam1', 'k1').storage();
+    await assertFails(uploadBytes(ref(storage, audioPath('inv1', 'x.pdf')), new Uint8Array(10), { contentType: 'application/pdf' }));
+    await assertFails(uploadBytes(ref(storage, audioPath('inv2', 'v.webm')), new Uint8Array(10), { contentType: 'audio/webm' }));
   });
 });

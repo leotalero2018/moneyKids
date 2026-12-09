@@ -10,6 +10,8 @@ import { PARENT_TABS, parentRoutes } from './routes.js';
 import { usePendingCount } from './screens/Inbox.js';
 import { KidSessionProvider } from './kid/KidSessionContext.js';
 import { KidShell } from './kid/KidShell.js';
+import { Logo } from './components/Logo.js';
+import { VoiceProvider } from './voice/VoiceContext.js';
 
 /**
  * The signed-in shell is its OWN component, not a branch inside Shell.
@@ -23,6 +25,7 @@ function ParentShell() {
   const pending = usePendingCount();
   return (
     <PinGate>
+      <header className="parent-header"><Logo variant="full" /></header>
       <main>
         <Routes>
           {parentRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}
@@ -57,16 +60,18 @@ function Shell() {
 export function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        {/* the kid app has its own session and its own Firebase instance, and
-            a kid device has no parent session at all — so it sits OUTSIDE the
-            parent session gate */}
-        <Route
-          path="/kid/*"
-          element={<KidSessionProvider><KidShell /></KidSessionProvider>}
-        />
-        <Route path="*" element={<SessionProvider><Shell /></SessionProvider>} />
-      </Routes>
+      <VoiceProvider>
+        <Routes>
+          {/* the kid app has its own session and its own Firebase instance, and
+              a kid device has no parent session at all — so it sits OUTSIDE the
+              parent session gate */}
+          <Route
+            path="/kid/*"
+            element={<KidSessionProvider><KidShell /></KidSessionProvider>}
+          />
+          <Route path="*" element={<SessionProvider><Shell /></SessionProvider>} />
+        </Routes>
+      </VoiceProvider>
     </BrowserRouter>
   );
 }

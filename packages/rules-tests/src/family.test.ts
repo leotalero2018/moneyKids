@@ -73,6 +73,28 @@ describe('family creation and immutability', () => {
   });
 });
 
+describe('coin piles', () => {
+  const fam = 'families/fam1';
+  it('parent sets a valid, strictly ascending pile set', async () => {
+    const db = parentCtx(env, 'p1').firestore();
+    await assertSucceeds(updateDoc(doc(db, fam), { coinPiles: { small: 2000, medium: 5000, big: 10000 } }));
+  });
+  it('rejects non-ascending, malformed or out-of-range piles', async () => {
+    const db = parentCtx(env, 'p1').firestore();
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: { small: 5000, medium: 5000, big: 10000 } }));
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: { small: 1, medium: 2, big: 3, x: 4 } }));
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: { small: 1, medium: 2 } }));
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: { small: 0, medium: 2, big: 3 } }));
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: { small: 1.5, medium: 2, big: 3 } }));
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: { small: 1, medium: 2, big: 100000001 } }));
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: 'lots' }));
+  });
+  it('a kid never writes the family doc', async () => {
+    const db = kidCtx(env, 'fam1', 'k1').firestore();
+    await assertFails(updateDoc(doc(db, fam), { coinPiles: { small: 2000, medium: 5000, big: 10000 } }));
+  });
+});
+
 describe('kids docs', () => {
   it('parent creates a kid with zero balances only', async () => {
     const db = parentCtx(env, 'p1').firestore();

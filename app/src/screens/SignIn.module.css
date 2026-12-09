@@ -8,8 +8,10 @@
 }
 .screen input {
   padding: var(--s-2) var(--s-3);
-  border: 1px solid var(--c-line);
+  border: 1px solid var(--c-input-border);
   border-radius: var(--radius);
   min-height: var(--tap);
 }
 .screen label { font-size: var(--f-small); color: var(--c-ink-soft); }
+
+.screen h1 { color: var(--c-accent-deep); font-weight: 800; }

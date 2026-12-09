@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { minorDigits, parseMajor } from '@money-kids/shared';
+import { coinPilesFor } from '../../lib/coinPiles.js';
+import { useNarration, useVoice } from '../../voice/VoiceContext.js';
+import { amountClips } from '../../voice/amountClips.js';
+import { CoinPile } from '../../components/CoinPile.js';
 import { useFirebase } from '../../firebase/FirebaseContext.js';
 import { useKidSession } from '../../kid/KidSessionContext.js';
 import { createDraft, sendInvoice } from '../../lib/kidInvoice.js';
@@ -13,16 +17,19 @@ import { Money } from '../../components/Money.js';
 import { PillarIcon } from '../../components/PillarIcon.js';
 import { Spinner } from '../../components/Spinner.js';
 import { InvoicePhotos } from './InvoicePhotos.js';
+import { InvoiceVoice } from './InvoiceVoice.js';
 import type { Pillar } from '../../lib/catalog.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
 import styles from './NewInvoice.module.css';
 
 const PILLARS: Pillar[] = ['learn', 'courage', 'ideas', 'help'];
-/** Fixed choices for the youngest mode, in whole major units. */
-const PRICE_CHOICES = [1, 3, 5, 10];
+const PILES = [
+  ['small', 'pile_small'], ['medium', 'pile_medium'], ['big', 'pile_big'],
+] as const;
 
 export function NewInvoice() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { say } = useVoice();
   const fb = useFirebase();
   const { familyId, kidId, family, ageMode, status } = useKidSession();
   const [params] = useSearchParams();
@@ -36,6 +43,7 @@ export function NewInvoice() {
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const autoDrafted = useRef(false);
 
   // the one place age mode changes BEHAVIOR rather than tokens: at 5-8 the
   // kid does not type, so the photo carries the evidence and a tapped pillar
@@ -46,30 +54,103 @@ export function NewInvoice() {
   // an invoice with no photo carries neither description nor evidence and is
   // not reviewable. The photo IS the description in this mode, so sending
   // without one is blocked rather than merely discouraged.
-  const canSend = !photoFirst || photoCount > 0;
+  // A voice note alone is enough too: it is the other way a non-reader says
+  // what they did.
+  const [hasVoice, setHasVoice] = useState(false);
+  // an upload in flight must finish before the status leaves draft: Storage
+  // and Firestore both refuse writes to a sent invoice
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const canSend = !photoFirst || photoCount > 0 || hasVoice;
+
+  const [activityFailed, setActivityFailed] = useState(false);
 
   // prefill from the activity the kid tapped on the board
   useEffect(() => {
-    if (!familyId || !activityId || !family) return;
+    if (!familyId || !kidId || !activityId || !family) return;
     let live = true;
-    void getDoc(doc(fb.db, `families/${familyId}/activities/${activityId}`))
-      .then((snap) => {
-        if (!live || !snap.exists()) return;
+    void (async () => {
+      try {
+        const snap = await getDoc(doc(fb.db, `families/${familyId}/activities/${activityId}`));
+        if (!live) return;
+        if (!snap.exists()) { if (photoFirst) setActivityFailed(true); return; }
         const price = snap.get('suggestedPrice') as number;
+        const raw = snap.get('category') as string | undefined;
+        // a legacy activity may have no (or an unknown) pillar
+        const pillar = (PILLARS as string[]).includes(raw ?? '') ? (raw as Pillar) : null;
         setPriceText(String(price / 10 ** minorDigits(family.currency)));
-        setCategory(snap.get('category') as Pillar);
-      })
-      // a prefill is a convenience: if the read fails the kid still gets an
-      // empty form, and an uncaught rejection here would take down nothing
-      // useful while polluting the console
-      .catch(() => undefined);
+        setCategory(pillar);
+        // at 5-8 the activity already says what and how much, so there is
+        // nothing left to ask: the draft is made as soon as it is known
+        if (!photoFirst || autoDrafted.current) return;
+        // reuse the kid's open draft for this activity rather than piling up
+        // empty ones on every tile visit (equality filters only: no index)
+        const open = await getDocs(query(
+          collection(fb.db, `families/${familyId}/invoices`),
+          where('kidId', '==', kidId), where('activityId', '==', activityId),
+          where('status', '==', 'draft'),
+        ));
+        if (!live || autoDrafted.current) return;
+        autoDrafted.current = true;
+        if (!open.empty) {
+          const millis = (d: (typeof open.docs)[number]) =>
+            (d.get('createdAt') as { toMillis?: () => number } | null)?.toMillis?.() ?? Infinity;
+          const latest = [...open.docs].sort((x, y) => millis(y) - millis(x))[0]!;
+          setInvoiceId(latest.id);
+          return;
+        }
+        const title = (i18n.language.startsWith('en') ? snap.get('titleEn') : snap.get('titleEs')) as string | undefined;
+        const text = pillar ? t(`activities.pillars.${pillar}`) : (title ?? '');
+        if (!commit(price, text, pillar)) autoDrafted.current = false;
+      } catch {
+        if (live && photoFirst) setActivityFailed(true);
+      }
+    })();
     return () => { live = false; };
-  }, [fb.db, familyId, activityId, family]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fb.db, familyId, kidId, activityId, family]);
 
-  const choices = useMemo(
-    () => (family ? PRICE_CHOICES.map((major) => major * 10 ** minorDigits(family.currency)) : []),
-    [family],
-  );
+  const piles = family ? coinPilesFor(family) : null;
+  const step = category === null && !activityId ? 'pillar' : 'price';
+  // one hook, the clip follows the step, so the header pig repeats what is on screen
+  const pickLine = step === 'pillar' ? 'new_pick_activity' : 'new_pick_price';
+  // after the draft exists the clip follows what the kid has done so far:
+  // nothing -> take a photo; a photo -> now record your voice; a voice note
+  // -> send it. (A photo alone can already be sent, but the voice is the
+  // step still on offer.)
+  const draftLine = hasVoice ? 'new_send' : photoCount > 0 ? 'new_record' : 'new_photo';
+  useNarration(invoiceId !== null ? draftLine : pickLine, {
+    auto: photoFirst && (!activityId || invoiceId !== null),
+  });
+  const { say: sayOops } = useVoice();
+  useEffect(() => { if (activityFailed) void sayOops('oops'); }, [activityFailed, sayOops]);
+
+  function pickPile(minor: number, pileClip: string) {
+    setChosenMinor(minor);
+    const clips = family ? amountClips(minor, family.currency, i18n.language.startsWith('en') ? 'en' : 'es') : null;
+    void say(clips ? [pileClip, ...clips] : pileClip, { fallback: 'cheer_generic' });
+  }
+
+  function commit(amount: number, text: string, pillar: Pillar | null): boolean {
+    if (!familyId || !kidId) return false;
+    setBusy(true);
+    try {
+      const { id, written } = createDraft(fb, {
+        familyId, kidId, activityId: activityId ?? null,
+        description: text, requestedAmount: amount, category: pillar,
+      });
+      // the id is usable at once, so the screen moves on immediately — with
+      // no signal the server ack may be minutes away, and the spec promises
+      // a kid can draft offline
+      setInvoiceId(id);
+      void written.catch(() => setError(t('common.error')));
+      return true;
+    } catch {
+      setError(t('common.error'));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -105,22 +186,7 @@ export function NewInvoice() {
       : description.trim();
     if (text === '') { setError(t('kidNew.needDescription')); return; }
 
-    setBusy(true);
-    try {
-      const { id, written } = createDraft(fb, {
-        familyId, kidId, activityId: activityId ?? null,
-        description: text, requestedAmount: amount, category,
-      });
-      // the id is usable at once, so the screen moves on immediately — with
-      // no signal the server ack may be minutes away, and the spec promises
-      // a kid can draft offline
-      setInvoiceId(id);
-      void written.catch(() => setError(t('common.error')));
-    } catch {
-      setError(t('common.error'));
-    } finally {
-      setBusy(false);
-    }
+    commit(amount, text, category);
   }
 
   if (status !== 'ready' || !familyId || !kidId || !family) {
@@ -132,35 +198,45 @@ export function NewInvoice() {
       <h1>{t('kidNew.title')}</h1>
       {error && <ErrorBanner message={error} />}
 
-      {invoiceId === null ? (
+      {invoiceId === null && photoFirst && activityId ? (
+        activityFailed ? (
+          <>
+            <ErrorBanner message={t('common.error')} />
+            <Link to="/kid" className={styles.back} aria-label={t('kidNew.backHome')}>🏠</Link>
+          </>
+        ) : <Spinner />
+      ) : invoiceId === null ? (
         <Card label={t('kidNew.title')}>
           {photoFirst ? (
             <>
-              <p>{t('kidNew.pickCategory')}</p>
-              <div className={styles.pillars}>
-                {PILLARS.map((pillar) => (
-                  <Button
-                    key={pillar}
-                    variant={category === pillar ? 'primary' : 'secondary'}
-                    onClick={() => setCategory(pillar)}
-                  >
-                    <PillarIcon pillar={pillar} /> {t(`activities.pillars.${pillar}`)}
-                  </Button>
-                ))}
-              </div>
-              <p>{t('kidNew.pickPrice')}</p>
-              <div className={styles.prices}>
-                {choices.map((minor) => (
-                  <Button
-                    key={minor}
-                    data-testid="price-choice"
-                    variant={chosenMinor === minor ? 'primary' : 'secondary'}
-                    onClick={() => setChosenMinor(minor)}
-                  >
-                    <Money amount={minor} />
-                  </Button>
-                ))}
-              </div>
+              {step === 'pillar' ? (
+                <div className={styles.pillars}>
+                  {PILLARS.map((pillar) => (
+                    <Button key={pillar} variant="secondary" onClick={() => setCategory(pillar)}>
+                      <PillarIcon pillar={pillar} /> {t(`activities.pillars.${pillar}`)}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                {!activityId && (
+                  <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
+                    onClick={() => { setCategory(null); setChosenMinor(null); }}>⬅️</button>
+                )}
+                <div className={styles.prices}>
+                  {piles && PILES.map(([key, clip]) => (
+                    <Button
+                      key={key}
+                      variant={chosenMinor === piles[key] ? 'primary' : 'secondary'}
+                      onClick={() => pickPile(piles[key], clip)}
+                    >
+                      <CoinPile amount={piles[key]} currency={family.currency} />
+                      <Money amount={piles[key]} />
+                    </Button>
+                  ))}
+                </div>
+                </>
+              )}
             </>
           ) : (
             <>
@@ -197,7 +273,9 @@ export function NewInvoice() {
               />
             </>
           )}
-          <Button disabled={busy} onClick={save}>{t('kidNew.save')}</Button>
+          {(!photoFirst || (step === 'price' && !activityId)) && (
+            <Button disabled={busy} onClick={save}>{t('kidNew.save')}</Button>
+          )}
         </Card>
       ) : (
         <>
@@ -206,9 +284,13 @@ export function NewInvoice() {
             familyId={familyId} kidId={kidId} invoiceId={invoiceId}
             onCountChange={setPhotoCount}
           />
+          <InvoiceVoice
+            familyId={familyId} kidId={kidId} invoiceId={invoiceId}
+            onPresentChange={setHasVoice} onBusyChange={setVoiceBusy}
+          />
           {!canSend && <p role="status">{t('kidNew.needPhoto')}</p>}
           <Button
-            disabled={busy || !canSend}
+            disabled={busy || voiceBusy || !canSend}
             onClick={() => run(async () => {
               // read the invoice back rather than reconstructing it: the send
               // needs the server's eventCount and status, not our guesses
@@ -217,6 +299,7 @@ export function NewInvoice() {
                 familyId,
                 invoice: { id: invoiceId, ...snap.data() } as InvoiceDoc,
               });
+              void say('sent');
               navigate('/kid/invoices');
             })}
           >

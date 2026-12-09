@@ -7,6 +7,7 @@ import {
 import { auth } from '../firebase.js';
 import { Button } from '../components/Button.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
+import { Logo } from '../components/Logo.js';
 import styles from './SignIn.module.css';
 
 export function SignIn() {
@@ -32,6 +33,7 @@ export function SignIn() {
 
   return (
     <main className={styles.screen}>
+      <Logo variant="full" />
       <h1>{t('signIn.title')}</h1>
       {failed && <ErrorBanner message={t('signIn.failed')} />}
       <label htmlFor="email">{t('signIn.email')}</label>
