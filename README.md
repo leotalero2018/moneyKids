@@ -135,9 +135,15 @@ the deployed artifact contains first-party source including the money helpers,
 and enabling source maps costs a little cold start on every instance. An
 unreadable stack trace from a ledger write costs more.
 
+**The functions run on Node 22.** Google decommissioned the Node 20 runtime on
+2026-10-30 and refuses deploys that name it, so `engines.node` in
+`functions/package.json`, the bundle target in `stage.mjs` and every workflow's
+`node-version` move together.
+
 **`firebase-admin` is held at 13.** Version 14 pulls a CommonJS `jwks-rsa` that
-requires an ESM-only `jose`, which Node 20 cannot `require()`. Moving the
-runtime to Node 22 unblocks it (#15). Holding it in `dependabot.yml` also
+requires an ESM-only `jose`, which only Node 22.12+ can `require()`. The runtime
+is now there (#15), so 14 can load; bumping it is a separate, deliberately
+tested change. Until then, holding it in `dependabot.yml` also
 suppresses security *update PRs* for that package — Dependabot alerts still
 appear in the Security tab, but no fix is proposed automatically, so acting on
 one is manual. The weekly `refresh-deploy-lock` audit reports the same findings

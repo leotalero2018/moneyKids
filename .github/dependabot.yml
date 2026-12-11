@@ -18,10 +18,10 @@ updates:
         patterns: ['firebase*', '@firebase/*']
     ignore:
       # firebase-admin 14 pulls jwks-rsa 4, which is CommonJS and requires
-      # jose 6, which is ESM-only. require() of an ES module needs Node 22;
-      # the functions runtime is Node 20, so the codebase fails to load and
-      # takes out verify and e2e. Without this, dependabot re-raises a
-      # permanently red PR every week and people learn to ignore red.
+      # jose 6, which is ESM-only. require() of an ES module needs Node 22.12+;
+      # on the old Node 20 runtime the codebase failed to load and took out
+      # verify and e2e. Without this, dependabot re-raised a permanently red
+      # PR every week and people learn to ignore red.
       #
       # CAVEAT: `ignore` suppresses security UPDATE PRs for this dependency,
       # not just version bumps — so a CVE fixed only in firebase-admin 14+
@@ -33,7 +33,9 @@ updates:
       # the deployed tree weekly and fails on high or critical, so the finding
       # is visible in two places — but acting on it is manual either way.
       #
-      # Remove this once #15 moves the runtime to Node 22 — that is also what
-      # clears the remaining CVEs in #5.
+      # The runtime is now Node 22 (#15), so 14 can load. Moving the ledger's
+      # admin SDK a major is its own change, tested on its own: remove this in
+      # the PR that bumps firebase-admin to 14, which also clears the
+      # remaining CVEs in #5.
       - dependency-name: firebase-admin
         versions: ['>=14.0.0']

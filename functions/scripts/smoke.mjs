@@ -54,7 +54,7 @@ const dir = resolve(process.argv[2] ?? 'deploy');
 // --strict is for CI, which installs the pinned tree first and runs on the
 // runtime's Node major. The predeploy hook cannot use it: it has just rebuilt
 // the staged directory, so no node_modules exists there yet, and a developer's
-// machine is not required to be on Node 20.
+// machine is not required to be on Node 22.
 const strict = process.argv.includes('--strict');
 // Which tree will the bundle's own imports resolve against?
 //
