@@ -124,7 +124,7 @@ async function main() {
     absWorkingDir: root, // makes metafile paths deterministic regardless of cwd
     bundle: true,
     platform: 'node',
-    target: 'node20',
+    target: 'node22',
     format: 'esm',
     outfile: resolve(stageDir, 'index.js'),
     external: EXTERNALS,
@@ -145,7 +145,7 @@ async function main() {
     sourcemap: true,
     metafile: true,
     banner: {
-      // The Node 20 GCF runtime does not enable source maps by default, so the
+      // The Node 22 GCF runtime does not enable source maps by default, so the
       // emitted .map would be dead weight without this — a stack trace from a
       // money callable would point at generated code. This costs a little cold
       // start on every instance; accepted deliberately, because an unreadable
