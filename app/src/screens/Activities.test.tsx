@@ -186,4 +186,72 @@ describe('Activities', () => {
     }, { timeout: 5000 });
     await waitFor(() => expect(screen.queryByRole('group', { name: /Borrar esta/ })).toBeNull());
   });
+
+  it('edits the title, description, price and repeat of an activity', async () => {
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/título/i), 'Ordena tu cuarto');
+    await userEvent.type(screen.getByLabelText(/precio/i), '2000');
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    const card = await screen.findByRole('group', { name: /Ordena tu cuarto/ });
+
+    await userEvent.click(within(card).getByRole('button', { name: /^editar$/i }));
+    const title = within(card).getByLabelText(/título/i);
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Ordena y aspira tu cuarto');
+    await userEvent.type(within(card).getByLabelText(/descripción/i), 'Incluye debajo de la cama');
+    const price = within(card).getByLabelText(/precio/i);
+    expect(price).toHaveValue('2000'); // prefilled in major units
+    await userEvent.clear(price);
+    await userEvent.type(price, '3500');
+    await userEvent.click(within(card).getByRole('checkbox', { name: /se puede repetir/i }));
+    await userEvent.click(within(card).getByRole('button', { name: /guardar/i }));
+
+    await waitFor(async () => {
+      const act = (await getDocsFromServer(collection(db, `families/${familyId}/activities`))).docs[0]!;
+      // a custom activity has one text for both languages, so both follow
+      expect(act.get('titleEs')).toBe('Ordena y aspira tu cuarto');
+      expect(act.get('titleEn')).toBe('Ordena y aspira tu cuarto');
+      expect(act.get('descriptionEs')).toBe('Incluye debajo de la cama');
+      expect(act.get('suggestedPrice')).toBe(3500);
+      expect(act.get('repeatable')).toBe(false);
+      expect(act.get('createdBy')).toBe(auth.currentUser!.uid);
+    }, { timeout: 5000 });
+    expect(await screen.findByRole('group', { name: /Ordena y aspira tu cuarto/ })).toBeInTheDocument();
+  });
+
+  it('keeps the other language when editing a translated activity', async () => {
+    await addDoc(collection(db, `families/${familyId}/activities`), {
+      titleEs: 'Lee un libro', titleEn: 'Read a book', descriptionEs: 'es', descriptionEn: 'en',
+      suggestedPrice: 5000, category: 'learn', repeatable: true, active: true,
+      createdBy: auth.currentUser!.uid, createdAt: serverTimestamp(),
+    });
+    renderScreen();
+    const card = await screen.findByRole('group', { name: /Lee un libro/ });
+    await userEvent.click(within(card).getByRole('button', { name: /^editar$/i }));
+    const title = within(card).getByLabelText(/título/i);
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Lee dos libros');
+    await userEvent.click(within(card).getByRole('button', { name: /guardar/i }));
+    await waitFor(async () => {
+      const act = (await getDocsFromServer(collection(db, `families/${familyId}/activities`))).docs[0]!;
+      expect(act.get('titleEs')).toBe('Lee dos libros');
+      expect(act.get('titleEn')).toBe('Read a book');
+    }, { timeout: 5000 });
+  });
+
+  it('rejects an invalid edit and keeps the stored activity', async () => {
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/título/i), 'Saca la basura');
+    await userEvent.type(screen.getByLabelText(/precio/i), '1000');
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    const card = await screen.findByRole('group', { name: /Saca la basura/ });
+    await userEvent.click(within(card).getByRole('button', { name: /^editar$/i }));
+    const price = within(card).getByLabelText(/precio/i);
+    await userEvent.clear(price);
+    await userEvent.type(price, '-5');
+    await userEvent.click(within(card).getByRole('button', { name: /guardar/i }));
+    expect(await within(card).findByRole('alert')).toHaveTextContent(/mayor que 0/i);
+    const act = (await getDocsFromServer(collection(db, `families/${familyId}/activities`))).docs[0]!;
+    expect(act.get('suggestedPrice')).toBe(1000);
+  });
 });

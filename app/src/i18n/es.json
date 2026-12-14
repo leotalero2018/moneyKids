@@ -130,7 +130,9 @@
     "created": "Actividad creada.",
     "delete": "Eliminar",
     "deleteYes": "Sí, eliminar",
-    "deleteConfirm": "¿Eliminar «{{title}}»? No se puede deshacer. Las facturas que ya existen no cambian. Si solo quieres ocultarla, desmarca «Activa»."
+    "deleteConfirm": "¿Eliminar «{{title}}»? No se puede deshacer. Las facturas que ya existen no cambian. Si solo quieres ocultarla, desmarca «Activa».",
+    "edit": "Editar",
+    "descriptionTooLong": "La descripción es demasiado larga (máximo 500 caracteres)."
   },
   "inbox": {
     "title": "Facturas pendientes",
