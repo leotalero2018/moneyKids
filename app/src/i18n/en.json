@@ -130,7 +130,9 @@
     "created": "Activity created.",
     "delete": "Delete",
     "deleteYes": "Yes, delete",
-    "deleteConfirm": "Delete “{{title}}”? This can’t be undone. Existing invoices don’t change. To just hide it, untick “Active”."
+    "deleteConfirm": "Delete “{{title}}”? This can’t be undone. Existing invoices don’t change. To just hide it, untick “Active”.",
+    "edit": "Edit",
+    "descriptionTooLong": "The description is too long (500 characters at most)."
   },
   "inbox": {
     "title": "Pending invoices",

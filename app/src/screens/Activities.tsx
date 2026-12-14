@@ -15,6 +15,7 @@ import { Money } from '../components/Money.js';
 import { PillarIcon } from '../components/PillarIcon.js';
 import { Spinner } from '../components/Spinner.js';
 import { parseAmountInput } from '../lib/amountInput.js';
+import { minorDigits } from '@money-kids/shared';
 import { callableErrorKey } from '../lib/callableErrors.js';
 import styles from './Kids.module.css';
 
@@ -26,6 +27,12 @@ interface Activity {
   descriptionEs: string; descriptionEn: string;
   suggestedPrice: number; category: Pillar;
   repeatable: boolean; active: boolean; icon?: string;
+}
+
+interface EditForm {
+  id: string;
+  title: string; description: string; price: string;
+  category: Pillar; repeatable: boolean;
 }
 
 export function Activities() {
@@ -47,6 +54,8 @@ export function Activities() {
   const [repeatable, setRepeatable] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
+  // the card being edited, with its form values as typed
+  const [editing, setEditing] = useState<EditForm | null>(null);
   // the card asking "delete this?", and per-card errors shown on that card
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
@@ -122,6 +131,55 @@ export function Activities() {
       setEditingId(null);
     } catch {
       setError(t('common.error'));
+    }
+  }
+
+  function startEdit(activity: Activity) {
+    setCardErrors((prev) => { const next = { ...prev }; delete next[activity.id]; return next; });
+    setEditing({
+      id: activity.id,
+      title: isEs ? activity.titleEs : activity.titleEn,
+      description: isEs ? activity.descriptionEs : activity.descriptionEn,
+      // shown in major units, the way the parent typed it on create
+      price: String(activity.suggestedPrice / 10 ** minorDigits(family!.currency)),
+      category: activity.category,
+      repeatable: activity.repeatable,
+    });
+  }
+
+  async function saveEdit(activity: Activity) {
+    if (!editing || !family) return;
+    const fail = (key: string) => setCardErrors((prev) => ({ ...prev, [activity.id]: t(key) }));
+    const title = editing.title.trim();
+    if (title.length === 0) return fail('activities.titleRequired');
+    if (title.length > 80) return fail('activities.tooLong');
+    if (editing.description.trim().length > 500) return fail('activities.descriptionTooLong');
+    let minor: number;
+    try {
+      minor = parseAmountInput(editing.price, family.currency);
+    } catch {
+      return fail('activities.badPrice');
+    }
+    // A parent's own activity has one text in both languages, so both follow
+    // the edit. A starter activity is translated: only the language being
+    // edited changes, or an edit in Spanish would erase the English.
+    const shared = activity.titleEs === activity.titleEn
+      && activity.descriptionEs === activity.descriptionEn;
+    const text = shared
+      ? { titleEs: title, titleEn: title, descriptionEs: editing.description.trim(), descriptionEn: editing.description.trim() }
+      : isEs
+        ? { titleEs: title, descriptionEs: editing.description.trim() }
+        : { titleEn: title, descriptionEn: editing.description.trim() };
+    try {
+      // a partial update: the rules check the merged document, and the
+      // untouched createdBy/createdAt keep attribution immutable
+      await updateDoc(doc(db, `families/${familyId}/activities/${activity.id}`), {
+        ...text, suggestedPrice: minor, category: editing.category, repeatable: editing.repeatable,
+      });
+      setEditing(null);
+      setCardErrors((prev) => { const next = { ...prev }; delete next[activity.id]; return next; });
+    } catch (err) {
+      setCardErrors((prev) => ({ ...prev, [activity.id]: t(callableErrorKey(err)) }));
     }
   }
 
@@ -252,7 +310,47 @@ export function Activities() {
                     {t('activities.changeIcon')}
                   </Button>
                 )}
-                {cardErrors[activity.id] && <ErrorBanner message={cardErrors[activity.id]} />}
+                {editing?.id === activity.id ? (
+                  <div role="group" aria-label={t('activities.edit')}>
+                    <label htmlFor={`edit-title-${activity.id}`}>{t('activities.titleField')}</label>
+                    <input
+                      id={`edit-title-${activity.id}`} value={editing.title}
+                      onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                    />
+                    <label htmlFor={`edit-desc-${activity.id}`}>{t('activities.description')}</label>
+                    <input
+                      id={`edit-desc-${activity.id}`} value={editing.description}
+                      onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                    />
+                    <label htmlFor={`edit-price-${activity.id}`}>{t('activities.price')}</label>
+                    <input
+                      id={`edit-price-${activity.id}`} inputMode="decimal" value={editing.price}
+                      onChange={(e) => setEditing({ ...editing, price: e.target.value })}
+                    />
+                    <label htmlFor={`edit-cat-${activity.id}`}>{t('activities.category')}</label>
+                    <select
+                      id={`edit-cat-${activity.id}`} value={editing.category}
+                      onChange={(e) => setEditing({ ...editing, category: e.target.value as Pillar })}
+                    >
+                      {PILLARS.map((p) => <option key={p} value={p}>{t(`activities.pillars.${p}`)}</option>)}
+                    </select>
+                    <label>
+                      <input
+                        type="checkbox" checked={editing.repeatable}
+                        onChange={(e) => setEditing({ ...editing, repeatable: e.target.checked })}
+                      />
+                      {t('activities.repeatable')}
+                    </label>
+                    {cardErrors[activity.id] && <ErrorBanner message={cardErrors[activity.id]} />}
+                    <Button onClick={() => saveEdit(activity)}>{t('common.save')}</Button>
+                    <Button variant="secondary" onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
+                  </div>
+                ) : (
+                  <Button variant="secondary" onClick={() => startEdit(activity)}>{t('activities.edit')}</Button>
+                )}
+                {editing?.id !== activity.id && cardErrors[activity.id] && (
+                  <ErrorBanner message={cardErrors[activity.id]} />
+                )}
                 {confirmingDelete === activity.id ? (
                   <div role="group" aria-label={t('activities.delete')}>
                     <p>{t('activities.deleteConfirm', { title: isEs ? activity.titleEs : activity.titleEn })}</p>
