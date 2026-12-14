@@ -8,24 +8,29 @@ import { auth } from '../firebase.js';
 import { Button } from '../components/Button.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
 import { Logo } from '../components/Logo.js';
+import { signInErrorKey, type SignInAction } from '../lib/signInErrors.js';
 import styles from './SignIn.module.css';
 
 export function SignIn() {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [failed, setFailed] = useState(false);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(kind: SignInAction, action: () => Promise<unknown>) {
     setBusy(true);
-    setFailed(false);
+    setErrorKey(null);
     try {
       await action();
-    } catch {
-      // the specific Firebase code is deliberately not shown: it distinguishes
-      // "no such account" from "wrong password", which is an enumeration leak
-      setFailed(true);
+    } catch (err) {
+      // signInErrorKey keeps every credential failure on one message, so the
+      // screen never says whether an email has an account
+      const code = (err as { code?: string } | null)?.code;
+      // the code goes to the console only: it is what diagnoses a broken
+      // provider or domain setting, and the person at the screen cannot see it
+      console.warn('sign-in failed:', code ?? err);
+      setErrorKey(signInErrorKey(kind, code));
     } finally {
       setBusy(false);
     }
@@ -35,7 +40,7 @@ export function SignIn() {
     <main className={styles.screen}>
       <Logo variant="full" />
       <h1>{t('signIn.title')}</h1>
-      {failed && <ErrorBanner message={t('signIn.failed')} />}
+      {errorKey && <ErrorBanner message={t(errorKey)} />}
       <label htmlFor="email">{t('signIn.email')}</label>
       <input
         id="email" type="email" autoComplete="email" value={email}
@@ -48,19 +53,19 @@ export function SignIn() {
       />
       <Button
         disabled={busy}
-        onClick={() => run(() => signInWithEmailAndPassword(auth, email, password))}
+        onClick={() => run('signIn', () => signInWithEmailAndPassword(auth, email, password))}
       >
         {t('signIn.submit')}
       </Button>
       <Button
         variant="secondary" disabled={busy}
-        onClick={() => run(() => createUserWithEmailAndPassword(auth, email, password))}
+        onClick={() => run('create', () => createUserWithEmailAndPassword(auth, email, password))}
       >
         {t('signIn.create')}
       </Button>
       <Button
         variant="secondary" disabled={busy}
-        onClick={() => run(() => signInWithPopup(auth, new GoogleAuthProvider()))}
+        onClick={() => run('google', () => signInWithPopup(auth, new GoogleAuthProvider()))}
       >
         {t('signIn.google')}
       </Button>
