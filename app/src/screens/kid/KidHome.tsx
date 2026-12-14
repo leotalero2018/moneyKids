@@ -18,6 +18,7 @@ import { formatMinor } from '@money-kids/shared';
 import { PILLARS, type Pillar } from '../../lib/catalog.js';
 import { coinPilesFor } from '../../lib/coinPiles.js';
 import { greetingName } from '../../lib/kidName.js';
+import { avatarEmoji } from '../../lib/avatars.js';
 import { useCurrencyAndLocale } from '../../components/useCurrency.js';
 import styles from './KidHome.module.css';
 
@@ -79,6 +80,17 @@ export function KidHome() {
     .filter((activity) => activity.repeatable || !usedOneTime.has(activity.id))
     .sort((x, y) => pillarRank(x.category) - pillarRank(y.category) || x.suggestedPrice - y.suggestedPrice);
   const greeting = t('kidHome.greeting', { name: greetingName(kid.name, locale) });
+  // the kid's picture, which opens the chooser; a sparkle invites one if unset
+  const avatar = avatarEmoji(kid.avatar);
+  const heading = (
+    <div className={styles.greetRow}>
+      <Link to="/kid/avatar" className={styles.avatar}
+        aria-label={avatar ? t('avatar.change') : t('avatar.pick')}>
+        <span aria-hidden="true">{avatar ?? '✨'}</span>
+      </Link>
+      <h1>{greeting}</h1>
+    </div>
+  );
 
   const title = (a: Activity) => (isEs ? a.titleEs : a.titleEn);
 
@@ -96,7 +108,7 @@ export function KidHome() {
         <div className={styles.pigTop}>
           <Pig size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </div>
-        <h1>{greeting}</h1>
+        {heading}
         {/* tapping the card reads the balance aloud: its name says so */}
         <button
           type="button" className={styles.hero} onClick={sayBalance}
@@ -144,7 +156,7 @@ export function KidHome() {
   return (
     <div className={ageMode === '12-16' ? `${styles.screen} ${styles.dense}` : styles.screen}>
       {celebration}
-      <h1>{greeting}</h1>
+      {heading}
 
       <div className={styles.balances}>
         <p className={styles.label}>

@@ -46,3 +46,10 @@
 .hero .big { margin: 0; line-height: 1.1; }
 .hint { margin: 0; font-size: var(--f-body); font-weight: 700; color: var(--c-accent-deep); }
 .speaker { position: absolute; top: var(--s-3); right: var(--s-3); font-size: var(--f-title); }
+.greetRow { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
+.greetRow h1 { margin: 0; }
+.avatar {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 4rem; height: 4rem; border-radius: 50%; font-size: 2.5rem; line-height: 1;
+  background: var(--c-surface); box-shadow: var(--shadow-press); text-decoration: none;
+}
