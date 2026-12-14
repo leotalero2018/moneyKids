@@ -51,3 +51,24 @@
 .tiles .tile { background: var(--c-bg); }
 /* the activity line inside the detail card needs no second card around it */
 .activityHead.plain { padding: 0; background: none; box-shadow: none; }
+.photoAdd { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); margin: var(--s-3) 0; font-weight: 700; }
+.bigPhoto {
+  width: calc(var(--tap) * 1.75); height: calc(var(--tap) * 1.75); min-height: 0;
+  border-radius: 50%; border: none; font-size: calc(var(--tap) * 0.8); line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--c-surface); box-shadow: var(--shadow-press);
+}
+.bigPhoto:disabled { opacity: 0.5; cursor: default; }
+button.backLink { background: none; border: none; padding: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.pillarTiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-bottom: var(--s-4); }
+.pillarTile {
+  aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2);
+  border: none; border-radius: var(--radius-lg, 20px); cursor: pointer;
+  color: #fff; font: inherit; font-weight: 800; font-size: 1.15rem;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18);
+}
+.pillarPic { font-size: 3.5rem; line-height: 1; }
+.pillar_learn { background: var(--c-learn); }
+.pillar_courage { background: var(--c-courage); }
+.pillar_ideas { background: var(--c-ideas); }
+.pillar_help { background: var(--c-help); }

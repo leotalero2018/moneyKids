@@ -3,7 +3,7 @@ import type { Pillar } from './catalog.js';
 
 /** A picture per status, so a kid who cannot read still sees where an invoice stands. */
 export const STATUS_ICON: Record<InvoiceStatus, string> = {
-  draft: '✉️', sent: '⏳', countered: '💬', returned: '✏️', approved: '✅',
+  draft: '✏️', sent: '⏳', countered: '💬', returned: '↩️', approved: '✅',
 };
 
 export interface ActivityRef {

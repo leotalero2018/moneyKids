@@ -33,3 +33,18 @@
   font-weight: 700; text-decoration: none; box-shadow: var(--shadow-press);
 }
 .empty { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); text-align: center; margin: var(--s-5) 0; }
+.asked { color: var(--c-ink-soft); font-weight: 600; }
+.why { margin: var(--s-1) 0 0; color: var(--c-ink-soft); font-size: var(--f-small); }
+.openQuiet {
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  min-height: var(--tap); margin-top: var(--s-2); padding: 0 var(--s-4);
+  border-radius: var(--radius); border: 2px solid var(--c-accent); color: var(--c-accent-deep);
+  font-weight: 700; text-decoration: none;
+}
+/* a colour per status, not only an emoji */
+.status { display: inline-block; padding: 2px var(--s-3); border-radius: 999px; }
+.chip_draft { background: #eceaf1; color: #4b4560; }
+.chip_sent { background: #fff1d6; color: #7a4d00; }
+.chip_countered { background: #ffe3cc; color: #8a3b00; }
+.chip_returned { background: #ffe3cc; color: #8a3b00; }
+.chip_approved { background: #dcf5e4; color: #11632f; }

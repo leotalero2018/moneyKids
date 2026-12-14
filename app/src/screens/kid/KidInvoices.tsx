@@ -15,6 +15,8 @@ import { STATUS_ICON, invoiceTitle, type ActivityRef } from '../../lib/kidInvoic
 import styles from './KidInvoices.module.css';
 
 const UNSENT = ['draft', 'returned', 'countered'];
+// what needs the kid first, then what waits on a parent, then what is done
+const ORDER: Record<string, number> = { returned: 0, countered: 0, draft: 1, sent: 2, approved: 3 };
 
 export function KidInvoices() {
   const { t, i18n } = useTranslation();
@@ -45,6 +47,8 @@ export function KidInvoices() {
   const approved = invoices.docs.filter((i) => i.status === 'approved');
   const approvedTotal = approved.reduce((sum, i) => sum + (i.approvedAmount ?? 0), 0);
   const isEs = i18n.language === 'es';
+  // the query is newest first; a stable sort keeps that within each group
+  const sorted = [...invoices.docs].sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9));
 
   return (
     <div className={styles.screen}>
@@ -74,14 +78,17 @@ export function KidInvoices() {
       )}
 
       <ul className={styles.list}>
-        {invoices.docs.map((invoice) => {
+        {sorted.map((invoice) => {
           const activity = invoice.activityId ? byId.get(invoice.activityId) : undefined;
           const title = invoiceTitle(invoice, activity, isEs);
           const pillar = activity?.category ?? invoice.category ?? null;
+          // approved for less than asked: show both, and the parent's why
+          const cut = invoice.status === 'approved' && invoice.approvedAmount !== undefined
+            && invoice.approvedAmount < invoice.requestedAmount;
           return (
           <li key={invoice.id} data-testid={`invoice-${invoice.id}`}>
             <Card label={title}>
-              <p className={styles.status}>
+              <p className={`${styles.status} ${styles[`chip_${invoice.status}`]}`} data-testid="status-chip">
                 <span aria-hidden="true">{STATUS_ICON[invoice.status]}</span>{' '}
                 {t(`kidInvoices.statuses.${invoice.status}`)}
               </p>
@@ -89,7 +96,20 @@ export function KidInvoices() {
                 {pillar && <ActivityIcon icon={activity?.icon} category={pillar} size="lg" />}
                 <span>{title}</span>
               </h3>
-              <p className={styles.amount}><Money amount={invoice.requestedAmount} /></p>
+              {cut ? (
+                <div data-testid={`cut-${invoice.id}`}>
+                  <p className={styles.amount}>
+                    <s className={styles.asked} aria-label={t('kidInvoices.asked')}><Money amount={invoice.requestedAmount} /></s>
+                    {' '}<span aria-hidden="true">➡️</span>{' '}
+                    <Money amount={invoice.approvedAmount ?? 0} />
+                  </p>
+                  {invoice.counterOffer?.note
+                    ? <p className={styles.why}><span aria-hidden="true">💬 </span>“{invoice.counterOffer.note}”</p>
+                    : <p className={styles.why}>{t('kidInvoices.lessThanAsked')}</p>}
+                </div>
+              ) : (
+                <p className={styles.amount}><Money amount={invoice.requestedAmount} /></p>
+              )}
 
               {invoice.status === 'approved' && invoice.deductions && (
                 <div data-testid={`paystub-${invoice.id}`} className={styles.stub}>
@@ -110,11 +130,13 @@ export function KidInvoices() {
                 </div>
               )}
 
-              {UNSENT.includes(invoice.status) && (
-                <Link to={`/kid/invoice/${invoice.id}`} className={styles.open}>
-                  {t('kidInvoices.open')} <span aria-hidden="true">➡️</span>
-                </Link>
-              )}
+              {/* every invoice opens: to fix it, or to see the photos, voice and answer again */}
+              <Link
+                to={`/kid/invoice/${invoice.id}`}
+                className={UNSENT.includes(invoice.status) ? styles.open : styles.openQuiet}
+              >
+                {t('kidInvoices.open')} <span aria-hidden="true">➡️</span>
+              </Link>
             </Card>
           </li>
           );

@@ -14,7 +14,7 @@ import { VoiceNotePlayer } from '../../components/VoiceNotePlayer.js';
 import { Button } from '../../components/Button.js';
 import { Card } from '../../components/Card.js';
 import { Celebrate } from '../../components/Celebrate.js';
-import { approvalTotals, markCelebrated } from '../../kid/useApprovalCelebration.js';
+import { approvalTotals, markCelebrated, wasCelebrated } from '../../kid/useApprovalCelebration.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Money } from '../../components/Money.js';
 import { Spinner } from '../../components/Spinner.js';
@@ -39,7 +39,10 @@ export function InvoiceNegotiation() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
-  const [celebrated, setCelebrated] = useState(false);
+  // an invoice already celebrated on this device is just shown, not celebrated again
+  const [celebrated, setCelebrated] = useState(
+    () => !!(familyId && kidId && invoiceId && wasCelebrated(familyId, kidId, invoiceId)),
+  );
 
   const data = invoice.data;
   const loadedId = data?.id;

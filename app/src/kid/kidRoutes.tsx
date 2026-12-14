@@ -17,7 +17,7 @@ export const KID_TABS: TabDef[] = [
   { to: '/kid', labelKey: 'kidNav.home', icon: '🏠', end: true },
   { to: '/kid/new', labelKey: 'kidNav.new', icon: '📷' },
   // an invoice is opened from this list, so its page belongs to this tab
-  { to: '/kid/invoices', labelKey: 'kidNav.invoices', icon: '🧾', alsoActiveOn: ['/kid/invoice/'] },
+  { to: '/kid/invoices', labelKey: 'kidNav.invoices', icon: '📋', alsoActiveOn: ['/kid/invoice/'] },
 ];
 
 export const kidRoutes: RouteDef[] = [

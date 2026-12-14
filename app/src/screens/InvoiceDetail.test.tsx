@@ -189,3 +189,19 @@ describe('InvoiceDetail voice', () => {
     expect(attachVoiceNote).not.toHaveBeenCalled();
   });
 });
+
+describe('InvoiceDetail reads like a review', () => {
+  it('says who sent it, that nothing was attached, and tells the history in words', async () => {
+    await seedInvoice();
+    await seedDoc(`families/${familyId}/invoices/inv1/events/e1`, {
+      from: 'draft', to: 'sent', actorUid: 'kid', requestedAmount: 5000, at: new Date(),
+    });
+    renderDetail();
+    await waitFor(() => expect(screen.getByTestId('review-kid')).toHaveTextContent('Mia'));
+    expect(screen.getByText(/sin foto ni voz/i)).toBeInTheDocument();
+    expect(await screen.findByText(/mia la envió/i)).toBeInTheDocument();
+    expect(screen.queryByText(/draft/)).toBeNull();
+    // the counter amount has the currency sign like every other money box
+    expect(screen.getByTestId('money-prefix')).toHaveTextContent('$');
+  });
+});

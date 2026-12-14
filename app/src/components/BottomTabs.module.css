@@ -22,13 +22,13 @@
 .active { color: var(--c-accent); font-weight: 600; }
 /* the current tab gets a tinted pill, not only a text colour */
 .active .icon { background: var(--c-bg); border-radius: 999px; padding: 2px var(--s-3); }
+.iconWrap { position: relative; display: inline-flex; }
 .badge {
-  min-width: 1.25rem;
-  padding: 0 var(--s-1);
-  border-radius: 999px;
-  background: var(--c-danger);
-  color: var(--c-danger-ink);
-  font-size: var(--f-small);
-  text-align: center;
+  min-width: 1.25rem; height: 1.25rem; padding: 0 var(--s-1);
+  border-radius: 999px; border: 2px solid var(--c-surface);
+  background: var(--c-badge, #e5213a); color: #fff;
+  font-size: 0.75rem; font-weight: 800; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
 }
+.iconWrap .badge { position: absolute; top: -0.35rem; right: -0.6rem; }
 .icon { font-size: 1.75rem; line-height: 1; }

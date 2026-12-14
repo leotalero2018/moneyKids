@@ -15,3 +15,13 @@
   display: inline-flex; align-items: center; justify-content: center;
   font-size: var(--f-title); text-decoration: none;
 }
+.me {
+  width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--c-surface); border: 3px solid var(--c-accent); box-shadow: var(--shadow-press);
+  font-size: 1.6rem; font-weight: 800; color: var(--c-accent-deep); line-height: 1;
+}
+.replay {
+  min-width: var(--tap); min-height: var(--tap); border: none; background: none; cursor: pointer;
+  font-size: var(--f-title); line-height: 1;
+}

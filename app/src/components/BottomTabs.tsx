@@ -18,11 +18,19 @@ export function BottomTabs({ tabs }: { tabs: TabDef[] }) {
   return (
     <nav className={styles.tabs} aria-label={t('nav.inbox')}>
       {tabs.map((tab) => {
+        // the count sits on the icon's corner, so it never pushes the label
+        // down; screen readers get it as a description of the tab
+        const badgeId = tab.badge ? `tab-badge-${tab.to.replace(/\W/g, '')}` : undefined;
+        const badge = tab.badge
+          ? <span className={styles.badge} aria-hidden="true">{tab.badge}</span>
+          : null;
         const body = (
           <>
-            {tab.icon && <span aria-hidden="true" className={styles.icon}>{tab.icon}</span>}
+            {tab.icon
+              ? <span className={styles.iconWrap}><span aria-hidden="true" className={styles.icon}>{tab.icon}</span>{badge}</span>
+              : badge}
             <span>{t(tab.labelKey)}</span>
-            {tab.badge ? <span className={styles.badge}>{tab.badge}</span> : null}
+            {badgeId && <span id={badgeId} className="visually-hidden">{t('nav.pending', { count: tab.badge })}</span>}
           </>
         );
         // NavLink only marks itself current on its own path, so a page the
@@ -30,7 +38,7 @@ export function BottomTabs({ tabs }: { tabs: TabDef[] }) {
         if (tab.alsoActiveOn?.some((prefix) => pathname.startsWith(prefix))) {
           return (
             <Link
-              key={tab.to} to={tab.to} aria-label={t(tab.labelKey)} aria-current="page"
+              key={tab.to} to={tab.to} aria-label={t(tab.labelKey)} aria-describedby={badgeId} aria-current="page"
               className={`${styles.tab} ${styles.active}`}
             >
               {body}
@@ -39,7 +47,7 @@ export function BottomTabs({ tabs }: { tabs: TabDef[] }) {
         }
         return (
           <NavLink
-            key={tab.to} to={tab.to} end={tab.end} aria-label={t(tab.labelKey)}
+            key={tab.to} to={tab.to} end={tab.end} aria-label={t(tab.labelKey)} aria-describedby={badgeId}
             className={({ isActive }) => (isActive ? `${styles.tab} ${styles.active}` : styles.tab)}
           >
             {body}

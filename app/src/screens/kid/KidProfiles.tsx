@@ -6,6 +6,8 @@ import { listKidProfiles } from '../../kid/kidProfiles.js';
 import { greetingName } from '../../lib/kidName.js';
 import { avatarEmoji } from '../../lib/avatars.js';
 import { Button } from '../../components/Button.js';
+import { ErrorBanner } from '../../components/ErrorBanner.js';
+import { hasPin, verifyPin } from '../../lib/pin.js';
 import { JoinKid } from './JoinKid.js';
 import styles from './KidProfiles.module.css';
 
@@ -18,8 +20,33 @@ export function KidProfiles() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
+  // adding a kid is a grown-up's job: with a PIN set, it asks for it first
+  const [askPin, setAskPin] = useState(false);
+  const [pin, setPin] = useState('');
+  const [wrong, setWrong] = useState(false);
   const current = kidBundle().app.name;
   const profiles = listKidProfiles();
+
+  if (askPin) {
+    return (
+      <div className={styles.screen}>
+        <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
+          onClick={() => { setAskPin(false); setPin(''); setWrong(false); }}>⬅️</button>
+        <h1>{t('pin.title')}</h1>
+        <p>{t('kidProfiles.addNeedsAdult')}</p>
+        {wrong && <ErrorBanner message={t('pin.wrong')} />}
+        <label htmlFor="add-pin">{t('pin.enter')}</label>
+        <input id="add-pin" type="password" inputMode="numeric" value={pin}
+          onChange={(e) => setPin(e.target.value)} />
+        <Button onClick={async () => {
+          if (await verifyPin(pin)) { setAskPin(false); setPin(''); setWrong(false); setAdding(true); }
+          else setWrong(true);
+        }}>
+          {t('pin.submit')}
+        </Button>
+      </div>
+    );
+  }
 
   if (adding) {
     return (
@@ -51,7 +78,7 @@ export function KidProfiles() {
           );
         })}
       </div>
-      <Button variant="secondary" onClick={() => setAdding(true)}>
+      <Button variant="secondary" onClick={() => (hasPin() ? setAskPin(true) : setAdding(true))}>
         <span aria-hidden="true">➕</span> {t('kidProfiles.add')}
       </Button>
     </div>
