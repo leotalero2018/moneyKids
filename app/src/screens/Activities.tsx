@@ -5,6 +5,7 @@ import { auth, db } from '../firebase.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
+import { MoneyInput } from '../components/MoneyInput.js';
 import { ACTIVITY_ICONS, ICON_EMOJI, PILLAR_ICON, type ActivityIconId } from '../lib/activityIcons.js';
 import { seedCatalog, type Pillar } from '../lib/catalog.js';
 import { ActivityIcon } from '../components/ActivityIcon.js';
@@ -225,7 +226,7 @@ export function Activities() {
         <label htmlFor="act-desc">{t('activities.description')}</label>
         <input id="act-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
         <label htmlFor="act-price">{t('activities.price')}</label>
-        <input id="act-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+        <MoneyInput id="act-price" value={price} onChange={setPrice} currency={family.currency} />
         <label htmlFor="act-cat">{t('activities.category')}</label>
         <select
           id="act-cat" value={category}
@@ -323,9 +324,9 @@ export function Activities() {
                       onChange={(e) => setEditing({ ...editing, description: e.target.value })}
                     />
                     <label htmlFor={`edit-price-${activity.id}`}>{t('activities.price')}</label>
-                    <input
-                      id={`edit-price-${activity.id}`} inputMode="decimal" value={editing.price}
-                      onChange={(e) => setEditing({ ...editing, price: e.target.value })}
+                    <MoneyInput
+                      id={`edit-price-${activity.id}`} value={editing.price} currency={family.currency}
+                      onChange={(text) => setEditing({ ...editing, price: text })}
                     />
                     <label htmlFor={`edit-cat-${activity.id}`}>{t('activities.category')}</label>
                     <select

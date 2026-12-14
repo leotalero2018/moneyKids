@@ -1,0 +1,4 @@
+.wrap { display: flex; align-items: center; gap: var(--s-2); max-width: 14rem; }
+.wrap input { flex: 1; min-width: 0; margin-bottom: 0 !important; }
+.prefix { font-weight: 800; color: var(--c-ink-soft); }
+.preview { display: block; margin: var(--s-1) 0 var(--s-3); color: var(--c-money); font-weight: 700; }

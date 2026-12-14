@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { collection, doc, query, updateDoc } from 'firebase/firestore';
 import { minorDigits, parseMajor } from '@money-kids/shared';
 import { coinPilesFor, isValidCoinPiles } from '../lib/coinPiles.js';
+import { MoneyInput } from '../components/MoneyInput.js';
+import { CoinPile } from '../components/CoinPile.js';
+import { Money } from '../components/Money.js';
 import { db } from '../firebase.js';
 import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
@@ -64,12 +67,22 @@ function CoinPileSettings() {
           <label htmlFor={`pile-${key}`}>
             {t(`settings.coinPiles${key[0]!.toUpperCase()}${key.slice(1)}`)}
           </label>
-          <input
-            id={`pile-${key}`} inputMode="decimal" value={shown[key]}
-            onChange={(e) => { setTexts({ ...shown, [key]: e.target.value }); setMessage(null); }}
+          <MoneyInput
+            id={`pile-${key}`} value={shown[key]} currency={family.currency}
+            onChange={(text) => { setTexts({ ...shown, [key]: text }); setMessage(null); }}
           />
         </div>
       ))}
+      {/* what the kid will tap: the saved piles, drawn as the kid sees them */}
+      <p><small>{t('settings.coinPilesPreview')}</small></p>
+      <div className={styles.pilePreview} data-testid="pile-preview">
+        {PILE_KEYS.map((key) => (
+          <span key={key} className={styles.pileChip}>
+            <CoinPile amount={current[key]} currency={family.currency} unit={current.small} />
+            <Money amount={current[key]} />
+          </span>
+        ))}
+      </div>
       {message === 'invalid' && <ErrorBanner message={t('settings.coinPilesInvalid')} />}
       {message === 'error' && <ErrorBanner message={t('common.error')} />}
       {message === 'saved' && <p role="status">{t('settings.coinPilesSaved')}</p>}

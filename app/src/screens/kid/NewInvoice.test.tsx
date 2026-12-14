@@ -144,7 +144,7 @@ describe('NewInvoice at 5-8', () => {
     expect(screen.getByRole('button', { name: /10[.,]?000/ })).toBeInTheDocument();
     expect(screen.queryByTestId('price-choice')).toBeNull();
     await userEvent.click(medium);
-    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await userEvent.click(screen.getByRole('button', { name: /siguiente/i }));
     await waitFor(async () => {
       const all = await invoices();
       expect(all.size).toBe(1);
@@ -193,7 +193,7 @@ describe('NewInvoice at 5-8', () => {
     await signInTestKid(await seedKid(2020));
     renderNew();
     await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
-    await userEvent.click(await screen.findByRole('button', { name: /volver a las imágenes/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^volver$/i }));
     expect(await screen.findByRole('button', { name: /ayudar/i })).toBeInTheDocument();
   });
 
@@ -255,11 +255,11 @@ describe('NewInvoice at 5-8', () => {
     renderNew();
     await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
     const medium = await screen.findByRole('button', { name: /5[.,]?000/ });
-    expect(screen.getByRole('button', { name: /guardar/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /siguiente/i })).toBeDisabled();
     expect(medium).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(medium);
     expect(medium).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /guardar/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /siguiente/i })).toBeEnabled();
   });
 });
 
@@ -289,7 +289,7 @@ describe('sending from the builder', () => {
     renderNew();
     await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
     await userEvent.click(await screen.findByRole('button', { name: /2[.,]?000/ }));
-    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await userEvent.click(screen.getByRole('button', { name: /siguiente/i }));
 
     // at this age the kid typed nothing, so with no photo there is nothing
     // for a parent to review — the send button stays disabled and says why
@@ -314,7 +314,7 @@ describe('sending from the builder', () => {
     renderNew();
     await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
     await userEvent.click(await screen.findByRole('button', { name: /2[.,]?000/ }));
-    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await userEvent.click(screen.getByRole('button', { name: /siguiente/i }));
     expect(await screen.findByRole('button', { name: /enviar/i })).toBeDisabled();
 
     const id = await waitForServerDraft();

@@ -10,6 +10,7 @@ import { Logo } from '../components/Logo.js';
 import { MuteToggle } from '../components/MuteToggle.js';
 import { Pig } from '../components/Pig.js';
 import { useVoice } from '../voice/VoiceContext.js';
+import { lockParentView } from '../lib/pin.js';
 import styles from './KidShell.module.css';
 import { KID_TABS, kidRoutes } from './kidRoutes.js';
 
@@ -31,6 +32,11 @@ export function KidShell() {
     document.documentElement.dataset.ageMode = ageMode;
     return () => { delete document.documentElement.dataset.ageMode; };
   }, [ageMode]);
+
+  // a kid is on this device: the adult view must ask for the PIN next time,
+  // however it is reached (the switcher, a tab, or typing "/"). With no PIN
+  // this does nothing; the parent shell then asks the parent to set one.
+  useEffect(() => { if (status === 'ready') lockParentView(); }, [status]);
 
   if (status === 'loading') return <main><Spinner /></main>;
   if (status === 'signed-out') return <JoinKid />;

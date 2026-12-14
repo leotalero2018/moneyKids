@@ -9,6 +9,7 @@ import { Money } from '../../components/Money.js';
 import { Spinner } from '../../components/Spinner.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { Pig } from '../../components/Pig.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
 import { STATUS_ICON, invoiceTitle, type ActivityRef } from '../../lib/kidInvoiceView.js';
 import styles from './KidInvoices.module.css';
@@ -62,7 +63,15 @@ export function KidInvoices() {
       )}
 
       {invoices.loading && <Spinner />}
-      {!invoices.loading && invoices.docs.length === 0 && <p>{t('kidInvoices.empty')}</p>}
+      {!invoices.loading && invoices.docs.length === 0 && (
+        <div className={styles.empty}>
+          <Pig mood="thinking" size={64} label={t('kidInvoices.empty')} />
+          <p>{t('kidInvoices.empty')}</p>
+          <Link to="/kid" className={styles.open}>
+            <span aria-hidden="true">⭐</span> {t('kidInvoices.emptyAction')}
+          </Link>
+        </div>
+      )}
 
       <ul className={styles.list}>
         {invoices.docs.map((invoice) => {

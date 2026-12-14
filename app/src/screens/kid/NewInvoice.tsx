@@ -349,7 +349,8 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
           )}
           {(!photoFirst || (step === 'price' && !activityId)) && (
             <Button disabled={busy || (photoFirst && chosenMinor === null)} onClick={save}>
-              {t('kidNew.save')}
+              {/* at 5-8 saving is just the next step toward the photo */}
+              {photoFirst ? <>{t('kidNew.next')} <span aria-hidden="true">➡️</span></> : t('kidNew.save')}
             </Button>
           )}
         </Card>
