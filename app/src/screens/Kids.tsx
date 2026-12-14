@@ -33,10 +33,15 @@ export function Kids() {
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
+  // Ages 3 to 18, newest first. Only the year is stored (it picks the age
+  // mode), so each choice says the age the kid turns this year: that is exact
+  // from a year alone, where "is 7" would be wrong before their birthday.
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: 16 }, (_, i) => thisYear - 3 - i);
+
   async function addKid() {
     const year = Number(birthYear);
-    const thisYear = new Date().getFullYear();
-    if (name.trim() === '' || !Number.isInteger(year) || year < 2005 || year > thisYear) {
+    if (name.trim() === '' || !years.includes(year)) {
       setError(t('kids.invalidYear'));
       return;
     }
@@ -86,10 +91,14 @@ export function Kids() {
         <label htmlFor="kid-name">{t('kids.name')}</label>
         <input id="kid-name" value={name} onChange={(e) => setName(e.target.value)} />
         <label htmlFor="kid-year">{t('kids.birthYear')}</label>
-        <input
-          id="kid-year" inputMode="numeric" value={birthYear}
-          onChange={(e) => setBirthYear(e.target.value)}
-        />
+        <select id="kid-year" value={birthYear} onChange={(e) => setBirthYear(e.target.value)}>
+          <option value="" disabled>{t('kids.yearPrompt')}</option>
+          {years.map((y) => (
+            <option key={y} value={String(y)}>
+              {t('kids.yearOption', { year: y, age: thisYear - y })}
+            </option>
+          ))}
+        </select>
         <Button onClick={addKid}>{t('kids.add')}</Button>
       </Card>
 

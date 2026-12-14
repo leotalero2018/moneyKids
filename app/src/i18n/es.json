@@ -54,9 +54,11 @@
     "code": "Mostrar código",
     "codeHelp": "Escribe este código en el dispositivo del niño.",
     "revoke": "Revocar acceso",
-    "invalidYear": "Escribe un año entre 2005 y este año.",
+    "invalidYear": "Escribe el nombre y elige el año de nacimiento.",
     "ageMode": "Modo por edad",
-    "ageModeAuto": "Según la edad"
+    "ageModeAuto": "Según la edad",
+    "yearPrompt": "Elige el año",
+    "yearOption": "{{year}} — cumple {{age}} este año"
   },
   "joinParent": {
     "title": "Unirme a una familia",

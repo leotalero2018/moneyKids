@@ -33,15 +33,37 @@ describe('Kids', () => {
   it('adds a kid with zero balances', async () => {
     renderScreen();
     await userEvent.type(await screen.findByLabelText(/^nombre$/i), 'Mia');
-    await userEvent.type(screen.getByLabelText(/año de nacimiento/i), '2016');
+    await userEvent.selectOptions(screen.getByLabelText(/año de nacimiento/i), '2016');
     await userEvent.click(screen.getByRole('button', { name: /agregar niño/i }));
     await waitFor(async () => {
       const kids = await getDocsFromServer(collection(db, `families/${familyId}/kids`));
       expect(kids.size).toBe(1);
+      expect(kids.docs[0]!.get('birthYear')).toBe(2016);
       expect(kids.docs[0]!.get('spendableBalance')).toBe(0);
       expect(kids.docs[0]!.get('savingsBalance')).toBe(0);
       expect(kids.docs[0]!.get('deductionsEnabled')).toBe(false);
     });
+  });
+
+  it('picks the birth year from a list that says how old the kid turns', async () => {
+    renderScreen();
+    const year = await screen.findByLabelText(/año de nacimiento/i);
+    // a list, not a free text box: nothing to guess about the format
+    expect(year.tagName).toBe('SELECT');
+    const thisYear = new Date().getFullYear();
+    const seven = within(year).getByRole('option', { name: new RegExp(`^${thisYear - 7}\\b`) });
+    expect(seven).toHaveTextContent(/cumple 7 este año/i);
+    // the first choice is a prompt, so nobody gets a year they did not pick
+    expect((year as HTMLSelectElement).value).toBe('');
+  });
+
+  it('asks for a birth year instead of adding a kid without one', async () => {
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/^nombre$/i), 'Mia');
+    await userEvent.click(screen.getByRole('button', { name: /agregar niño/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/elige el año/i);
+    const kids = await getDocsFromServer(collection(db, `families/${familyId}/kids`));
+    expect(kids.size).toBe(0);
   });
 
   it('lists kids with balances and toggles deductions', async () => {
