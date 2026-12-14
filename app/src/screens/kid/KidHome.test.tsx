@@ -212,6 +212,37 @@ describe('KidHome', () => {
       expect(screen.getByRole('link', { name: 'Pasea al perro' })).toHaveTextContent('🐶');
     });
 
+    it('orders the tiles by pillar, then by price', async () => {
+      const code = await seedExtra();
+      await seedDoc(`families/${familyId}/activities/act4`, {
+        titleEs: 'Sé valiente', titleEn: 'Be brave', descriptionEs: '', descriptionEn: '',
+        suggestedPrice: 8000, category: 'courage', icon: 'lion',
+        repeatable: true, active: true, createdBy: 'p1', createdAt: new Date(),
+      });
+      await signInTestKid(code);
+      renderHome();
+      await screen.findByRole('link', { name: 'Sé valiente' });
+      const tiles = screen.getAllByRole('link')
+        .map((l) => l.getAttribute('aria-label'))
+        .filter((n) => n !== 'Muestra lo que hiciste');
+      // learn, courage, ideas, help — the order the new-invoice pillars use
+      expect(tiles).toEqual(['Lee un libro', 'Sé valiente', 'Pasea al perro']);
+    });
+
+    it('greets by first name and says the balance in the card’s name', async () => {
+      await signInTestKid(await seedExtra());
+      renderHome();
+      expect(await screen.findByRole('heading', { name: 'Hola, Mia' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Tienes para gastar.*7[.,]000/ }))
+        .toBeInTheDocument());
+    });
+
+    it('a zero balance says how to earn', async () => {
+      await signInTestKid(await seedAll(true, '5-8', 0));
+      renderHome();
+      expect(await screen.findByText(/haz una actividad para ganar/i)).toBeInTheDocument();
+    });
+
     it('has a big camera link to /kid/new', async () => {
       await signInTestKid(await seedExtra());
       renderHome();

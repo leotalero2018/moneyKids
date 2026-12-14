@@ -1,3 +1,4 @@
+import type { Pillar } from './catalog.js';
 import { doc, serverTimestamp, writeBatch, type Timestamp } from 'firebase/firestore';
 import { canTransition, type DeductionLine, type InvoiceStatus } from '@money-kids/shared';
 import type { FirebaseBundle } from '../firebase.js';
@@ -6,6 +7,8 @@ export interface InvoiceDoc {
   id: string;
   kidId: string;
   activityId: string | null;
+  /** the pillar; null or missing on free-form and legacy invoices */
+  category?: Pillar | null;
   description: string;
   photoPaths: string[];
   voicePath?: string | null;

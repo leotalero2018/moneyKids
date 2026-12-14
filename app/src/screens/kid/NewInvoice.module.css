@@ -25,3 +25,29 @@
   min-width: var(--tap); min-height: var(--tap); font-size: 2rem;
   margin-bottom: var(--s-3); background: none; border: none; cursor: pointer; text-decoration: none;
 }
+/* what this invoice is for: the activity's picture, name and price */
+.activityHead {
+  display: flex; align-items: center; gap: var(--s-3);
+  margin-bottom: var(--s-4); padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius); background: var(--c-surface); box-shadow: var(--shadow);
+}
+.activityTitle { flex: 1; font-weight: 700; }
+.activityPrice { font-size: var(--f-title); font-weight: 800; color: var(--c-money); white-space: nowrap; }
+.confirmPile { display: flex; justify-content: center; margin: 0 0 var(--s-4); }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4); margin-bottom: var(--s-4); }
+.tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--s-2); min-height: calc(var(--tap) * 2.5);
+  border-radius: var(--radius); background: var(--c-surface);
+  box-shadow: var(--shadow-press); text-decoration: none; color: var(--c-ink);
+}
+.tilePrice { font-size: var(--f-body); font-weight: 800; color: var(--c-money); }
+.backLink {
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  min-height: var(--tap); color: var(--c-accent-deep); font-weight: 700; text-decoration: none;
+}
+.invoiceStatus { margin: 0 0 var(--s-2); font-size: var(--f-small); font-weight: 800; color: var(--c-accent-deep); text-transform: uppercase; letter-spacing: 0.04em; }
+/* inside a card: tint the tiles so they do not vanish white-on-white */
+.tiles .tile { background: var(--c-bg); }
+/* the activity line inside the detail card needs no second card around it */
+.activityHead.plain { padding: 0; background: none; box-shadow: none; }

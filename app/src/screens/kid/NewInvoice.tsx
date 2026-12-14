@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
@@ -14,27 +14,42 @@ import { Button } from '../../components/Button.js';
 import { Card } from '../../components/Card.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Money } from '../../components/Money.js';
+import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { useCollection } from '../../hooks/useCollection.js';
 import { PillarIcon } from '../../components/PillarIcon.js';
 import { Spinner } from '../../components/Spinner.js';
 import { InvoicePhotos } from './InvoicePhotos.js';
 import { InvoiceVoice } from './InvoiceVoice.js';
-import type { Pillar } from '../../lib/catalog.js';
+import { PILLARS, type Pillar } from '../../lib/catalog.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
 import styles from './NewInvoice.module.css';
 
-const PILLARS: Pillar[] = ['learn', 'courage', 'ideas', 'help'];
 const PILES = [
   ['small', 'pile_small'], ['medium', 'pile_medium'], ['big', 'pile_big'],
 ] as const;
 
+interface ActivityInfo { title: string; icon: string | null; category: Pillar | null; price: number }
+interface ActivityDoc {
+  id: string; titleEs: string; titleEn: string; category: Pillar; icon?: string | null; suggestedPrice: number;
+}
+
+/**
+ * Keyed by the activity, so moving between /kid/new and /kid/new?activity=…
+ * (a pillar's activity tile, or the tab bar) starts a fresh builder instead
+ * of carrying the last activity's state along.
+ */
 export function NewInvoice() {
+  const [params] = useSearchParams();
+  const activityId = params.get('activity');
+  return <InvoiceBuilder key={activityId ?? ''} activityId={activityId} />;
+}
+
+function InvoiceBuilder({ activityId }: { activityId: string | null }) {
   const { t, i18n } = useTranslation();
   const { say } = useVoice();
   const fb = useFirebase();
   const { familyId, kidId, family, ageMode, status } = useKidSession();
-  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const activityId = params.get('activity');
 
   const [description, setDescription] = useState('');
   const [priceText, setPriceText] = useState('');
@@ -43,7 +58,13 @@ export function NewInvoice() {
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const autoDrafted = useRef(false);
+  // what the tapped activity is, shown above the builder so the kid sees what
+  // and how much this invoice is for
+  const [activity, setActivity] = useState<ActivityInfo | null>(null);
+  // the open-draft lookup is done: the confirm step may show
+  const [activityReady, setActivityReady] = useState(false);
+  // free-form, 5-8: the kid skipped the pillar's activities ("something else")
+  const [freeAmount, setFreeAmount] = useState(false);
 
   // the one place age mode changes BEHAVIOR rather than tokens: at 5-8 the
   // kid does not type, so the photo carries the evidence and a tapped pillar
@@ -64,6 +85,14 @@ export function NewInvoice() {
 
   const [activityFailed, setActivityFailed] = useState(false);
 
+  // a pillar's activities, so a 5-8 kid says WHAT they did, not just its kind
+  const activities = useCollection<ActivityDoc>(
+    status === 'ready' && photoFirst && familyId && !activityId
+      ? query(collection(fb.db, `families/${familyId}/activities`), where('active', '==', true))
+      : null,
+  );
+  const isEn = i18n.language.startsWith('en');
+
   // prefill from the activity the kid tapped on the board
   useEffect(() => {
     if (!familyId || !kidId || !activityId || !family) return;
@@ -76,31 +105,28 @@ export function NewInvoice() {
         const price = snap.get('suggestedPrice') as number;
         const raw = snap.get('category') as string | undefined;
         // a legacy activity may have no (or an unknown) pillar
-        const pillar = (PILLARS as string[]).includes(raw ?? '') ? (raw as Pillar) : null;
+        const pillar = (PILLARS as readonly string[]).includes(raw ?? '') ? (raw as Pillar) : null;
         setPriceText(String(price / 10 ** minorDigits(family.currency)));
         setCategory(pillar);
-        // at 5-8 the activity already says what and how much, so there is
-        // nothing left to ask: the draft is made as soon as it is known
-        if (!photoFirst || autoDrafted.current) return;
+        const title = ((isEn ? snap.get('titleEn') : snap.get('titleEs')) as string | undefined) ?? '';
+        setActivity({ title, icon: (snap.get('icon') as string | undefined) ?? null, category: pillar, price });
+        if (!photoFirst) { setActivityReady(true); return; }
         // reuse the kid's open draft for this activity rather than piling up
-        // empty ones on every tile visit (equality filters only: no index)
+        // empty ones (equality filters only: no index). With none, the kid
+        // confirms first: a tile tapped by accident drafts nothing.
         const open = await getDocs(query(
           collection(fb.db, `families/${familyId}/invoices`),
           where('kidId', '==', kidId), where('activityId', '==', activityId),
           where('status', '==', 'draft'),
         ));
-        if (!live || autoDrafted.current) return;
-        autoDrafted.current = true;
+        if (!live) return;
         if (!open.empty) {
           const millis = (d: (typeof open.docs)[number]) =>
             (d.get('createdAt') as { toMillis?: () => number } | null)?.toMillis?.() ?? Infinity;
           const latest = [...open.docs].sort((x, y) => millis(y) - millis(x))[0]!;
           setInvoiceId(latest.id);
-          return;
         }
-        const title = (i18n.language.startsWith('en') ? snap.get('titleEn') : snap.get('titleEs')) as string | undefined;
-        const text = pillar ? t(`activities.pillars.${pillar}`) : (title ?? '');
-        if (!commit(price, text, pillar)) autoDrafted.current = false;
+        setActivityReady(true);
       } catch {
         if (live && photoFirst) setActivityFailed(true);
       }
@@ -110,9 +136,17 @@ export function NewInvoice() {
   }, [fb.db, familyId, kidId, activityId, family]);
 
   const piles = family ? coinPilesFor(family) : null;
-  const step = category === null && !activityId ? 'pillar' : 'price';
+  const pillarActivities = activities.docs
+    .filter((a) => a.category === category)
+    .sort((x, y) => x.suggestedPrice - y.suggestedPrice);
+  // until the list arrives a pillar's activities are unknown: showing the
+  // piles meanwhile would skip asking what the kid did
+  const activitiesPending = photoFirst && !activityId && category !== null && activities.loading;
+  const step = category === null && !activityId ? 'pillar'
+    : !activityId && photoFirst && !freeAmount && pillarActivities.length > 0 ? 'activity'
+      : 'price';
   // one hook, the clip follows the step, so the header pig repeats what is on screen
-  const pickLine = step === 'pillar' ? 'new_pick_activity' : 'new_pick_price';
+  const pickLine = step === 'price' ? 'new_pick_price' : 'new_pick_activity';
   // after the draft exists the clip follows what the kid has done so far:
   // nothing -> take a photo; a photo -> now record your voice; a voice note
   // -> send it. (A photo alone can already be sent, but the voice is the
@@ -193,9 +227,21 @@ export function NewInvoice() {
     return <div className={styles.screen}><Spinner /></div>;
   }
 
+  const backToPillars = (
+    <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
+      onClick={() => { setCategory(null); setChosenMinor(null); setFreeAmount(false); }}>⬅️</button>
+  );
+
   return (
     <div className={styles.screen}>
       <h1>{t('kidNew.title')}</h1>
+      {activity && (
+        <div className={styles.activityHead} data-testid="activity-head">
+          {activity.category && <ActivityIcon icon={activity.icon} category={activity.category} size="lg" />}
+          <span className={styles.activityTitle}>{activity.title}</span>
+          <span className={styles.activityPrice}><Money amount={activity.price} /></span>
+        </div>
+      )}
       {error && <ErrorBanner message={error} />}
 
       {invoiceId === null && photoFirst && activityId ? (
@@ -204,12 +250,23 @@ export function NewInvoice() {
             <ErrorBanner message={t('common.error')} />
             <Link to="/kid" className={styles.back} aria-label={t('kidNew.backHome')}>🏠</Link>
           </>
+        ) : activity && activityReady ? (
+          <Card label={activity.title}>
+            {piles && (
+              <p className={styles.confirmPile}>
+                <CoinPile amount={activity.price} currency={family.currency} unit={piles.small} />
+              </p>
+            )}
+            <Button disabled={busy} onClick={() => commit(activity.price, activity.title, activity.category)}>
+              {t('kidNew.didIt')}
+            </Button>
+          </Card>
         ) : <Spinner />
       ) : invoiceId === null ? (
         <Card label={t('kidNew.title')}>
           {photoFirst ? (
             <>
-              {step === 'pillar' ? (
+              {activitiesPending ? <Spinner /> : step === 'pillar' ? (
                 <div className={styles.pillars}>
                   {PILLARS.map((pillar) => (
                     <Button key={pillar} variant="secondary" onClick={() => setCategory(pillar)}>
@@ -217,20 +274,37 @@ export function NewInvoice() {
                     </Button>
                   ))}
                 </div>
+              ) : step === 'activity' ? (
+                <>
+                  {backToPillars}
+                  <p>{t('kidNew.pickActivity')}</p>
+                  <div className={styles.tiles}>
+                    {pillarActivities.map((a) => (
+                      <Link
+                        key={a.id} to={`/kid/new?activity=${a.id}`}
+                        aria-label={isEn ? a.titleEn : a.titleEs} className={styles.tile}
+                      >
+                        <ActivityIcon icon={a.icon} category={a.category} size="lg" />
+                        <span className={styles.tilePrice}><Money amount={a.suggestedPrice} /></span>
+                      </Link>
+                    ))}
+                  </div>
+                  <Button variant="secondary" onClick={() => setFreeAmount(true)}>
+                    <span aria-hidden="true">✨</span> {t('kidNew.other')}
+                  </Button>
+                </>
               ) : (
                 <>
-                {!activityId && (
-                  <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
-                    onClick={() => { setCategory(null); setChosenMinor(null); }}>⬅️</button>
-                )}
+                {!activityId && backToPillars}
                 <div className={styles.prices}>
                   {piles && PILES.map(([key, clip]) => (
                     <Button
                       key={key}
                       variant={chosenMinor === piles[key] ? 'primary' : 'secondary'}
+                      aria-pressed={chosenMinor === piles[key]}
                       onClick={() => pickPile(piles[key], clip)}
                     >
-                      <CoinPile amount={piles[key]} currency={family.currency} />
+                      <CoinPile amount={piles[key]} currency={family.currency} unit={piles.small} />
                       <Money amount={piles[key]} />
                     </Button>
                   ))}
@@ -274,7 +348,9 @@ export function NewInvoice() {
             </>
           )}
           {(!photoFirst || (step === 'price' && !activityId)) && (
-            <Button disabled={busy} onClick={save}>{t('kidNew.save')}</Button>
+            <Button disabled={busy || (photoFirst && chosenMinor === null)} onClick={save}>
+              {t('kidNew.save')}
+            </Button>
           )}
         </Card>
       ) : (

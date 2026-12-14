@@ -44,7 +44,7 @@ export function KidShell() {
           <Pig size={48} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </span>
       </header>
-      <main>
+      <main className={styles.main}>
         <Routes>
           {kidRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}
           {KID_TABS.length > 0 && (
@@ -53,7 +53,9 @@ export function KidShell() {
         </Routes>
         {/* on a shared phone this hands the device back; on a kid-only
             device it simply lands on the parent sign-in, which is harmless */}
-        <ProfileSwitcher direction="to-parent" />
+        <div className={styles.handBack}>
+          <ProfileSwitcher direction="to-parent" />
+        </div>
       </main>
       {KID_TABS.length > 0 && <BottomTabs tabs={KID_TABS.map((tab) => ({ ...tab }))} />}
     </>

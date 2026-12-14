@@ -5,3 +5,8 @@
   display: inline-flex; align-items: center; justify-content: center;
   padding: 0; border: 0; background: none; cursor: pointer; font-size: var(--f-title);
 }
+/* the tab bar is fixed: leave room below the last element (the "back to an
+   adult" button) so the bar never covers it, safe area included */
+.main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+/* the hand-back button sits outside each screen's padding */
+.handBack { padding: 0 var(--s-4); }

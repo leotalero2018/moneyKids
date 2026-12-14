@@ -224,7 +224,9 @@
     "showWhatIDid": "Show what I did",
     "inMyPiggy": "In my piggy",
     "freeForm": "I have another idea",
-    "empty": "No activities yet. Ask a grown-up to add some."
+    "empty": "No activities yet. Ask a grown-up to add some.",
+    "zeroHint": "Do an activity to earn!",
+    "balanceLabel": "{{label}}: {{amount}}. Tap to hear it."
   },
   "kidNew": {
     "backHome": "Back home",
@@ -245,7 +247,10 @@
     "photoLimit": "You already have 8 photos.",
     "photoFailed": "That photo could not be uploaded. Try again. You need a connection to upload photos.",
     "needPhoto": "Add a photo or record your voice so you can send it.",
-    "saved": "Saved. Now you can add photos or send it."
+    "saved": "Saved. Now you can add photos or send it.",
+    "didIt": "I did it!",
+    "other": "Something else",
+    "pickActivity": "Which one did you do?"
   },
   "kidNegotiation": {
     "title": "Your invoice",

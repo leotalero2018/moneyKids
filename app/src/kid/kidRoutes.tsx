@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type { TabDef } from '../components/BottomTabs.js';
 import { KidHome } from '../screens/kid/KidHome.js';
 import { NewInvoice } from '../screens/kid/NewInvoice.js';
 import { InvoiceNegotiation } from '../screens/kid/InvoiceNegotiation.js';
@@ -9,10 +10,12 @@ export interface RouteDef { path: string; element: ReactElement }
 // Tasks 4, 5, 8 and 9 append here. Paths are RELATIVE: KidShell renders
 // inside the parent route `/kid/*`, so '' is the kid home and 'new' is
 // /kid/new. Tab `to` values stay absolute, because NavLink needs a real URL.
-export const KID_TABS: { to: string; labelKey: string; icon: string }[] = [
-  { to: '/kid', labelKey: 'kidNav.home', icon: '🏠' },
+export const KID_TABS: TabDef[] = [
+  // exact: /kid is a prefix of every kid page
+  { to: '/kid', labelKey: 'kidNav.home', icon: '🏠', end: true },
   { to: '/kid/new', labelKey: 'kidNav.new', icon: '📷' },
-  { to: '/kid/invoices', labelKey: 'kidNav.invoices', icon: '🧾' },
+  // an invoice is opened from this list, so its page belongs to this tab
+  { to: '/kid/invoices', labelKey: 'kidNav.invoices', icon: '🧾', alsoActiveOn: ['/kid/invoice/'] },
 ];
 
 export const kidRoutes: RouteDef[] = [

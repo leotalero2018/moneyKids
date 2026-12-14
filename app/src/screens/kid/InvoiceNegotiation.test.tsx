@@ -74,6 +74,28 @@ function renderNegotiation() {
 }
 
 describe('InvoiceNegotiation', () => {
+  it('a never-sent draft says what it is, where it stands, the way back, and "send" (not "send again")', async () => {
+    const code = await seedFamily();
+    await seedDoc(`families/${familyId}/activities/act1`, {
+      titleEs: 'Lee un libro y cuéntamelo', titleEn: 'Read a book', descriptionEs: '', descriptionEn: '',
+      suggestedPrice: 5000, category: 'learn', icon: 'book', repeatable: true, active: true,
+      createdBy: 'p', createdAt: new Date(),
+    });
+    await seedDoc(`families/${familyId}/invoices/inv1`, {
+      kidId: 'k1', activityId: 'act1', category: 'learn', description: 'Aprender', photoPaths: [],
+      status: 'draft', requestedAmount: 5000, eventCount: 0, createdAt: new Date(),
+    });
+    await signInTestKid(code);
+    renderNegotiation();
+    expect(await screen.findByRole('button', { name: /enviar a mamá o papá/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /otra vez/i })).toBeNull();
+    expect(await screen.findByText('Lee un libro y cuéntamelo')).toBeInTheDocument();
+    expect(screen.getByText(/sin enviar/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /mis facturas/i })).toHaveAttribute('href', '/kid/invoices');
+    // the pillar's bare name is not an explanation: the box starts empty
+    expect(screen.getByLabelText(/explica/i)).toHaveValue('');
+  });
+
   it('shows both amounts so the choice is legible', async () => {
     await seedCountered(5000);
     renderNegotiation();
