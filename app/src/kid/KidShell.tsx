@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useKidSession } from './KidSessionContext.js';
 import { JoinKid } from '../screens/kid/JoinKid.js';
@@ -11,11 +11,13 @@ import { MuteToggle } from '../components/MuteToggle.js';
 import { Pig } from '../components/Pig.js';
 import { useVoice } from '../voice/VoiceContext.js';
 import { lockParentView } from '../lib/pin.js';
+import { kidBundle } from '../firebase.js';
+import { rememberKidProfile, setActiveKidAppName } from './kidProfiles.js';
 import styles from './KidShell.module.css';
 import { KID_TABS, kidRoutes } from './kidRoutes.js';
 
 export function KidShell() {
-  const { status, ageMode } = useKidSession();
+  const { status, ageMode, kid, kidId, familyId } = useKidSession();
   const { t } = useTranslation();
   const { unlock, replayCurrent } = useVoice();
 
@@ -38,6 +40,16 @@ export function KidShell() {
   // this does nothing; the parent shell then asks the parent to set one.
   useEffect(() => { if (status === 'ready') lockParentView(); }, [status]);
 
+  // remember who is on this device (and their current name) so the profile
+  // picker can offer them; also covers a kid signed in before profiles existed
+  const kidName = kid?.name;
+  useEffect(() => {
+    if (status !== 'ready' || !kidId || !familyId || kidName === undefined) return;
+    const appName = kidBundle().app.name;
+    rememberKidProfile({ appName, kidId, familyId, name: kidName });
+    setActiveKidAppName(appName);
+  }, [status, kidId, familyId, kidName]);
+
   if (status === 'loading') return <main><Spinner /></main>;
   if (status === 'signed-out') return <JoinKid />;
 
@@ -46,6 +58,9 @@ export function KidShell() {
       <header className={styles.header}>
         <Logo variant="mark" />
         <span className={styles.actions}>
+          <Link to="/kid/profiles" className={styles.switch} aria-label={t('kidProfiles.switch')}>
+            <span aria-hidden="true">👥</span>
+          </Link>
           <MuteToggle />
           <Pig size={48} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </span>

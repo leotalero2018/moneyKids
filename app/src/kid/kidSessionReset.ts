@@ -1,7 +1,7 @@
 import { deleteApp } from 'firebase/app';
 import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
-import { kidBundle, newKidBundle, replaceKidBundle } from '../firebase.js';
+import { dropKidBundle, kidBundle, newKidBundle, replaceKidBundle, type FirebaseBundle } from '../firebase.js';
 
 /**
  * Thrown when the kid cache could not be erased. `JoinKid` catches it and
@@ -30,6 +30,8 @@ export class KidCacheNotClearedError extends Error {
  */
 export async function endKidSession(): Promise<void> {
   const fb = kidBundle();
+  // read before deleteApp: a deleted app throws on every property access
+  const appName = fb.app.name;
   await signOut(fb.auth).catch(() => undefined);
   await terminate(fb.db);
 
@@ -44,7 +46,22 @@ export async function endKidSession(): Promise<void> {
   }
 
   await deleteApp(fb.app).catch(() => undefined);
-  replaceKidBundle(newKidBundle());
+  // the same name again: this kid's slot on the device, now empty
+  replaceKidBundle(newKidBundle(appName));
 
   if (!cleared) throw new KidCacheNotClearedError();
+}
+
+/**
+ * Throws away a kid app that will not be kept — the same kid joining this
+ * device twice, say — erasing its cache and freeing its name for good.
+ * Best-effort: nothing else will ever open this app name again.
+ */
+export async function discardKidApp(fb: FirebaseBundle): Promise<void> {
+  const appName = fb.app.name; // before deleteApp, which makes it throw
+  await signOut(fb.auth).catch(() => undefined);
+  await terminate(fb.db).catch(() => undefined);
+  await clearIndexedDbPersistence(fb.db).catch(() => undefined);
+  await deleteApp(fb.app).catch(() => undefined);
+  dropKidBundle(appName);
 }

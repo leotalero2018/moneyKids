@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { hasPin, lockParentView } from '../lib/pin.js';
-import { endKidSession } from '../kid/kidSessionReset.js';
 import { Button } from './Button.js';
 import { ErrorBanner } from './ErrorBanner.js';
 
@@ -18,18 +17,13 @@ export function ProfileSwitcher({ direction }: { direction: 'to-kid' | 'to-paren
   const [error, setError] = useState<string | null>(null);
 
   if (direction === 'to-parent') {
-    // no PIN check here: PinGate guards the parent shell itself, so a kid
-    // tapping this lands on the prompt rather than in the parent view
+    // kids stay signed in: siblings switch between their own profiles with a
+    // tap, each in its own app and cache. What protects the adult side is the
+    // lock — set here too, not only by the kid shell — so PinGate asks first.
     return (
       <Button
         variant="secondary"
-        onClick={async () => {
-          // the kid is done with the device: drop their session and cache
-          // before the parent view comes back. A failed erasure must not
-          // strand them here, so navigate either way.
-          await endKidSession().catch(() => undefined);
-          navigate('/');
-        }}
+        onClick={() => { lockParentView(); navigate('/'); }}
       >
         {t('switcher.toParent')}
       </Button>

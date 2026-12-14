@@ -4,6 +4,7 @@ import { KidHome } from '../screens/kid/KidHome.js';
 import { NewInvoice } from '../screens/kid/NewInvoice.js';
 import { InvoiceNegotiation } from '../screens/kid/InvoiceNegotiation.js';
 import { KidInvoices } from '../screens/kid/KidInvoices.js';
+import { KidProfiles } from '../screens/kid/KidProfiles.js';
 
 export interface RouteDef { path: string; element: ReactElement }
 
@@ -24,4 +25,6 @@ export const kidRoutes: RouteDef[] = [
   { path: 'invoices', element: <KidInvoices /> },
   // no tab: reached from the history list
   { path: 'invoice/:invoiceId', element: <InvoiceNegotiation /> },
+  // no tab: reached from the header's "switch kid" button
+  { path: 'profiles', element: <KidProfiles /> },
 ];

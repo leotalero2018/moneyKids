@@ -6,6 +6,7 @@ import {
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage, type FirebaseStorage } from 'firebase/storage';
+import { FIRST_KID_APP_NAME, activeKidAppName, setActiveKidAppName } from './kid/kidProfiles.js';
 
 const config = {
   apiKey: import.meta.env.VITE_FB_API_KEY,
@@ -23,7 +24,7 @@ export interface FirebaseBundle {
   label: 'parent' | 'kid';
 }
 
-export const KID_APP_NAME = 'kid';
+export const KID_APP_NAME = FIRST_KID_APP_NAME;
 
 /**
  * Persistent cache is what lets a kid draft an invoice with no signal and
@@ -57,11 +58,11 @@ function firestoreFor(app: FirebaseApp, label: 'parent' | 'kid'): Firestore {
   }
 }
 
-function bundle(label: 'parent' | 'kid'): FirebaseBundle {
+function bundle(label: 'parent' | 'kid', appName: string = label): FirebaseBundle {
   // named apps are what make two live sessions possible: Firebase Auth keys
   // its persisted user by app name, so the parent and the kid do not evict
-  // each other
-  const app = initializeApp(config, label);
+  // each other — and, one app per kid, siblings do not evict each other
+  const app = initializeApp(config, appName);
   const auth = getAuth(app);
   const db = firestoreFor(app, label);
   const fns = getFunctions(app);
@@ -89,11 +90,44 @@ export const parentFb = bundle('parent');
  * the instance — which is impossible if the bundle is a const the whole app
  * imported. Task 11 implements the reset; this is the seam it needs.
  */
-let currentKid = bundle(KID_APP_NAME);
+const kidBundles = new Map<string, FirebaseBundle>();
+const listeners = new Set<() => void>();
+
+/** The bundle for one kid's app name, built once and then reused. */
+export function kidBundleFor(appName: string): FirebaseBundle {
+  let fb = kidBundles.get(appName);
+  if (!fb) { fb = bundle('kid', appName); kidBundles.set(appName, fb); }
+  return fb;
+}
+
+let currentKid = kidBundleFor(activeKidAppName());
 
 export function kidBundle(): FirebaseBundle { return currentKid; }
 
-export function replaceKidBundle(next: FirebaseBundle): void { currentKid = next; }
+/** Re-render hook for screens that read kidBundle(): fires on every swap. */
+export function subscribeKidBundle(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function replaceKidBundle(next: FirebaseBundle): void {
+  kidBundles.set(next.app.name, next);
+  currentKid = next;
+  listeners.forEach((l) => l());
+}
+
+/**
+ * Makes another kid on this device the active one. Nothing is signed out or
+ * erased: each kid's session and cache live in their own app.
+ */
+export function switchKidBundle(appName: string): FirebaseBundle {
+  setActiveKidAppName(appName);
+  replaceKidBundle(kidBundleFor(appName));
+  return currentKid;
+}
+
+/** Forgets a deleted app, so the next kidBundleFor builds a live one. */
+export function dropKidBundle(appName: string): void { kidBundles.delete(appName); }
 
 /**
  * Rebuilds the kid bundle under the SAME app name.
@@ -109,7 +143,10 @@ export function replaceKidBundle(next: FirebaseBundle): void { currentKid = next
  * with a live same-name app returns that existing instance — which, after a
  * reset, is the terminated one — so delete first, then call this.
  */
-export function newKidBundle(): FirebaseBundle { return bundle(KID_APP_NAME); }
+export function newKidBundle(appName: string = KID_APP_NAME): FirebaseBundle {
+  kidBundles.delete(appName);
+  return kidBundleFor(appName);
+}
 
 // the original singleton names, bound to the parent bundle: every parent
 // screen and test written in Plan 2 keeps working with no edit

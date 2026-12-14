@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { kidBundle, switchKidBundle } from '../../firebase.js';
+import { listKidProfiles } from '../../kid/kidProfiles.js';
+import { greetingName } from '../../lib/kidName.js';
+import { Button } from '../../components/Button.js';
+import { JoinKid } from './JoinKid.js';
+import styles from './KidProfiles.module.css';
+
+/**
+ * "Who are you?" — every kid who has joined this phone, one tap each, plus a
+ * way to add another with a code. Switching needs no PIN: siblings share the
+ * phone, and a parent still reviews every invoice.
+ */
+export function KidProfiles() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  const current = kidBundle().app.name;
+  const profiles = listKidProfiles();
+
+  if (adding) {
+    return (
+      <div className={styles.screen}>
+        <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
+          onClick={() => setAdding(false)}>⬅️</button>
+        <JoinKid adding onDone={() => navigate('/kid')} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.screen}>
+      <h1>{t('kidProfiles.title')}</h1>
+      <div className={styles.grid}>
+        {profiles.map((p) => {
+          const name = greetingName(p.name) || t('kidProfiles.unnamed');
+          return (
+            <button
+              key={p.appName} type="button" className={styles.profile}
+              aria-current={p.appName === current ? 'true' : undefined}
+              onClick={() => { switchKidBundle(p.appName); navigate('/kid'); }}
+            >
+              <span aria-hidden="true" className={styles.avatar}>{name.charAt(0)}</span>
+              <span>{name}</span>
+            </button>
+          );
+        })}
+      </div>
+      <Button variant="secondary" onClick={() => setAdding(true)}>
+        <span aria-hidden="true">➕</span> {t('kidProfiles.add')}
+      </Button>
+    </div>
+  );
+}
