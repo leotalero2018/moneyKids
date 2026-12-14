@@ -5,9 +5,9 @@ export function Logo({ variant }: { variant: 'full' | 'mark' }) {
     <svg
       role="img"
       aria-label="Money Kids"
-      width={full ? 150 : 40}
+      width={full ? 172 : 40}
       height={full ? 40 : 40}
-      viewBox={full ? '0 0 150 40' : '0 0 40 40'}
+      viewBox={full ? '0 0 172 40' : '0 0 40 40'}
     >
       <rect width="40" height="40" rx="9" fill="var(--c-accent)" />
       <circle cx="19" cy="9" r="3" fill="var(--c-coin)" />

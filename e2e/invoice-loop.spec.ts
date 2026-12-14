@@ -57,7 +57,7 @@ async function addKid(page: Page, name: string): Promise<string> {
   // tabs render is a component-test concern; this suite is about the loop.
   await page.goto('/kids');
   await page.getByLabel(/^nombre$/i).fill(name);
-  await page.getByLabel(/año de nacimiento/i).fill('2016');
+  await page.getByLabel(/año de nacimiento/i).selectOption('2016');
   await page.getByRole('button', { name: /agregar niño/i }).click();
   const card = page.getByRole('group', { name: new RegExp(name) });
   await card.getByRole('button', { name: /mostrar código/i }).click();

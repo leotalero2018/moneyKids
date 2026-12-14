@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { doc, getDocFromServer, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
-import { initI18n } from '../i18n/index.js';
+import i18next from 'i18next';
+import { initI18n, savedLanguage } from '../i18n/index.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { SessionProvider } from '../session/SessionContext.js';
 import { Settings } from './Settings.js';
@@ -64,5 +65,34 @@ describe('Settings coin piles', () => {
     await userEvent.click(screen.getByRole('button', { name: /guardar montones/i }));
     expect(await screen.findByText(/cada uno mayor/i)).toBeInTheDocument();
     expect((await getDocFromServer(doc(db, 'families', familyId))).get('coinPiles')).toBeUndefined();
+  });
+});
+
+describe('Settings errors and language', () => {
+  it('shows a PIN error inside the PIN section, not at the top of the page', async () => {
+    renderScreen();
+    const pinCard = await screen.findByRole('group', { name: /pin/i });
+    await userEvent.type(within(pinCard).getByLabelText(/escribe el pin/i), '12');
+    await userEvent.click(within(pinCard).getByRole('button', { name: /guardar pin/i }));
+    expect(await within(pinCard).findByRole('alert')).toHaveTextContent(/4 y 8/);
+  });
+
+  it('remembers the chosen language for the next visit', async () => {
+    // jsdom here has no usable localStorage; the same stub the kid tests use
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    });
+    try {
+      expect(savedLanguage()).toBe('es');
+      renderScreen();
+      await userEvent.selectOptions(await screen.findByRole('combobox', { name: /idioma/i }), 'en');
+      expect(savedLanguage()).toBe('en');
+    } finally {
+      vi.unstubAllGlobals();
+      await i18next.changeLanguage('es');
+    }
   });
 });

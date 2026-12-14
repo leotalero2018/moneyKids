@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { validateDeductionRules, type DeductionRule, type Destination } from '@money-kids/shared';
 import { useSession } from '../session/SessionContext.js';
 import { callables } from '../lib/callables.js';
+import { callableErrorKey } from '../lib/callableErrors.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { Button } from '../components/Button.js';
 import { Card } from '../components/Card.js';
@@ -44,22 +45,24 @@ export function DeductionSettings() {
       validateDeductionRules(next);
       await callables(fb).setDeductionRules({ familyId, rules: next });
     } catch (e) {
-      setError(/sum|exceed/i.test((e as Error).message) ? t('deductions.tooMuch') : t('common.error'));
+      setError(/sum|exceed/i.test((e as Error).message) ? t('deductions.tooMuch') : t(callableErrorKey(e)));
     } finally {
       setBusy(false);
     }
   }
 
   async function add() {
+    // names first: they are the first fields on the form, and an empty form
+    // should not answer with a complaint about the percentage alone
+    if (nameEs.trim() === '' || nameEn.trim() === '') {
+      setError(t('deductions.namesRequired'));
+      return;
+    }
     let basisPoints: number;
     try {
       basisPoints = percentToBasisPoints(percent);
     } catch {
       setError(t('deductions.badPercent'));
-      return;
-    }
-    if (nameEs.trim() === '' || nameEn.trim() === '') {
-      setError(t('common.error'));
       return;
     }
     const next = [...rules, {

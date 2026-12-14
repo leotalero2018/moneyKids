@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
-import { initI18n } from './i18n/index.js';
+import { initI18n, savedLanguage } from './i18n/index.js';
 import { kidBundle } from './firebase.js';
 import '@fontsource/baloo-2/latin-600.css';
 import '@fontsource/baloo-2/latin-ext-600.css';
@@ -40,7 +40,7 @@ if (import.meta.env.DEV) {
   });
 }
 
-void initI18n('es').then(() => {
+void initI18n(savedLanguage()).then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
