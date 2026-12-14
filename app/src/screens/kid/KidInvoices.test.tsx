@@ -75,6 +75,28 @@ describe('KidInvoices', () => {
     expect(screen.queryByText(/Secreto de mi hermano/)).toBeNull();
   });
 
+  it('names the activity with its picture and shows each status with an icon', async () => {
+    await seedHistory(2020);
+    await seedDoc(`families/${familyId}/activities/act1`, {
+      titleEs: 'Lee un libro y cuéntamelo', titleEn: 'Read a book', descriptionEs: '', descriptionEn: '',
+      suggestedPrice: 5000, category: 'learn', icon: 'book', repeatable: true, active: true,
+      createdBy: 'p', createdAt: new Date(),
+    });
+    // an older draft whose description is only the pillar's name
+    await seedDoc(`families/${familyId}/invoices/draft1`, {
+      kidId: 'k1', activityId: 'act1', category: 'learn', description: 'Aprender', photoPaths: [],
+      status: 'draft', requestedAmount: 5000, eventCount: 0, createdAt: new Date('2026-09-03'),
+    });
+    renderHistory();
+    const draft = await screen.findByTestId('invoice-draft1');
+    await waitFor(() => expect(draft).toHaveTextContent('Lee un libro y cuéntamelo'));
+    expect(draft).toHaveTextContent('📚');
+    expect(draft).toHaveTextContent('✉️');
+    expect(draft).toHaveTextContent(/sin enviar/i);
+    expect(screen.getByTestId('invoice-appr1')).toHaveTextContent('✅');
+    expect(screen.getByRole('link', { name: /ver/i })).toHaveAttribute('href', '/kid/invoice/draft1');
+  });
+
   it('shows the pay stub on an approved invoice', async () => {
     await seedHistory(2016);
     renderHistory();

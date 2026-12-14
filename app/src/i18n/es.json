@@ -224,7 +224,9 @@
     "showWhatIDid": "Muestra lo que hiciste",
     "inMyPiggy": "En mi cerdito",
     "freeForm": "Tengo otra idea",
-    "empty": "Todavía no hay actividades. Pídele a tu mamá o papá que agreguen algunas."
+    "empty": "Todavía no hay actividades. Pídele a tu mamá o papá que agreguen algunas.",
+    "zeroHint": "¡Haz una actividad para ganar!",
+    "balanceLabel": "{{label}}: {{amount}}. Toca para oírlo."
   },
   "kidNew": {
     "backHome": "Volver al inicio",
@@ -245,7 +247,10 @@
     "photoLimit": "Ya tienes 8 fotos.",
     "photoFailed": "Esa foto no se pudo subir. Intenta otra vez. Necesitas internet para subir fotos.",
     "needPhoto": "Agrega una foto o graba tu voz para poder enviar.",
-    "saved": "Guardada. Ahora puedes agregar fotos o enviarla."
+    "saved": "Guardada. Ahora puedes agregar fotos o enviarla.",
+    "didIt": "¡Lo hice!",
+    "other": "Otra cosa",
+    "pickActivity": "¿Cuál hiciste?"
   },
   "kidNegotiation": {
     "title": "Tu factura",

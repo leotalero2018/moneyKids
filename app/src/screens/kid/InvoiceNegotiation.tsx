@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { formatMinor } from '@money-kids/shared';
 import { useFirebase } from '../../firebase/FirebaseContext.js';
 import { useDoc } from '../../hooks/useDoc.js';
@@ -18,13 +18,16 @@ import { approvalTotals, markCelebrated } from '../../kid/useApprovalCelebration
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Money } from '../../components/Money.js';
 import { Spinner } from '../../components/Spinner.js';
+import { ActivityIcon } from '../../components/ActivityIcon.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
+import { STATUS_ICON, invoiceTitle, type ActivityRef } from '../../lib/kidInvoiceView.js';
+import { PILLARS } from '../../lib/catalog.js';
 import styles from './NewInvoice.module.css';
 
 const UNSENT = ['draft', 'returned', 'countered'];
 
 export function InvoiceNegotiation() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { invoiceId } = useParams();
   const fb = useFirebase();
   const { say } = useVoice();
@@ -40,6 +43,9 @@ export function InvoiceNegotiation() {
 
   const data = invoice.data;
   const loadedId = data?.id;
+  const activity = useDoc<ActivityRef>(
+    familyId && data?.activityId ? `families/${familyId}/activities/${data.activityId}` : null,
+  );
 
   // A parent voice reply is the screen's line, but only while it answers the
   // current round (a later resend and text-only return leaves it stale): the reply itself auto-plays
@@ -63,7 +69,13 @@ export function InvoiceNegotiation() {
     if (approvedId && familyId && kidId) markCelebrated(familyId, kidId, [approvedId]);
   }, [approvedId, familyId, kidId]);
 
-  useEffect(() => { if (data) setText(data.description); }, [loadedId]);
+  // a draft made by tapping a pillar carries only the pillar's name, which is
+  // not an explanation: the box starts empty rather than saying "Aprender"
+  useEffect(() => {
+    if (!data) return;
+    const pillarNames = PILLARS.flatMap((p) => ['es', 'en'].map((lng) => t(`activities.pillars.${p}`, { lng })));
+    setText(pillarNames.includes(data.description) ? '' : data.description);
+  }, [loadedId]);
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -83,9 +95,17 @@ export function InvoiceNegotiation() {
   if (invoice.error || !data) return <div className={styles.screen}><ErrorBanner /></div>;
 
   const counter = data.counterOffer;
+  const title = invoiceTitle(data, activity.data, i18n.language === 'es');
+  const pillar = activity.data?.category ?? data.category ?? null;
+  // what the kid typed; an emptied box keeps the stored words rather than
+  // sending a blank description
+  const explanation = text.trim() || data.description;
 
   return (
     <div className={styles.screen}>
+      <Link to="/kid/invoices" className={styles.backLink}>
+        <span aria-hidden="true">⬅️</span> {t('kidNav.invoices')}
+      </Link>
       <h1>{t('kidNegotiation.title')}</h1>
       {error && <ErrorBanner message={error} />}
       {data.status === 'approved' && !celebrated && (
@@ -107,6 +127,14 @@ export function InvoiceNegotiation() {
       )}
 
       <Card label={t('kidNegotiation.title')}>
+        <p className={styles.invoiceStatus}>
+          <span aria-hidden="true">{STATUS_ICON[data.status]}</span>{' '}
+          {t(`kidInvoices.statuses.${data.status}`)}
+        </p>
+        <p className={`${styles.activityHead} ${styles.plain}`}>
+          {pillar && <ActivityIcon icon={activity.data?.icon} category={pillar} size="lg" />}
+          <span className={styles.activityTitle}>{title}</span>
+        </p>
         <p data-testid="asked">
           {t('kidNegotiation.asked')}: <Money amount={data.requestedAmount} />
         </p>
@@ -146,7 +174,7 @@ export function InvoiceNegotiation() {
 
           <label htmlFor="neg-text">{t('kidNegotiation.explain')}</label>
           <textarea
-            id="neg-text" value={text} maxLength={1000}
+            id="neg-text" value={text} maxLength={1000} placeholder={t('kidNew.whatHint')}
             onChange={(e) => setText(e.target.value)}
           />
           <Button
@@ -157,16 +185,17 @@ export function InvoiceNegotiation() {
               // silent discount
               await updateDraft(fb, {
                 familyId, invoiceId: data.id, status: data.status,
-                fields: { description: text.trim() },
+                fields: { description: explanation },
               });
               await sendInvoice(fb, {
                 familyId,
-                invoice: { ...data, description: text.trim() },
+                invoice: { ...data, description: explanation },
               });
               void say('sent');
             })}
           >
-            {t('kidNegotiation.resend')}
+            {/* a draft has never been sent, so "again" would be wrong */}
+            {data.status === 'draft' ? t('kidNew.send') : t('kidNegotiation.resend')}
           </Button>
         </>
       )}

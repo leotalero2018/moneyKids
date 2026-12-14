@@ -5,6 +5,9 @@ import type { ActivityIconId } from './activityIcons.js';
 
 export type Pillar = 'learn' | 'courage' | 'ideas' | 'help';
 
+/** The four pillars, in the order kids are shown them. */
+export const PILLARS: readonly Pillar[] = ['learn', 'courage', 'ideas', 'help'];
+
 export interface CatalogEntry {
   titleEs: string;
   titleEn: string;
@@ -18,12 +21,20 @@ export interface CatalogEntry {
 }
 
 /**
+ * Major units one catalog "unit" is worth. A catalog price is a small number
+ * sized for dollars or euros; in COP that number of pesos is about one US
+ * cent, so COP counts in thousands, the same scale as its coin piles
+ * (2.000 / 5.000 / 10.000). Seeding 3-8 pesos was a real bug.
+ */
+const CATALOG_UNIT_MAJOR: Record<string, number> = { COP: 1000 };
+
+/**
  * A catalog price is currency-agnostic, so it scales at seed time. The entry
  * field is `suggestedMajor`; the Firestore field is `suggestedPrice` and is
  * always minor units. Conflating them is a 100x money bug.
  */
 export function catalogPriceInMinor(major: number, currency: string): number {
-  return major * 10 ** minorDigits(currency);
+  return major * (CATALOG_UNIT_MAJOR[currency] ?? 1) * 10 ** minorDigits(currency);
 }
 
 export const STARTER_CATALOG: readonly CatalogEntry[] = [

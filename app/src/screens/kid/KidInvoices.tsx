@@ -8,7 +8,9 @@ import { Card } from '../../components/Card.js';
 import { Money } from '../../components/Money.js';
 import { Spinner } from '../../components/Spinner.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
+import { ActivityIcon } from '../../components/ActivityIcon.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
+import { STATUS_ICON, invoiceTitle, type ActivityRef } from '../../lib/kidInvoiceView.js';
 import styles from './KidInvoices.module.css';
 
 const UNSENT = ['draft', 'returned', 'countered'];
@@ -29,6 +31,12 @@ export function KidInvoices() {
         )
       : null,
   );
+
+  // every activity, retired ones too: an old invoice still names what it was for
+  const activities = useCollection<ActivityRef>(
+    familyId ? collection(db, `families/${familyId}/activities`) : null,
+  );
+  const byId = new Map(activities.docs.map((a) => [a.id, a]));
 
   if (status !== 'ready') return <div className={styles.screen}><Spinner /></div>;
   if (invoices.error) return <div className={styles.screen}><ErrorBanner /></div>;
@@ -57,12 +65,22 @@ export function KidInvoices() {
       {!invoices.loading && invoices.docs.length === 0 && <p>{t('kidInvoices.empty')}</p>}
 
       <ul className={styles.list}>
-        {invoices.docs.map((invoice) => (
-          <li key={invoice.id}>
-            <Card label={invoice.description}>
-              <p className={styles.status}>{t(`kidInvoices.statuses.${invoice.status}`)}</p>
-              <h3>{invoice.description}</h3>
-              <p><Money amount={invoice.requestedAmount} /></p>
+        {invoices.docs.map((invoice) => {
+          const activity = invoice.activityId ? byId.get(invoice.activityId) : undefined;
+          const title = invoiceTitle(invoice, activity, isEs);
+          const pillar = activity?.category ?? invoice.category ?? null;
+          return (
+          <li key={invoice.id} data-testid={`invoice-${invoice.id}`}>
+            <Card label={title}>
+              <p className={styles.status}>
+                <span aria-hidden="true">{STATUS_ICON[invoice.status]}</span>{' '}
+                {t(`kidInvoices.statuses.${invoice.status}`)}
+              </p>
+              <h3 className={styles.title}>
+                {pillar && <ActivityIcon icon={activity?.icon} category={pillar} size="lg" />}
+                <span>{title}</span>
+              </h3>
+              <p className={styles.amount}><Money amount={invoice.requestedAmount} /></p>
 
               {invoice.status === 'approved' && invoice.deductions && (
                 <div data-testid={`paystub-${invoice.id}`} className={styles.stub}>
@@ -84,11 +102,14 @@ export function KidInvoices() {
               )}
 
               {UNSENT.includes(invoice.status) && (
-                <Link to={`/kid/invoice/${invoice.id}`}>{t('kidInvoices.open')}</Link>
+                <Link to={`/kid/invoice/${invoice.id}`} className={styles.open}>
+                  {t('kidInvoices.open')} <span aria-hidden="true">➡️</span>
+                </Link>
               )}
             </Card>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );

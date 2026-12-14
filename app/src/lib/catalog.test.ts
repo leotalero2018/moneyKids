@@ -26,8 +26,11 @@ describe('starter catalog', () => {
     expect(new Set(icons).size).toBe(icons.length);
   });
   it('scales suggested prices into the family currency minor units', () => {
-    // 5 major units is 500 cents in USD but 5 pesos in COP
+    // 5 major units is 500 cents in USD
     expect(catalogPriceInMinor(5, 'USD')).toBe(500);
-    expect(catalogPriceInMinor(5, 'COP')).toBe(5);
+    // but 5 pesos is meaningless pocket money: a catalog "5" is $ 5.000 in
+    // COP, on the same scale as the COP coin piles (2.000 / 5.000 / 10.000)
+    expect(catalogPriceInMinor(5, 'COP')).toBe(5000);
+    expect(catalogPriceInMinor(5, 'EUR')).toBe(500);
   });
 });

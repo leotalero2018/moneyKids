@@ -22,3 +22,13 @@
   padding: var(--s-3);
   font-weight: 600;
 }
+.list > li { margin-bottom: var(--s-3); }
+.title { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-1); }
+.amount { margin: 0; font-weight: 800; color: var(--c-money); }
+/* the app's own button look, not the browser's blue underlined link */
+.open {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap); margin-top: var(--s-3); padding: 0 var(--s-5);
+  border-radius: var(--radius); background: var(--c-accent); color: var(--c-accent-ink);
+  font-weight: 700; text-decoration: none; box-shadow: var(--shadow-press);
+}

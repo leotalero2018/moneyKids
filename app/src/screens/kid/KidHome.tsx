@@ -14,7 +14,11 @@ import { amountClips } from '../../voice/amountClips.js';
 import { Celebrate } from '../../components/Celebrate.js';
 import { useApprovalCelebration, type CelebrationInvoice } from '../../kid/useApprovalCelebration.js';
 import { Spinner } from '../../components/Spinner.js';
-import type { Pillar } from '../../lib/catalog.js';
+import { formatMinor } from '@money-kids/shared';
+import { PILLARS, type Pillar } from '../../lib/catalog.js';
+import { coinPilesFor } from '../../lib/coinPiles.js';
+import { greetingName } from '../../lib/kidName.js';
+import { useCurrencyAndLocale } from '../../components/useCurrency.js';
 import styles from './KidHome.module.css';
 
 interface Activity {
@@ -30,6 +34,7 @@ export function KidHome() {
   const { db } = useFirebase();
   const { familyId, kidId, kid, family, ageMode, status } = useKidSession();
   const isEs = i18n.language === 'es';
+  const { locale } = useCurrencyAndLocale();
 
   const { say, replayCurrent } = useVoice();
   useNarration('home_welcome', { auto: ageMode === '5-8' });
@@ -67,9 +72,13 @@ export function KidHome() {
 
   if (status !== 'ready' || !kid) return <div className={styles.screen}><Spinner /></div>;
 
-  const offered = activities.docs.filter(
-    (activity) => activity.repeatable || !usedOneTime.has(activity.id),
-  );
+  // grouped by pillar in the order the new-invoice screen shows them, then
+  // cheapest first, instead of whatever order Firestore returns
+  const pillarRank = (p: Pillar) => { const i = PILLARS.indexOf(p); return i < 0 ? PILLARS.length : i; };
+  const offered = activities.docs
+    .filter((activity) => activity.repeatable || !usedOneTime.has(activity.id))
+    .sort((x, y) => pillarRank(x.category) - pillarRank(y.category) || x.suggestedPrice - y.suggestedPrice);
+  const greeting = t('kidHome.greeting', { name: greetingName(kid.name, locale) });
 
   const title = (a: Activity) => (isEs ? a.titleEs : a.titleEn);
 
@@ -87,11 +96,23 @@ export function KidHome() {
         <div className={styles.pigTop}>
           <Pig size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </div>
-        <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
-        <button type="button" className={styles.hero} onClick={sayBalance}>
-          <CoinPile amount={kid.spendableBalance} currency={currency} />
+        <h1>{greeting}</h1>
+        {/* tapping the card reads the balance aloud: its name says so */}
+        <button
+          type="button" className={styles.hero} onClick={sayBalance}
+          aria-label={t('kidHome.balanceLabel', {
+            label: t('kidHome.spendable'),
+            amount: formatMinor(kid.spendableBalance, currency, locale),
+          })}
+        >
           <span className={styles.label}>{t('kidHome.spendable')}</span>
           <span className={styles.big} data-testid="spendable"><Money amount={kid.spendableBalance} /></span>
+          <CoinPile
+            amount={kid.spendableBalance} currency={currency}
+            unit={family ? coinPilesFor(family).small : undefined}
+          />
+          {kid.spendableBalance === 0 && <span className={styles.hint}>{t('kidHome.zeroHint')}</span>}
+          <span aria-hidden="true" className={styles.speaker}>🔊</span>
         </button>
         {activities.loading && <Spinner />}
         {!activities.loading && offered.length === 0 && (
@@ -123,7 +144,7 @@ export function KidHome() {
   return (
     <div className={ageMode === '12-16' ? `${styles.screen} ${styles.dense}` : styles.screen}>
       {celebration}
-      <h1>{t('kidHome.greeting', { name: kid.name })}</h1>
+      <h1>{greeting}</h1>
 
       <div className={styles.balances}>
         <p className={styles.label}>
@@ -132,6 +153,7 @@ export function KidHome() {
         <p className={styles.big} data-testid="spendable">
           <Money amount={kid.spendableBalance} />
         </p>
+        {kid.spendableBalance === 0 && <p className={styles.hint}>{t('kidHome.zeroHint')}</p>}
         {kid.deductionsEnabled && (
           <>
             <p className={styles.label}>{t('kidHome.savings')}</p>

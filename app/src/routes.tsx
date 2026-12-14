@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type { TabDef } from './components/BottomTabs.js';
 
 // Paths are RELATIVE: the parent shell renders inside App's `path="*"`
 // route, and an absolute child path does not match under a splat — every tab
@@ -14,8 +15,9 @@ import { JoinParent } from './screens/JoinParent.js';
 
 export interface RouteDef { path: string; element: ReactElement }
 
-export const PARENT_TABS: { to: string; labelKey: string }[] = [
-  { to: '/inbox', labelKey: 'nav.inbox' },
+export const PARENT_TABS: TabDef[] = [
+  // an invoice is opened from the inbox, so its page belongs to that tab
+  { to: '/inbox', labelKey: 'nav.inbox', alsoActiveOn: ['/invoice/'] },
   { to: '/activities', labelKey: 'nav.activities' },
   { to: '/kids', labelKey: 'nav.kids' },
   { to: '/payouts', labelKey: 'nav.payouts' },

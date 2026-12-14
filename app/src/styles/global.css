@@ -24,3 +24,8 @@ h1 { font-size: var(--f-title); }
   align-items: center;
   padding: var(--s-3) var(--s-4) 0;
 }
+
+/* `hidden` must win over any screen rule that sets display. A screen-level
+   `input { display: block }` was showing the native file picker ("Choose
+   File / No file chosen") that the photo button is meant to replace. */
+[hidden] { display: none !important; }

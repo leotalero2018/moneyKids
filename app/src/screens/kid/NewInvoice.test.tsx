@@ -207,6 +207,7 @@ describe('NewInvoice at 5-8', () => {
   it('visiting the same activity twice reuses the one draft', async () => {
     await signInTestKid(await seedKid(2020));
     const first = renderNew('?activity=act1');
+    await userEvent.click(await screen.findByRole('button', { name: /lo hice/i }));
     await waitForServerDraft();
     await screen.findByRole('button', { name: /enviar/i });
     first.unmount();
@@ -215,18 +216,50 @@ describe('NewInvoice at 5-8', () => {
     expect((await invoices()).size).toBe(1);
   });
 
-  it('from an activity: no pillar, no price, draft carries the suggested price', async () => {
+  it('from an activity: shows what and how much, and drafts nothing until the kid confirms', async () => {
     await signInTestKid(await seedKid(2020));
     renderNew('?activity=act1');
+    // a tile tapped by accident must not leave an empty draft behind
+    const confirm = await screen.findByRole('button', { name: /lo hice/i });
+    expect(screen.getByText('Lee un libro')).toBeInTheDocument();
+    expect(screen.getAllByText(/5[.,]000/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /valentía/i })).toBeNull();
+    expect((await invoices()).size).toBe(0);
+
+    await userEvent.click(confirm);
     await waitFor(async () => {
       const all = await invoices();
       expect(all.size).toBe(1);
       expect(all.docs[0]!.get('requestedAmount')).toBe(5000);
       expect(all.docs[0]!.get('activityId')).toBe('act1');
       expect(all.docs[0]!.get('category')).toBe('learn');
+      // the activity's own name, not the pillar's
+      expect(all.docs[0]!.get('description')).toBe('Lee un libro');
     }, { timeout: 5000 });
-    expect(screen.queryByRole('button', { name: /valentía/i })).toBeNull();
     expect(await screen.findByRole('button', { name: /enviar/i })).toBeDisabled();
+  });
+
+  it('free-form: a pillar that has activities offers them before the coin piles', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /aprender/i }));
+    expect(await screen.findByRole('link', { name: 'Lee un libro' }))
+      .toHaveAttribute('href', '/kid/new?activity=act1');
+    expect(screen.queryByRole('button', { name: /2[.,]?000/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /otra cosa/i }));
+    expect(await screen.findByRole('button', { name: /2[.,]?000/ })).toBeInTheDocument();
+  });
+
+  it('cannot save before a pile is picked, and says which pile is picked', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /valentía/i }));
+    const medium = await screen.findByRole('button', { name: /5[.,]?000/ });
+    expect(screen.getByRole('button', { name: /guardar/i })).toBeDisabled();
+    expect(medium).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(medium);
+    expect(medium).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /guardar/i })).toBeEnabled();
   });
 });
 
