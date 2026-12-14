@@ -5,6 +5,7 @@ import { db } from '../firebase.js';
 import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
 import { callables } from '../lib/callables.js';
+import { callableErrorKey } from '../lib/callableErrors.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { Button } from '../components/Button.js';
 import { Card } from '../components/Card.js';
@@ -31,7 +32,15 @@ export function Kids() {
   const [name, setName] = useState('');
   const [birthYear, setBirthYear] = useState('');
   const [codes, setCodes] = useState<Record<string, string>>({});
+  // the add form and each kid card show their own error, next to the button
+  // that caused it, rather than one banner above everything
   const [error, setError] = useState<string | null>(null);
+  const [kidErrors, setKidErrors] = useState<Record<string, string>>({});
+  const setKidError = (kidId: string, message: string | null) => setKidErrors((prev) => {
+    const next = { ...prev };
+    if (message) next[kidId] = message; else delete next[kidId];
+    return next;
+  });
 
   // Ages 3 to 18, newest first. Only the year is stored (it picks the age
   // mode), so each choice says the age the kid turns this year: that is exact
@@ -46,27 +55,32 @@ export function Kids() {
       return;
     }
     setError(null);
-    // balances must be exactly 0 on create — the rules reject anything else
-    await setDoc(doc(collection(db, `families/${familyId}/kids`)), {
-      name: name.trim(), birthYear: year, deductionsEnabled: false,
-      spendableBalance: 0, savingsBalance: 0,
-    });
+    try {
+      // balances must be exactly 0 on create — the rules reject anything else
+      await setDoc(doc(collection(db, `families/${familyId}/kids`)), {
+        name: name.trim(), birthYear: year, deductionsEnabled: false,
+        spendableBalance: 0, savingsBalance: 0,
+      });
+    } catch (err) {
+      setError(t(callableErrorKey(err)));
+      return;
+    }
     setName('');
     setBirthYear('');
   }
 
   async function showCode(kidId: string) {
-    setError(null);
+    setKidError(kidId, null);
     try {
       const { data } = await callables(fb).createJoinCode({ familyId: familyId!, kidId });
       setCodes((prev) => ({ ...prev, [kidId]: data.code }));
-    } catch {
-      setError(t('common.error'));
+    } catch (err) {
+      setKidError(kidId, t(callableErrorKey(err)));
     }
   }
 
   async function revoke(kidId: string) {
-    setError(null);
+    setKidError(kidId, null);
     // hide the code FIRST, before the round trip: a code that is being
     // revoked must not stay on screen inviting someone to type it, and on a
     // slow connection that window is seconds long
@@ -77,17 +91,17 @@ export function Kids() {
     });
     try {
       await callables(fb).revokeKidAccess({ familyId: familyId!, kidId });
-    } catch {
-      setError(t('common.error'));
+    } catch (err) {
+      setKidError(kidId, t(callableErrorKey(err)));
     }
   }
 
   return (
     <div className={styles.screen}>
       <h1>{t('kids.title')}</h1>
-      {error && <ErrorBanner message={error} />}
 
       <Card label={t('kids.add')}>
+        {error && <ErrorBanner message={error} />}
         <label htmlFor="kid-name">{t('kids.name')}</label>
         <input id="kid-name" value={name} onChange={(e) => setName(e.target.value)} />
         <label htmlFor="kid-year">{t('kids.birthYear')}</label>
@@ -135,6 +149,7 @@ export function Kids() {
             <option value="8-12">8–12</option>
             <option value="12-16">12–16</option>
           </select>
+          {kidErrors[kid.id] && <ErrorBanner message={kidErrors[kid.id]} />}
           <div className={styles.actions}>
             <Button variant="secondary" onClick={() => showCode(kid.id)}>{t('kids.code')}</Button>
             <Button variant="danger" onClick={() => revoke(kid.id)}>{t('kids.revoke')}</Button>

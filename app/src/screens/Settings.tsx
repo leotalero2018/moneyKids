@@ -14,6 +14,8 @@ import { DeductionSettings } from './DeductionSettings.js';
 import { clearPin, hasPin, setPin } from '../lib/pin.js';
 import { ProfileSwitcher } from '../components/ProfileSwitcher.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
+import { callableErrorKey } from '../lib/callableErrors.js';
+import { saveLanguage, type Language } from '../i18n/index.js';
 import styles from './Kids.module.css';
 
 interface InviteLogEntry { id: string; createdBy: string; usedBy: string | null }
@@ -83,18 +85,21 @@ export function Settings() {
   const invites = useCollection<InviteLogEntry>(
     familyId ? query(collection(db, `families/${familyId}/inviteLog`)) : null,
   );
-  const [error, setError] = useState<string | null>(null);
+  // each section owns its error and shows it next to its own button: one
+  // banner at the top of a long page is off-screen when the button is clicked
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pin, setPinText] = useState('');
   const [pinSet, setPinSet] = useState(() => hasPin());
 
   async function invite() {
     setBusy(true);
-    setError(null);
+    setInviteError(null);
     try {
       await callables(fb).createParentInvite({ familyId: familyId! });
-    } catch {
-      setError(t('common.error'));
+    } catch (err) {
+      setInviteError(t(callableErrorKey(err)));
     } finally {
       setBusy(false);
     }
@@ -103,7 +108,6 @@ export function Settings() {
   return (
     <div className={styles.screen}>
       <h1>{t('settings.title')}</h1>
-      {error && <ErrorBanner message={error} />}
 
       <DeductionSettings />
 
@@ -112,6 +116,7 @@ export function Settings() {
       <Card label={t('settings.invites')}>
         <h2>{t('settings.invites')}</h2>
         <p><small>{t('settings.inviteHelp')}</small></p>
+        {inviteError && <ErrorBanner message={inviteError} />}
         <Button disabled={busy} onClick={invite}>{t('settings.createInvite')}</Button>
         <ul>
           {invites.docs.map((entry) => (
@@ -126,6 +131,7 @@ export function Settings() {
       <Card label={t('pin.title')}>
         <h2>{t('pin.title')}</h2>
         <p><small>{t('pin.help')}</small></p>
+        {pinError && <ErrorBanner message={pinError} />}
         <label htmlFor="pin-new">{t('pin.enter')}</label>
         <input
           id="pin-new" type="password" inputMode="numeric" value={pin}
@@ -137,9 +143,9 @@ export function Settings() {
               await setPin(pin);
               setPinSet(true);
               setPinText('');
-              setError(null);
+              setPinError(null);
             } catch {
-              setError(t('pin.invalid'));
+              setPinError(t('pin.invalid'));
             }
           }}
         >
@@ -162,7 +168,11 @@ export function Settings() {
         <h2>{t('settings.language')}</h2>
         <select
           aria-label={t('settings.language')} value={i18n.language}
-          onChange={(e) => i18n.changeLanguage(e.target.value)}
+          onChange={(e) => {
+            const language = e.target.value as Language;
+            saveLanguage(language);
+            void i18n.changeLanguage(language);
+          }}
         >
           <option value="es">Español</option>
           <option value="en">English</option>

@@ -10,7 +10,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "loading": "Loading…",
-    "error": "Something went wrong",
+    "error": "Something went wrong. Try again.",
     "retry": "Retry",
     "close": "Close",
     "of": "of"
@@ -95,7 +95,7 @@
     "repeatable": "Can be repeated",
     "active": "Active",
     "tooLong": "The title is too long (80 characters maximum).",
-    "badPrice": "Enter a valid price.",
+    "badPrice": "Enter a price greater than 0.",
     "pillars": {
       "learn": "Learn",
       "courage": "Courage",
@@ -125,7 +125,9 @@
       "cook": "Cooking",
       "star": "Star"
     },
-    "changeIcon": "Change picture"
+    "changeIcon": "Change picture",
+    "titleRequired": "Enter a title.",
+    "created": "Activity created."
   },
   "inbox": {
     "title": "Pending invoices",
@@ -164,7 +166,8 @@
       "credit": "Approved invoice",
       "savings-credit": "To savings",
       "payout": "Payout"
-    }
+    },
+    "insufficient": "The balance isn’t enough for this payout."
   },
   "deductions": {
     "title": "Deductions",
@@ -179,7 +182,8 @@
     "remove": "Remove",
     "off": "Deductions are off.",
     "badPercent": "The percent must be between 0 and 100, with at most two decimals.",
-    "tooMuch": "Deductions cannot add up to more than 100%."
+    "tooMuch": "Deductions cannot add up to more than 100%.",
+    "namesRequired": "Enter the name in Spanish and in English."
   },
   "pin": {
     "title": "Adult PIN",
@@ -292,5 +296,10 @@
     "close": "Close",
     "spending": "{{amount}} to spend",
     "savings": "{{amount}} to your savings"
+  },
+  "errors": {
+    "permissionDenied": "You don’t have permission to do this in this family.",
+    "signedOut": "Your session ended. Sign in again.",
+    "offline": "We couldn’t reach the server. Check your internet and try again."
   }
 }

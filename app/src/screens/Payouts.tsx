@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { collection, limit, orderBy, query, where } from 'firebase/firestore';
-import { parseMajor } from '@money-kids/shared';
 import { db } from '../firebase.js';
 import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
 import { callables } from '../lib/callables.js';
+import { callableErrorKey } from '../lib/callableErrors.js';
+import { parseAmountInput } from '../lib/amountInput.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { Button } from '../components/Button.js';
 import { Card } from '../components/Card.js';
@@ -50,13 +51,15 @@ function KidPayout({ familyId, currency, kid }: { familyId: string; currency: st
   async function pay() {
     let minor: number;
     try {
-      minor = parseMajor(amount.replace(/[^\d.,]/g, ''), currency);
+      minor = parseAmountInput(amount, currency);
     } catch {
       setError(t('payouts.badAmount'));
       return;
     }
-    if (minor <= 0) {
-      setError(t('payouts.badAmount'));
+    // the server re-checks inside its transaction; this only saves a round
+    // trip and says what is wrong before asking
+    if (minor > (balance === 'spendable' ? kid.spendableBalance : kid.savingsBalance)) {
+      setError(t('payouts.insufficient'));
       return;
     }
     setBusy(true);
@@ -68,8 +71,8 @@ function KidPayout({ familyId, currency, kid }: { familyId: string; currency: st
       setAmount('');
       setNote('');
       setRequestId(crypto.randomUUID()); // only after a confirmed success
-    } catch {
-      setError(t('common.error'));
+    } catch (err) {
+      setError(t(callableErrorKey(err, { 'failed-precondition': 'payouts.insufficient' })));
     } finally {
       setBusy(false);
     }

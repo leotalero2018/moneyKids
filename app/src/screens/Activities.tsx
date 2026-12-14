@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { collection, doc, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { parseMajor } from '@money-kids/shared';
 import { auth, db } from '../firebase.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { useCollection } from '../hooks/useCollection.js';
@@ -15,6 +14,8 @@ import { ErrorBanner } from '../components/ErrorBanner.js';
 import { Money } from '../components/Money.js';
 import { PillarIcon } from '../components/PillarIcon.js';
 import { Spinner } from '../components/Spinner.js';
+import { parseAmountInput } from '../lib/amountInput.js';
+import { callableErrorKey } from '../lib/callableErrors.js';
 import styles from './Kids.module.css';
 
 const PILLARS: Pillar[] = ['learn', 'courage', 'ideas', 'help'];
@@ -45,6 +46,10 @@ export function Activities() {
   const [editIcon, setEditIcon] = useState<ActivityIconId>('book');
   const [repeatable, setRepeatable] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState(false);
+  // the create form's own error, shown next to its button: the page-level
+  // banner sits above a long list and is off-screen when "Crear" is pressed
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const isEs = i18n.language === 'es';
   // a picture shared with another active activity is allowed, but 5-8 tiles
@@ -59,26 +64,37 @@ export function Activities() {
     // the render guard below cannot narrow inside this closure, and a price
     // parsed against an unknown currency is exactly the 100x bug to avoid
     if (!familyId || !family) return;
-    if (title.trim().length === 0 || title.trim().length > 80) {
-      setError(t('activities.tooLong'));
+    setCreated(false);
+    if (title.trim().length === 0) {
+      setCreateError(t('activities.titleRequired'));
+      return;
+    }
+    if (title.trim().length > 80) {
+      setCreateError(t('activities.tooLong'));
       return;
     }
     let minor: number;
     try {
-      // grouping separators are stripped here; parseMajor is deliberately strict
-      minor = parseMajor(price.replace(/[^\d.,]/g, ''), family.currency);
+      minor = parseAmountInput(price, family.currency);
     } catch {
-      setError(t('activities.badPrice'));
+      setCreateError(t('activities.badPrice'));
       return;
     }
-    setError(null);
+    setCreateError(null);
     const uid = auth.currentUser!.uid;
-    await setDoc(doc(collection(db, `families/${familyId}/activities`)), {
-      titleEs: title.trim(), titleEn: title.trim(),
-      descriptionEs: description.trim(), descriptionEn: description.trim(),
-      suggestedPrice: minor, category, icon, repeatable, active: true,
-      createdBy: uid, createdAt: serverTimestamp(),
-    });
+    try {
+      await setDoc(doc(collection(db, `families/${familyId}/activities`)), {
+        titleEs: title.trim(), titleEn: title.trim(),
+        descriptionEs: description.trim(), descriptionEn: description.trim(),
+        suggestedPrice: minor, category, icon, repeatable, active: true,
+        createdBy: uid, createdAt: serverTimestamp(),
+      });
+    } catch (err) {
+      setCreateError(t(callableErrorKey(err)));
+      return;
+    }
+    // the form just resetting looked like nothing happened
+    setCreated(true);
     setTitle('');
     setDescription('');
     setPrice('');
@@ -165,6 +181,8 @@ export function Activities() {
           />
           {t('activities.repeatable')}
         </label>
+        {createError && <ErrorBanner message={createError} />}
+        {created && <p role="status">{t('activities.created')}</p>}
         <Button onClick={create}>{t('activities.create')}</Button>
       </Card>
 

@@ -61,12 +61,12 @@ describe('Payouts', () => {
     }, { timeout: 5000 });
   });
 
-  it('shows the callable error when the payout exceeds the balance', async () => {
+  it('says the balance is not enough when the payout exceeds it', async () => {
     renderScreen();
     const card = await screen.findByRole('group', { name: /Mia/ });
     await userEvent.type(within(card).getByLabelText(/monto a pagar/i), '9999');
     await userEvent.click(within(card).getByRole('button', { name: /registrar pago/i }));
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(within(card).getByRole('alert')).toHaveTextContent(/no alcanza/i), { timeout: 5000 });
     expect((await getDocFromServer(doc(db, `families/${familyId}/kids/k1`))).get('spendableBalance'))
       .toBe(7000);
   });
@@ -77,6 +77,15 @@ describe('Payouts', () => {
     await userEvent.type(within(card).getByLabelText(/monto a pagar/i), 'abc');
     await userEvent.click(within(card).getByRole('button', { name: /registrar pago/i }));
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect((await getDocsFromServer(collection(db, `families/${familyId}/ledger`))).size).toBe(0);
+  });
+
+  it('rejects a negative amount instead of paying out its absolute value', async () => {
+    renderScreen();
+    const card = await screen.findByRole('group', { name: /Mia/ });
+    await userEvent.type(within(card).getByLabelText(/monto a pagar/i), '-5');
+    await userEvent.click(within(card).getByRole('button', { name: /registrar pago/i }));
+    await waitFor(() => expect(within(card).getByRole('alert')).toBeInTheDocument());
     expect((await getDocsFromServer(collection(db, `families/${familyId}/ledger`))).size).toBe(0);
   });
 });

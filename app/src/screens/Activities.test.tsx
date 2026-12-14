@@ -74,6 +74,31 @@ describe('Activities', () => {
     expect(activities.size).toBe(0);
   });
 
+  it('asks for a title when it is empty, rather than calling it too long', async () => {
+    renderScreen();
+    await screen.findByLabelText(/título/i);
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/escribe un título/i);
+  });
+
+  it('rejects a negative price instead of saving it as positive', async () => {
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/título/i), 'Precio negativo');
+    await userEvent.type(screen.getByLabelText(/precio/i), '-5');
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/mayor que 0/i);
+    const activities = await getDocsFromServer(collection(db, `families/${familyId}/activities`));
+    expect(activities.size).toBe(0);
+  });
+
+  it('confirms when an activity was created', async () => {
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/título/i), 'Lava los platos');
+    await userEvent.type(screen.getByLabelText(/precio/i), '2000');
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/actividad creada/i);
+  });
+
   it('offers an icon radio group that follows the pillar until one is picked', async () => {
     renderScreen();
     const group = await screen.findByRole('radiogroup', { name: /imagen/i });

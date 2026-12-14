@@ -10,7 +10,7 @@
     "save": "Guardar",
     "cancel": "Cancelar",
     "loading": "Cargando…",
-    "error": "Algo salió mal",
+    "error": "Algo salió mal. Inténtalo de nuevo.",
     "retry": "Reintentar",
     "close": "Cerrar",
     "of": "de"
@@ -95,7 +95,7 @@
     "repeatable": "Se puede repetir",
     "active": "Activa",
     "tooLong": "El título es demasiado largo (máximo 80 caracteres).",
-    "badPrice": "Escribe un precio válido.",
+    "badPrice": "Escribe un precio mayor que 0.",
     "pillars": {
       "learn": "Aprender",
       "courage": "Valentía",
@@ -125,7 +125,9 @@
       "cook": "Cocinar",
       "star": "Estrella"
     },
-    "changeIcon": "Cambiar imagen"
+    "changeIcon": "Cambiar imagen",
+    "titleRequired": "Escribe un título.",
+    "created": "Actividad creada."
   },
   "inbox": {
     "title": "Facturas pendientes",
@@ -164,7 +166,8 @@
       "credit": "Factura aprobada",
       "savings-credit": "A ahorro",
       "payout": "Pago"
-    }
+    },
+    "insufficient": "No alcanza el saldo para este pago."
   },
   "deductions": {
     "title": "Deducciones",
@@ -179,7 +182,8 @@
     "remove": "Quitar",
     "off": "Las deducciones están apagadas.",
     "badPercent": "El porcentaje debe estar entre 0 y 100, con máximo dos decimales.",
-    "tooMuch": "La suma de las deducciones no puede pasar de 100%."
+    "tooMuch": "La suma de las deducciones no puede pasar de 100%.",
+    "namesRequired": "Escribe el nombre en español y en inglés."
   },
   "pin": {
     "title": "PIN de adulto",
@@ -292,5 +296,10 @@
     "close": "Cerrar",
     "spending": "{{amount}} para gastar",
     "savings": "{{amount}} a tus ahorros"
+  },
+  "errors": {
+    "permissionDenied": "No tienes permiso para hacer esto en esta familia.",
+    "signedOut": "Tu sesión terminó. Vuelve a entrar.",
+    "offline": "No pudimos conectar con el servidor. Revisa tu internet e inténtalo de nuevo."
   }
 }

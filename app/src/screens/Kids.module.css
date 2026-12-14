@@ -1,5 +1,8 @@
 .screen { padding: var(--s-4) var(--s-4) calc(var(--tap) + var(--s-6)); }
-.screen input {
+/* text fields and selects only: a checkbox or radio caught by this rule
+   became a full-width 44px block with its label pushed onto the next control */
+.screen input:not([type="checkbox"]):not([type="radio"]),
+.screen select {
   display: block;
   width: 100%;
   margin-bottom: var(--s-3);
@@ -7,8 +10,31 @@
   border: 1px solid var(--c-input-border);
   border-radius: var(--radius);
   min-height: var(--tap);
+  background: var(--c-surface, #fff);
+  color: inherit;
+  font: inherit;
 }
 .screen label { font-size: var(--f-small); color: var(--c-ink-soft); }
+/* a checkbox sits inline with its own label, on its own full-height row */
+.screen label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  margin-bottom: var(--s-3);
+  font-size: var(--f-body);
+  color: inherit;
+}
+.screen input[type="checkbox"] {
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0;
+  flex: none;
+  accent-color: var(--c-accent);
+}
+/* section headings inside a card (e.g. Movimientos under Registrar pago)
+   need room above them, or they touch the button before */
+.screen h3 { margin-top: var(--s-4); }
 .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 
 .iconPicker {
