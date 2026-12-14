@@ -207,7 +207,9 @@
     "code": "Code",
     "submit": "Go",
     "failed": "That code does not work. Ask for a new one.",
-    "reopen": "Close the app and open it again to sign in with a different code."
+    "reopen": "Close the app and open it again to sign in with a different code.",
+    "trouble": "We couldn’t get you in. Ask a grown-up for help.",
+    "offline": "No internet. Try again when you’re connected."
   },
   "kidNav": {
     "home": "Home",

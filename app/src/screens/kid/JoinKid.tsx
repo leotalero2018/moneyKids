@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { signInWithCustomToken } from 'firebase/auth';
 import { kidBundle } from '../../firebase.js';
 import { callables } from '../../lib/callables.js';
+import { kidJoinErrorKey } from '../../lib/kidJoinErrors.js';
 import { endKidSession } from '../../kid/kidSessionReset.js';
 import { Button } from '../../components/Button.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
@@ -11,13 +12,11 @@ import styles from '../SignIn.module.css';
 export function JoinKid() {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
-  const [failed, setFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function join() {
     setBusy(true);
-    setFailed(false);
     setError(null);
     try {
       // a different kid may be taking over this device; start from a cache
@@ -36,8 +35,8 @@ export function JoinKid() {
       const fb = kidBundle();
       const { data } = await callables(fb).mintKidToken({ code: code.trim().toUpperCase() });
       await signInWithCustomToken(fb.auth, data.token);
-    } catch {
-      setFailed(true);
+    } catch (err) {
+      setError(t(kidJoinErrorKey(err)));
     } finally {
       setBusy(false);
     }
@@ -47,7 +46,6 @@ export function JoinKid() {
     <main className={styles.screen}>
       <h1>{t('kidJoin.title')}</h1>
       <p>{t('kidJoin.help')}</p>
-      {failed && <ErrorBanner message={t('kidJoin.failed')} />}
       {error && <ErrorBanner message={error} />}
       <label htmlFor="kid-code">{t('kidJoin.code')}</label>
       <input
