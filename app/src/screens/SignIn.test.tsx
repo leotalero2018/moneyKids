@@ -33,4 +33,21 @@ describe('SignIn', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     expect(auth.currentUser).toBeNull();
   });
+
+  it('points someone with no account at "Crear cuenta" after a failed sign-in', async () => {
+    render(<SignIn />);
+    await userEvent.type(screen.getByLabelText(/correo/i), `nobody-${crypto.randomUUID()}@example.test`);
+    await userEvent.type(screen.getByLabelText(/contraseña/i), 'test-password');
+    await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/crear cuenta/i));
+  });
+
+  it('says the password is too short instead of blaming the email', async () => {
+    render(<SignIn />);
+    await userEvent.type(screen.getByLabelText(/correo/i), `short-${crypto.randomUUID()}@example.test`);
+    await userEvent.type(screen.getByLabelText(/contraseña/i), '123');
+    await userEvent.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/al menos 6 caracteres/i));
+    expect(auth.currentUser).toBeNull();
+  });
 });

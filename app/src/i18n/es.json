@@ -26,7 +26,15 @@
     "submit": "Iniciar sesión",
     "create": "Crear cuenta",
     "google": "Continuar con Google",
-    "failed": "No pudimos entrar. Revisa el correo y la contraseña."
+    "failed": "No pudimos entrar. Revisa el correo y la contraseña. ¿Aún no tienes cuenta? Toca «Crear cuenta».",
+    "createFailed": "No pudimos crear la cuenta. Si ya tienes una, toca «Iniciar sesión».",
+    "weakPassword": "La contraseña debe tener al menos 6 caracteres.",
+    "invalidEmail": "Ese correo no parece válido. Revísalo.",
+    "googleFailed": "No pudimos entrar con Google. Inténtalo de nuevo.",
+    "googleUnavailable": "Entrar con Google aún no está disponible. Usa tu correo y contraseña.",
+    "popupBlocked": "El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo.",
+    "offline": "Sin conexión. Revisa tu internet e inténtalo de nuevo.",
+    "tooMany": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo."
   },
   "createFamily": {
     "title": "Crea tu familia",

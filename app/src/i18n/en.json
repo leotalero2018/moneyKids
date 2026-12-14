@@ -26,7 +26,15 @@
     "submit": "Sign in",
     "create": "Create account",
     "google": "Continue with Google",
-    "failed": "We couldn't sign you in. Check the email and password."
+    "failed": "We couldn’t sign you in. Check the email and password. No account yet? Tap “Create account”.",
+    "createFailed": "We couldn’t create the account. If you already have one, tap “Sign in”.",
+    "weakPassword": "The password needs at least 6 characters.",
+    "invalidEmail": "That email doesn’t look right. Check it.",
+    "googleFailed": "We couldn’t sign you in with Google. Try again.",
+    "googleUnavailable": "Google sign-in isn’t available yet. Use your email and password.",
+    "popupBlocked": "The browser blocked the Google window. Allow pop-ups and try again.",
+    "offline": "You’re offline. Check your internet and try again.",
+    "tooMany": "Too many attempts. Wait a few minutes and try again."
   },
   "createFamily": {
     "title": "Create your family",
