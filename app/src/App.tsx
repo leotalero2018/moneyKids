@@ -4,7 +4,7 @@ import { SignIn } from './screens/SignIn.js';
 import { CreateFamily } from './screens/CreateFamily.js';
 import { JoinParent } from './screens/JoinParent.js';
 import { BottomTabs } from './components/BottomTabs.js';
-import { PinGate } from './components/PinGate.js';
+import { NoPinBanner, PinGate } from './components/PinGate.js';
 import { Spinner } from './components/Spinner.js';
 import { PARENT_TABS, parentRoutes } from './routes.js';
 import { usePendingCount } from './screens/Inbox.js';
@@ -26,6 +26,7 @@ function ParentShell() {
   return (
     <PinGate>
       <header className="parent-header"><Logo variant="full" /></header>
+      <NoPinBanner />
       <main>
         <Routes>
           {parentRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}

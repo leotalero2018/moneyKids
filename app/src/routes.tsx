@@ -17,11 +17,11 @@ export interface RouteDef { path: string; element: ReactElement }
 
 export const PARENT_TABS: TabDef[] = [
   // an invoice is opened from the inbox, so its page belongs to that tab
-  { to: '/inbox', labelKey: 'nav.inbox', alsoActiveOn: ['/invoice/'] },
-  { to: '/activities', labelKey: 'nav.activities' },
-  { to: '/kids', labelKey: 'nav.kids' },
-  { to: '/payouts', labelKey: 'nav.payouts' },
-  { to: '/settings', labelKey: 'nav.settings' },
+  { to: '/inbox', labelKey: 'nav.inbox', icon: '🧾', alsoActiveOn: ['/invoice/'] },
+  { to: '/activities', labelKey: 'nav.activities', icon: '⭐' },
+  { to: '/kids', labelKey: 'nav.kids', icon: '👧' },
+  { to: '/payouts', labelKey: 'nav.payouts', icon: '💸' },
+  { to: '/settings', labelKey: 'nav.settings', icon: '⚙️' },
 ];
 
 export const parentRoutes: RouteDef[] = [

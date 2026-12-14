@@ -13,7 +13,8 @@
     "error": "Algo salió mal. Inténtalo de nuevo.",
     "retry": "Reintentar",
     "close": "Cerrar",
-    "of": "de"
+    "of": "de",
+    "showsAs": "Se verá así: {{amount}}"
   },
   "money": {
     "spendable": "Disponible",
@@ -81,7 +82,8 @@
     "coinPilesBig": "Montón grande",
     "coinPilesSave": "Guardar montones",
     "coinPilesInvalid": "Escribe tres montos, cada uno mayor que el anterior.",
-    "coinPilesSaved": "Guardado."
+    "coinPilesSaved": "Guardado.",
+    "coinPilesPreview": "Así los ve tu hijo:"
   },
   "activities": {
     "title": "Actividades",
@@ -199,7 +201,8 @@
     "submit": "Entrar",
     "wrong": "Ese PIN no es correcto.",
     "invalid": "El PIN debe tener entre 4 y 8 números.",
-    "lock": "Bloquear vista de adulto"
+    "lock": "Bloquear vista de adulto",
+    "noPinBanner": "Crea un PIN para que los niños no entren aquí"
   },
   "kidJoin": {
     "title": "Entrar con tu código",
@@ -230,7 +233,7 @@
   },
   "kidNew": {
     "backHome": "Volver al inicio",
-    "backToPillars": "Volver a las imágenes",
+    "backToPillars": "Volver",
     "title": "Nueva factura",
     "what": "¿Qué hiciste?",
     "whatHint": "Una frase está bien.",
@@ -250,7 +253,8 @@
     "saved": "Guardada. Ahora puedes agregar fotos o enviarla.",
     "didIt": "¡Lo hice!",
     "other": "Otra cosa",
-    "pickActivity": "¿Cuál hiciste?"
+    "pickActivity": "¿Cuál hiciste?",
+    "next": "Siguiente"
   },
   "kidNegotiation": {
     "title": "Tu factura",
@@ -265,7 +269,7 @@
   },
   "kidInvoices": {
     "title": "Mis facturas",
-    "empty": "Todavía no has enviado ninguna factura.",
+    "empty": "Aún no has pedido nada.",
     "statuses": {
       "draft": "Sin enviar",
       "sent": "Esperando respuesta",
@@ -280,7 +284,8 @@
     "stats": "Lo que has ganado",
     "statsApproved": "Aprobado en total",
     "statsCount": "Facturas aprobadas",
-    "open": "Ver"
+    "open": "Ver",
+    "emptyAction": "¡Haz una actividad!"
   },
   "switcher": {
     "toKid": "Pasar el teléfono a un niño",

@@ -13,7 +13,8 @@
     "error": "Something went wrong. Try again.",
     "retry": "Retry",
     "close": "Close",
-    "of": "of"
+    "of": "of",
+    "showsAs": "Shows as: {{amount}}"
   },
   "money": {
     "spendable": "Spendable",
@@ -81,7 +82,8 @@
     "coinPilesBig": "Big pile",
     "coinPilesSave": "Save piles",
     "coinPilesInvalid": "Enter three amounts, each bigger than the one before.",
-    "coinPilesSaved": "Saved."
+    "coinPilesSaved": "Saved.",
+    "coinPilesPreview": "How your kid sees them:"
   },
   "activities": {
     "title": "Activities",
@@ -199,7 +201,8 @@
     "submit": "Enter",
     "wrong": "That PIN is not correct.",
     "invalid": "The PIN must be 4 to 8 digits.",
-    "lock": "Lock the adult view"
+    "lock": "Lock the adult view",
+    "noPinBanner": "Create a PIN so kids cannot get in here"
   },
   "kidJoin": {
     "title": "Sign in with your code",
@@ -230,7 +233,7 @@
   },
   "kidNew": {
     "backHome": "Back home",
-    "backToPillars": "Back to the pictures",
+    "backToPillars": "Back",
     "title": "New invoice",
     "what": "What did you do?",
     "whatHint": "One sentence is fine.",
@@ -250,7 +253,8 @@
     "saved": "Saved. Now you can add photos or send it.",
     "didIt": "I did it!",
     "other": "Something else",
-    "pickActivity": "Which one did you do?"
+    "pickActivity": "Which one did you do?",
+    "next": "Next"
   },
   "kidNegotiation": {
     "title": "Your invoice",
@@ -265,7 +269,7 @@
   },
   "kidInvoices": {
     "title": "My invoices",
-    "empty": "You have not sent any invoices yet.",
+    "empty": "You have not asked for anything yet.",
     "statuses": {
       "draft": "Not sent",
       "sent": "Waiting for an answer",
@@ -280,7 +284,8 @@
     "stats": "What you have earned",
     "statsApproved": "Approved in total",
     "statsCount": "Approved invoices",
-    "open": "Open"
+    "open": "Open",
+    "emptyAction": "Do an activity!"
   },
   "switcher": {
     "toKid": "Hand the phone to a kid",
