@@ -40,6 +40,12 @@ export function markCelebrated(familyId: string, kidId: string, ids: string[]): 
   write(key, [...stored.filter((id) => !ids.includes(id)), ...ids]);
 }
 
+/** Whether this device already celebrated an invoice, so opening it again stays calm. */
+export function wasCelebrated(familyId: string, kidId: string, id: string): boolean {
+  const stored = read(keyFor(familyId, kidId));
+  return Array.isArray(stored) && stored.includes(id);
+}
+
 /** Net and savings for a set of approved invoices; pre-deduction data counts approvedAmount, no savings. */
 export function approvalTotals(invoices: CelebrationInvoice[]): { net: number; savings: number } {
   let net = 0;

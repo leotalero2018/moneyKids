@@ -4,7 +4,9 @@
     "activities": "Activities",
     "kids": "Kids",
     "payouts": "Payouts",
-    "settings": "Settings"
+    "settings": "Settings",
+    "pending_one": "{{count}} pending invoice",
+    "pending_other": "{{count}} pending invoices"
   },
   "common": {
     "save": "Save",
@@ -125,7 +127,9 @@
       "shirt": "Clothes",
       "trash": "Trash",
       "cook": "Cooking",
-      "star": "Star"
+      "star": "Star",
+      "mic": "Microphone",
+      "puzzle": "Puzzle"
     },
     "changeIcon": "Change picture",
     "titleRequired": "Enter a title.",
@@ -159,7 +163,18 @@
     "voiceReplyDiscard": "Discard voice reply",
     "voiceReplyFailed": "Your answer was sent, but the voice reply could not be uploaded.",
     "voiceReplyRetry": "Retry voice reply",
-    "voiceReplyUploading": "Uploading voice reply…"
+    "voiceReplyUploading": "Uploading voice reply…",
+    "back": "Back to invoices",
+    "evidence": "What they sent",
+    "noEvidence": "No photo or voice.",
+    "photoN": "Photo {{n}}",
+    "reply": "Your reply",
+    "events": {
+      "sent": "{{name}} sent it",
+      "returned": "You returned it with a comment",
+      "countered": "You offered another amount",
+      "approved": "Approved"
+    }
   },
   "payouts": {
     "title": "Payouts",
@@ -285,7 +300,9 @@
     "statsApproved": "Approved in total",
     "statsCount": "Approved invoices",
     "open": "Open",
-    "emptyAction": "Do an activity!"
+    "emptyAction": "Do an activity!",
+    "asked": "You asked",
+    "lessThanAsked": "You were approved a little less than you asked."
   },
   "switcher": {
     "toKid": "Hand the phone to a kid",
@@ -324,7 +341,8 @@
     "switch": "Switch kid",
     "add": "Add another kid",
     "pickExisting": "Joined before? Tap your name:",
-    "unnamed": "Kid"
+    "unnamed": "Kid",
+    "addNeedsAdult": "To add another kid, a grown-up types their PIN."
   },
   "avatar": {
     "pick": "Choose your character",

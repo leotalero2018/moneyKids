@@ -64,7 +64,7 @@ export const STARTER_CATALOG: readonly CatalogEntry[] = [
     titleEn: 'Speak up in public or ask for something yourself',
     descriptionEs: 'Pide algo en una tienda, saluda a alguien nuevo o habla frente al grupo.',
     descriptionEn: 'Order something in a shop, greet someone new, or speak in front of a group.',
-    suggestedMajor: 6, category: 'courage', repeatable: true, icon: 'star',
+    suggestedMajor: 6, category: 'courage', repeatable: true, icon: 'mic',
   },
   {
     titleEs: 'Trae una idea pensada',
@@ -78,7 +78,7 @@ export const STARTER_CATALOG: readonly CatalogEntry[] = [
     titleEn: 'Solve a problem you noticed',
     descriptionEs: 'Encuentra algo que no funciona bien en casa y propón cómo arreglarlo.',
     descriptionEn: 'Find something that does not work well at home and propose how to fix it.',
-    suggestedMajor: 7, category: 'ideas', repeatable: true, icon: 'broom',
+    suggestedMajor: 7, category: 'ideas', repeatable: true, icon: 'puzzle',
   },
   {
     titleEs: 'Ayuda con la cocina',

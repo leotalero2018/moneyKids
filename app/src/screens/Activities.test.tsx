@@ -102,7 +102,7 @@ describe('Activities', () => {
   it('offers an icon radio group that follows the pillar until one is picked', async () => {
     renderScreen();
     const group = await screen.findByRole('radiogroup', { name: /imagen/i });
-    expect(within(group).getAllByRole('radio')).toHaveLength(20);
+    expect(within(group).getAllByRole('radio')).toHaveLength(ACTIVITY_ICONS.length);
     expect(within(group).getByRole('radio', { name: 'Libros' })).toBeChecked();
     await userEvent.selectOptions(screen.getByLabelText(/categoría/i), 'courage');
     expect(within(group).getByRole('radio', { name: 'León' })).toBeChecked();

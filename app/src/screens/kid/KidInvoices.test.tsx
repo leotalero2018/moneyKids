@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { doc, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
@@ -91,10 +91,30 @@ describe('KidInvoices', () => {
     const draft = await screen.findByTestId('invoice-draft1');
     await waitFor(() => expect(draft).toHaveTextContent('Lee un libro y cuéntamelo'));
     expect(draft).toHaveTextContent('📚');
-    expect(draft).toHaveTextContent('✉️');
+    expect(draft).toHaveTextContent('✏️');
     expect(draft).toHaveTextContent(/sin enviar/i);
     expect(screen.getByTestId('invoice-appr1')).toHaveTextContent('✅');
-    expect(screen.getByRole('link', { name: /ver/i })).toHaveAttribute('href', '/kid/invoice/draft1');
+    expect(within(draft).getByRole('link', { name: /ver/i })).toHaveAttribute('href', '/kid/invoice/draft1');
+    // finished invoices open too, to see the photos and the answer again
+    expect(within(screen.getByTestId('invoice-appr1')).getByRole('link', { name: /ver/i }))
+      .toHaveAttribute('href', '/kid/invoice/appr1');
+    // what needs the kid comes first
+    expect(screen.getAllByRole('listitem')[0]).toBe(draft);
+  });
+
+  it('explains an approval for less than was asked', async () => {
+    await seedHistory(2016);
+    await seedDoc(`families/${familyId}/invoices/cut1`, {
+      kidId: 'k1', activityId: null, description: 'Lavé el carro', photoPaths: [],
+      status: 'approved', requestedAmount: 4000, approvedAmount: 2000, netAmount: 2000, deductions: [],
+      counterOffer: { amount: 2000, note: 'Faltó secarlo', parentId: 'p', at: new Date() },
+      eventCount: 3, createdAt: new Date('2026-09-05'),
+    });
+    renderHistory();
+    const cut = await screen.findByTestId('cut-cut1');
+    expect(cut.querySelector('s')).toHaveTextContent(/4[.,]?000/);
+    expect(cut).toHaveTextContent(/2[.,]?000/);
+    expect(cut).toHaveTextContent('Faltó secarlo');
   });
 
   it('shows the pay stub on an approved invoice', async () => {

@@ -118,7 +118,8 @@ service cloud.firestore {
             // compares them
             && (!act().keys().hasAny(['icon'])
                 || act().icon in ['book', 'teach', 'lion', 'bulb', 'helping', 'broom', 'dishes', 'plant', 'dog', 'cat',
-                                  'paint', 'music', 'ball', 'bike', 'bed', 'tooth', 'shirt', 'trash', 'cook', 'star']);
+                                  'paint', 'music', 'ball', 'bike', 'bed', 'tooth', 'shirt', 'trash', 'cook', 'star',
+                                  'mic', 'puzzle']);
         }
         // the spec requires every activity to record the acting parent
         allow create: if isFamilyParent() && actShapeOk()

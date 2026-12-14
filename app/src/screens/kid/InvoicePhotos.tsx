@@ -83,9 +83,16 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
           e.target.value = '';
         }}
       />
-      <Button disabled={busy || paths.length >= MAX_PHOTOS} onClick={() => input.current?.click()}>
-        {t('kidNew.addPhoto')}
-      </Button>
+      {/* as big and round as the microphone: both are ways to show what you did */}
+      <div className={styles.photoAdd}>
+        <button
+          type="button" className={styles.bigPhoto} aria-label={t('kidNew.addPhoto')}
+          disabled={busy || paths.length >= MAX_PHOTOS} onClick={() => input.current?.click()}
+        >
+          <span aria-hidden="true">📷</span>
+        </button>
+        <span aria-hidden="true">{t('kidNew.addPhoto')}</span>
+      </div>
       <ul className={styles.thumbs}>
         {paths.map((path) => (
           <li key={path}>

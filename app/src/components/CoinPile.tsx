@@ -1,4 +1,5 @@
 import { minorDigits } from '@money-kids/shared';
+import { Coin } from './Coin.js';
 import styles from './CoinPile.module.css';
 
 const MAX_COINS = 12;
@@ -19,7 +20,7 @@ export function CoinPile({ amount, currency, unit }: { amount: number; currency:
     : Math.min(8, Math.max(1, Math.ceil(Math.log10(Math.trunc(safe / 10 ** minorDigits(currency)) + 1) * 2)));
   return (
     <span aria-hidden="true" data-coins={count} className={styles.pile}>
-      {Array.from({ length: count }, (_, i) => <span key={i}>🪙</span>)}
+      {Array.from({ length: count }, (_, i) => <Coin key={i} />)}
     </span>
   );
 }

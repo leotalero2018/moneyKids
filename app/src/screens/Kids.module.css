@@ -84,3 +84,5 @@
   padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--c-bg);
   font-weight: 800; color: var(--c-money);
 }
+/* beats `.screen label` (small grey text), which shrank the pictures to ~13px */
+.screen .iconOption { font-size: 2rem; color: var(--c-ink); }

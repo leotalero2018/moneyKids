@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
-import { collection, orderBy, query } from 'firebase/firestore';
+import { Link, useParams } from 'react-router-dom';
+import { collection, orderBy, query, type Timestamp } from 'firebase/firestore';
 import { getDownloadURL, ref } from 'firebase/storage';
 import { parseMajor } from '@money-kids/shared';
 import { db, storage } from '../firebase.js';
@@ -19,6 +19,9 @@ import { Card } from '../components/Card.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
 import { Money } from '../components/Money.js';
 import { Spinner } from '../components/Spinner.js';
+import { MoneyInput } from '../components/MoneyInput.js';
+import { avatarEmoji } from '../lib/avatars.js';
+import { displayName } from '../lib/kidName.js';
 import styles from './InvoiceDetail.module.css';
 
 interface EventDoc {
@@ -28,6 +31,7 @@ interface EventDoc {
   actorUid: string;
   note?: string;
   requestedAmount?: number;
+  at?: Timestamp | null;
 }
 
 export function InvoiceDetail() {
@@ -42,6 +46,9 @@ export function InvoiceDetail() {
     familyId && invoiceId
       ? query(collection(db, `families/${familyId}/invoices/${invoiceId}/events`), orderBy('at', 'asc'))
       : null,
+  );
+  const kid = useDoc<{ name: string; avatar?: string | null }>(
+    familyId && invoice.data?.kidId ? `families/${familyId}/kids/${invoice.data.kidId}` : null,
   );
   const [note, setNote] = useState('');
   const [counterText, setCounterText] = useState('');
@@ -140,21 +147,58 @@ export function InvoiceDetail() {
   if (invoice.error || !data) return <div className={styles.screen}><ErrorBanner /></div>;
 
   const isPending = data.status === 'sent';
+  const kidName = kid.data ? displayName(kid.data.name) : '';
+  const kidPic = avatarEmoji(kid.data?.avatar);
+  const hasEvidence = photoPaths?.length || data.voicePath;
+  const when = (at?: Timestamp | null) => at
+    ? at.toDate().toLocaleString(family.language === 'en' ? 'en-US' : 'es-CO',
+      { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    : '';
+  // the event log speaks the family's language, not the state machine's
+  const describe = (event: EventDoc) => {
+    switch (event.to) {
+      case 'sent': return t('review.events.sent', { name: kidName || t('kidProfiles.unnamed') });
+      case 'returned': return t('review.events.returned');
+      case 'countered': return t('review.events.countered');
+      case 'approved': return t('review.events.approved');
+      default: return event.to;
+    }
+  };
 
   return (
     <div className={styles.screen}>
+      <Link to="/" className={styles.back}>⬅️ {t('review.back')}</Link>
+      <p className={styles.who} data-testid="review-kid">
+        {kidPic && <span aria-hidden="true" className={styles.whoPic}>{kidPic}</span>}
+        {kidName}
+      </p>
       <h1>{data.description}</h1>
       <p className={styles.amount}>
         {t('inbox.requested')}: <Money amount={data.requestedAmount} />
       </p>
       {error && <ErrorBanner message={error} />}
 
-      {data.voicePath && (
-        <section aria-label={t('review.voiceNote')}>
-          <h2>{t('review.voiceNote')}</h2>
-          <VoiceNotePlayer path={data.voicePath} />
-        </section>
-      )}
+      {/* what the kid sent comes first: it is what the decision rests on */}
+      <Card label={t('review.evidence')}>
+        <h2>{t('review.evidence')}</h2>
+        {!hasEvidence && <p className={styles.muted}>{t('review.noEvidence')}</p>}
+        {photoPaths?.length ? (
+          <div className={styles.photos}>
+            {photoUrls.map((url, i) => (
+              <a key={url} href={url} target="_blank" rel="noreferrer">
+                <img src={url} alt={t('review.photoN', { n: i + 1 })} />
+              </a>
+            ))}
+            {photoUrls.length < photoPaths.length && <Spinner />}
+          </div>
+        ) : null}
+        {data.voicePath && (
+          <section aria-label={t('review.voiceNote')}>
+            <h3 className={styles.sub}>{t('review.voiceNote')}</h3>
+            <VoiceNotePlayer path={data.voicePath} />
+          </section>
+        )}
+      </Card>
 
       {uploading && <p role="status">{t('review.voiceReplyUploading')}</p>}
 
@@ -165,14 +209,6 @@ export function InvoiceDetail() {
             {t('review.voiceReplyRetry')}
           </Button>
         </>
-      )}
-
-      {photoUrls.length > 0 && (
-        <Card label={t('inbox.photos')}>
-          <div className={styles.photos}>
-            {photoUrls.map((url) => <img key={url} src={url} alt="" />)}
-          </div>
-        </Card>
       )}
 
       {data.status === 'approved' && data.deductions && (
@@ -191,25 +227,17 @@ export function InvoiceDetail() {
       )}
 
       {isPending && (
-        <Card label={t('review.approve')}>
-          <Button
-            disabled={busy}
-            onClick={() => run(() => {
-              // a reply only goes with return or counter
-              setReply(null);
-              return callables(fb).approveInvoice({ familyId, invoiceId: data.id });
-            })}
-          >
-            {t('review.approve')}
-          </Button>
-
-          <label htmlFor="review-note">{t('review.note')}</label>
-          <textarea
-            id="review-note" value={note} maxLength={500}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <section aria-label={t('review.voiceReply')}>
-            <p>{t('review.voiceReply')}</p>
+        <Card label={t('review.reply')}>
+          <h2>{t('review.reply')}</h2>
+          <div className={styles.field}>
+            <label htmlFor="review-note">{t('review.note')}</label>
+            <textarea
+              id="review-note" value={note} maxLength={500}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+          <section className={styles.field} aria-label={t('review.voiceReply')}>
+            <p className={styles.sub}>{t('review.voiceReply')}</p>
             {reply ? (
               <>
                 <p>{t('review.voiceReplyReady')}</p>
@@ -221,43 +249,56 @@ export function InvoiceDetail() {
               <VoiceRecorder silent disabled={busy} onRecorded={setReply} />
             )}
           </section>
-          <Button
-            variant="secondary" disabled={busy}
-            onClick={() => transition(() => returnInvoice(fb, familyId, data, note))}
-          >
-            {t('review.return')}
-          </Button>
 
-          <label htmlFor="counter-amount">{t('review.counterAmount')}</label>
-          <input
-            id="counter-amount" inputMode="decimal" value={counterText}
-            onChange={(e) => setCounterText(e.target.value)}
-          />
-          <Button
-            variant="secondary" disabled={busy}
-            onClick={() => transition(async () => {
-              let minor: number;
-              try {
-                minor = parseMajor(counterText.replace(/[^\d.,]/g, ''), family.currency);
-              } catch {
-                throw new Error(t('review.badAmount'));
-              }
-              await counterInvoice(fb, familyId, data, minor, note);
-            })}
-          >
-            {t('review.counter')}
-          </Button>
+          <div className={styles.actions}>
+            <Button
+              disabled={busy}
+              onClick={() => run(() => {
+                // a reply only goes with return or counter
+                setReply(null);
+                return callables(fb).approveInvoice({ familyId, invoiceId: data.id });
+              })}
+            >
+              {t('review.approve')}
+            </Button>
+            <Button
+              variant="secondary" disabled={busy}
+              onClick={() => transition(() => returnInvoice(fb, familyId, data, note))}
+            >
+              {t('review.return')}
+            </Button>
+          </div>
+
+          <div className={styles.counter}>
+            <label htmlFor="counter-amount">{t('review.counterAmount')}</label>
+            <MoneyInput id="counter-amount" value={counterText} onChange={setCounterText} currency={family.currency} />
+            <Button
+              variant="secondary" disabled={busy}
+              onClick={() => transition(async () => {
+                let minor: number;
+                try {
+                  minor = parseMajor(counterText.replace(/[^\d.,]/g, ''), family.currency);
+                } catch {
+                  throw new Error(t('review.badAmount'));
+                }
+                await counterInvoice(fb, familyId, data, minor, note);
+              })}
+            >
+              {t('review.counter')}
+            </Button>
+          </div>
         </Card>
       )}
 
       <Card label={t('inbox.history')}>
         <h2>{t('inbox.history')}</h2>
-        <ol>
+        <ol className={styles.history}>
           {events.docs.map((event) => (
             <li key={event.id}>
-              {event.from} → {event.to}
-              {event.requestedAmount !== undefined && <> (<Money amount={event.requestedAmount} />)</>}
-              {event.note ? ` — ${event.note}` : ''}
+              {event.at && <span className={styles.muted}>{when(event.at)} · </span>}
+              {describe(event)}
+              {event.requestedAmount !== undefined && <> · <Money amount={event.requestedAmount} /></>}
+              {event.note ? <> — “{event.note}”</> : null}
             </li>
           ))}
         </ol>

@@ -2,13 +2,14 @@ import { useEffect } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useKidSession } from './KidSessionContext.js';
+import { avatarEmoji } from '../lib/avatars.js';
+import { greetingName } from '../lib/kidName.js';
 import { JoinKid } from '../screens/kid/JoinKid.js';
 import { BottomTabs } from '../components/BottomTabs.js';
 import { ProfileSwitcher } from '../components/ProfileSwitcher.js';
 import { Spinner } from '../components/Spinner.js';
 import { Logo } from '../components/Logo.js';
 import { MuteToggle } from '../components/MuteToggle.js';
-import { Pig } from '../components/Pig.js';
 import { useVoice } from '../voice/VoiceContext.js';
 import { lockParentView } from '../lib/pin.js';
 import { kidBundle } from '../firebase.js';
@@ -59,11 +60,17 @@ export function KidShell() {
       <header className={styles.header}>
         <Logo variant="mark" />
         <span className={styles.actions}>
+          {/* who is using the app right now; tapping it is how you switch */}
           <Link to="/kid/profiles" className={styles.switch} aria-label={t('kidProfiles.switch')}>
-            <span aria-hidden="true">👥</span>
+            <span aria-hidden="true" className={styles.me}>
+              {avatarEmoji(kid?.avatar) ?? greetingName(kid?.name ?? '').charAt(0)}
+            </span>
           </Link>
           <MuteToggle />
-          <Pig size={48} label={t('voice.pigReplay')} onTap={replayCurrent} />
+          {/* one pig on screen is enough: "say it again" is a speech bubble */}
+          <button type="button" className={styles.replay} aria-label={t('voice.pigReplay')} onClick={replayCurrent}>
+            <span aria-hidden="true">💬</span>
+          </button>
         </span>
       </header>
       <main className={styles.main}>

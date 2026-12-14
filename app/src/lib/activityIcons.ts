@@ -8,15 +8,17 @@ import type { Pillar } from './catalog.js';
 export const ACTIVITY_ICONS = [
   'book', 'teach', 'lion', 'bulb', 'helping', 'broom', 'dishes', 'plant', 'dog', 'cat',
   'paint', 'music', 'ball', 'bike', 'bed', 'tooth', 'shirt', 'trash', 'cook', 'star',
+  'mic', 'puzzle',
 ] as const;
 
 export type ActivityIconId = (typeof ACTIVITY_ICONS)[number];
 
 export const ICON_EMOJI: Record<ActivityIconId, string> = {
-  book: '📚', teach: '🧑‍🏫', lion: '🦁', bulb: '💡', helping: '🤝',
+  book: '📚', teach: '🎓', lion: '🦁', bulb: '💡', helping: '🤝',
   broom: '🧹', dishes: '🍽️', plant: '🌱', dog: '🐶', cat: '🐱',
   paint: '🎨', music: '🎵', ball: '⚽', bike: '🚲', bed: '🛏️',
   tooth: '🪥', shirt: '👕', trash: '🗑️', cook: '🍳', star: '⭐',
+  mic: '🎤', puzzle: '🧩',
 };
 
 /** Fallback for old activities that were saved without an `icon`. */

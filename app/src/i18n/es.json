@@ -4,7 +4,9 @@
     "activities": "Actividades",
     "kids": "Niños",
     "payouts": "Pagos",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "pending_one": "{{count}} factura pendiente",
+    "pending_other": "{{count}} facturas pendientes"
   },
   "common": {
     "save": "Guardar",
@@ -125,7 +127,9 @@
       "shirt": "Ropa",
       "trash": "Basura",
       "cook": "Cocinar",
-      "star": "Estrella"
+      "star": "Estrella",
+      "mic": "Micrófono",
+      "puzzle": "Rompecabezas"
     },
     "changeIcon": "Cambiar imagen",
     "titleRequired": "Escribe un título.",
@@ -159,7 +163,18 @@
     "voiceReplyDiscard": "Descartar respuesta de voz",
     "voiceReplyFailed": "Tu respuesta se envió, pero no se pudo subir la respuesta de voz.",
     "voiceReplyRetry": "Reintentar respuesta de voz",
-    "voiceReplyUploading": "Subiendo la respuesta de voz…"
+    "voiceReplyUploading": "Subiendo la respuesta de voz…",
+    "back": "Volver a facturas",
+    "evidence": "Lo que envió",
+    "noEvidence": "Sin foto ni voz.",
+    "photoN": "Foto {{n}}",
+    "reply": "Tu respuesta",
+    "events": {
+      "sent": "{{name}} la envió",
+      "returned": "La devolviste con un comentario",
+      "countered": "Ofreciste otro monto",
+      "approved": "Aprobada"
+    }
   },
   "payouts": {
     "title": "Pagos",
@@ -285,7 +300,9 @@
     "statsApproved": "Aprobado en total",
     "statsCount": "Facturas aprobadas",
     "open": "Ver",
-    "emptyAction": "¡Haz una actividad!"
+    "emptyAction": "¡Haz una actividad!",
+    "asked": "Pediste",
+    "lessThanAsked": "Te aprobaron un poco menos de lo que pediste."
   },
   "switcher": {
     "toKid": "Pasar el teléfono a un niño",
@@ -324,7 +341,8 @@
     "switch": "Cambiar de niño",
     "add": "Agregar otro niño",
     "pickExisting": "¿Ya entraste antes? Toca tu nombre:",
-    "unnamed": "Niño"
+    "unnamed": "Niño",
+    "addNeedsAdult": "Para agregar otro niño, un adulto escribe su PIN."
   },
   "avatar": {
     "pick": "Elige tu personaje",

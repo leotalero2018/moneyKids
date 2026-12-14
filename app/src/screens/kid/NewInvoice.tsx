@@ -252,6 +252,9 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
           </>
         ) : activity && activityReady ? (
           <Card label={activity.title}>
+            <button type="button" className={styles.backLink} onClick={() => navigate(-1)}>
+              <span aria-hidden="true">⬅️</span> {t('kidNew.backToPillars')}
+            </button>
             {piles && (
               <p className={styles.confirmPile}>
                 <CoinPile amount={activity.price} currency={family.currency} unit={piles.small} />
@@ -267,11 +270,16 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
           {photoFirst ? (
             <>
               {activitiesPending ? <Spinner /> : step === 'pillar' ? (
-                <div className={styles.pillars}>
+                // the youngest pick by picture: a big icon on a colour of its own, the word under it
+                <div className={styles.pillarTiles}>
                   {PILLARS.map((pillar) => (
-                    <Button key={pillar} variant="secondary" onClick={() => setCategory(pillar)}>
-                      <PillarIcon pillar={pillar} /> {t(`activities.pillars.${pillar}`)}
-                    </Button>
+                    <button
+                      key={pillar} type="button" className={`${styles.pillarTile} ${styles[`pillar_${pillar}`]}`}
+                      onClick={() => setCategory(pillar)}
+                    >
+                      <span className={styles.pillarPic}><PillarIcon pillar={pillar} /></span>
+                      <span>{t(`activities.pillars.${pillar}`)}</span>
+                    </button>
                   ))}
                 </div>
               ) : step === 'activity' ? (
