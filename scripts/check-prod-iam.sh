@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Checks the three IAM grants production needs but that no deploy creates.
+# Each one, when missing, broke the live app with no error in the code:
+#
+#   1. every callable function lets anyone invoke it (allUsers run.invoker);
+#      the functions check the Firebase sign-in themselves. Missing: the app
+#      gets 403 on every button that calls a function.
+#   2. the functions' runtime service account may sign tokens as itself
+#      (iam.serviceAccountTokenCreator), so mintKidToken can sign a kid in.
+#      Missing: every kid code reads "Ese código no sirve".
+#   3. the Storage service agent may read Firestore from rules
+#      (firebaserules.firestoreServiceAgent). Missing: every photo and voice
+#      upload is denied.
+#
+# Usage: scripts/check-prod-iam.sh <project-id> [region]
+# Exits non-zero if a grant is missing or cannot be checked. A check the
+# caller has no permission to READ is reported as a warning, not a failure.
+set -uo pipefail
+
+PROJECT="${1:?usage: check-prod-iam.sh <project-id> [region]}"
+REGION="${2:-us-central1}"
+GCLOUD="${GCLOUD:-gcloud}"
+failed=0
+
+fail() { echo "::error::$*"; failed=1; }
+warn() { echo "::warning::$*"; }
+ok()   { echo "ok: $*"; }
+
+number=$("$GCLOUD" projects describe "$PROJECT" --format='value(projectNumber)') \
+  || { fail "cannot read project $PROJECT"; exit 1; }
+
+# 1. callable functions are publicly invokable
+services=$("$GCLOUD" run services list --project "$PROJECT" --region "$REGION" \
+  --filter='metadata.labels.deployment-callable=true' --format='value(metadata.name)') \
+  || { fail "cannot list Cloud Run services"; exit 1; }
+[ -n "$services" ] || fail "no callable functions found in $REGION"
+runtime_sa=""
+for svc in $services; do
+  policy=$("$GCLOUD" run services get-iam-policy "$svc" --project "$PROJECT" --region "$REGION" --format=json) \
+    || { fail "cannot read IAM policy of $svc"; continue; }
+  if jq -e '.bindings[]? | select(.role=="roles/run.invoker") | .members[] | select(.=="allUsers")' \
+      <<<"$policy" >/dev/null; then
+    ok "$svc is invokable"
+  else
+    fail "$svc has no allUsers run.invoker binding: the app will get 403. Fix: gcloud run services add-iam-policy-binding $svc --project $PROJECT --region $REGION --member=allUsers --role=roles/run.invoker"
+  fi
+  [ -n "$runtime_sa" ] || runtime_sa=$("$GCLOUD" run services describe "$svc" --project "$PROJECT" \
+    --region "$REGION" --format='value(spec.template.spec.serviceAccountName)')
+done
+
+# 2. the runtime service account can sign custom tokens as itself
+if [ -n "$runtime_sa" ]; then
+  if sa_policy=$("$GCLOUD" iam service-accounts get-iam-policy "$runtime_sa" --project "$PROJECT" --format=json 2>/dev/null); then
+    if jq -e --arg m "serviceAccount:$runtime_sa" \
+        '.bindings[]? | select(.role=="roles/iam.serviceAccountTokenCreator") | .members[] | select(.==$m)' \
+        <<<"$sa_policy" >/dev/null; then
+      ok "$runtime_sa can sign kid tokens"
+    else
+      fail "$runtime_sa cannot sign tokens: kid codes will fail. Fix: gcloud iam service-accounts add-iam-policy-binding $runtime_sa --project $PROJECT --member=serviceAccount:$runtime_sa --role=roles/iam.serviceAccountTokenCreator"
+    fi
+  else
+    warn "could not read the IAM policy of $runtime_sa (the deployer needs iam.serviceAccounts.getIamPolicy), so token signing was not checked"
+  fi
+fi
+
+# 3. Storage rules can read Firestore
+storage_agent="serviceAccount:service-${number}@gcp-sa-firebasestorage.iam.gserviceaccount.com"
+project_policy=$("$GCLOUD" projects get-iam-policy "$PROJECT" --format=json) \
+  || { fail "cannot read the project IAM policy"; exit 1; }
+if jq -e --arg m "$storage_agent" \
+    '.bindings[]? | select(.role=="roles/firebaserules.firestoreServiceAgent") | .members[] | select(.==$m)' \
+    <<<"$project_policy" >/dev/null; then
+  ok "Storage rules can read Firestore"
+else
+  fail "Storage rules cannot read Firestore: photo and voice uploads will be denied. Fix: gcloud projects add-iam-policy-binding $PROJECT --member=$storage_agent --role=roles/firebaserules.firestoreServiceAgent --condition=None"
+fi
+
+exit "$failed"
