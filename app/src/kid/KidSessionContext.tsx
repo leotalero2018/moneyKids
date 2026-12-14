@@ -14,6 +14,8 @@ export interface Kid {
   deductionsEnabled: boolean;
   spendableBalance: number;
   savingsBalance: number;
+  /** an id from lib/avatars; the kid may choose it */
+  avatar?: string | null;
 }
 
 export interface KidSession {

@@ -325,5 +325,41 @@
     "add": "Add another kid",
     "pickExisting": "Joined before? Tap your name:",
     "unnamed": "Kid"
+  },
+  "avatar": {
+    "pick": "Choose your character",
+    "change": "Change my character",
+    "names": {
+      "trex": "T. rex",
+      "dino": "Dinosaur",
+      "dragon": "Dragon",
+      "unicorn": "Unicorn",
+      "lion": "Lion",
+      "tiger": "Tiger",
+      "panda": "Panda",
+      "koala": "Koala",
+      "fox": "Fox",
+      "cat": "Cat",
+      "dog": "Dog",
+      "bunny": "Bunny",
+      "frog": "Frog",
+      "monkey": "Monkey",
+      "penguin": "Penguin",
+      "owl": "Owl",
+      "octopus": "Octopus",
+      "butterfly": "Butterfly",
+      "shark": "Shark",
+      "turtle": "Turtle",
+      "hero": "Superhero",
+      "fairy": "Fairy",
+      "mermaid": "Mermaid",
+      "wizard": "Wizard",
+      "ninja": "Ninja",
+      "princess": "Princess",
+      "prince": "Prince",
+      "astronaut": "Astronaut",
+      "rocket": "Rocket",
+      "star": "Star"
+    }
   }
 }

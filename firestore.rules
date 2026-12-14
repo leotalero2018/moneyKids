@@ -68,15 +68,29 @@ service cloud.firestore {
             || request.resource.data.ageModeOverride == null
             || request.resource.data.ageModeOverride in ['5-8', '8-12', '12-16'];
         }
+        function avatarOk() {
+          // optional; null clears it. A fixed list (app/src/lib/avatars.ts,
+          // kept in step by avatars.test.ts) so nothing else can be stored
+          return !request.resource.data.keys().hasAny(['avatar'])
+            || request.resource.data.avatar == null
+            || request.resource.data.avatar in ['trex', 'dino', 'dragon', 'unicorn', 'lion', 'tiger', 'panda', 'koala', 'fox', 'cat', 'dog', 'bunny', 'frog', 'monkey', 'penguin', 'owl', 'octopus', 'butterfly', 'shark', 'turtle', 'hero', 'fairy', 'mermaid', 'wizard', 'ninja', 'princess', 'prince', 'astronaut', 'rocket', 'star'];
+        }
         allow get, list: if isFamilyParent() || (isFamilyKid() && kidId == authKidId());
         allow create: if isFamilyParent()
           && request.resource.data.spendableBalance == 0
           && request.resource.data.savingsBalance == 0
-          && ageModeOverrideOk();
-        allow update: if isFamilyParent()
-          && !request.resource.data.diff(resource.data).affectedKeys()
-               .hasAny(['spendableBalance', 'savingsBalance'])
-          && ageModeOverrideOk();
+          && ageModeOverrideOk()
+          && avatarOk();
+        allow update: if (isFamilyParent()
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['spendableBalance', 'savingsBalance'])
+            && ageModeOverrideOk()
+            && avatarOk())
+          // a kid chooses their own picture, and that is ALL they may change
+          || (isFamilyKid() && kidId == authKidId()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar'])
+            && request.resource.data.avatar != null
+            && avatarOk());
         allow delete: if false;
       }
 

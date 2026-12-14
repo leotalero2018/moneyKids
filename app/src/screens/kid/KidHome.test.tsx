@@ -1,6 +1,7 @@
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { parentFb, kidBundle } from '../../firebase.js';
@@ -11,6 +12,7 @@ import { KidSessionProvider } from '../../kid/KidSessionContext.js';
 import { VoiceProvider, type VoicePlayer } from '../../voice/VoiceContext.js';
 import { amountClips } from '../../voice/amountClips.js';
 import { KidHome } from './KidHome.js';
+import { KidAvatar } from './KidAvatar.js';
 
 const familyId = 'famHome';
 
@@ -224,7 +226,7 @@ describe('KidHome', () => {
       await screen.findByRole('link', { name: 'Sé valiente' });
       const tiles = screen.getAllByRole('link')
         .map((l) => l.getAttribute('aria-label'))
-        .filter((n) => n !== 'Muestra lo que hiciste');
+        .filter((n) => n !== 'Muestra lo que hiciste' && n !== 'Elige tu personaje');
       // learn, courage, ideas, help — the order the new-invoice pillars use
       expect(tiles).toEqual(['Lee un libro', 'Sé valiente', 'Pasea al perro']);
     });
@@ -235,6 +237,25 @@ describe('KidHome', () => {
       expect(await screen.findByRole('heading', { name: 'Hola, Mia' })).toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: /Tienes para gastar.*7[.,]000/ }))
         .toBeInTheDocument());
+    });
+
+    it('the kid picks a character, which then shows on the home screen', async () => {
+      await signInTestKid(await seedExtra());
+      render(
+        <MemoryRouter initialEntries={['/kid/avatar']}>
+          <KidSessionProvider>
+            <Routes>
+              <Route path="/kid/avatar" element={<KidAvatar />} />
+              <Route path="/kid" element={<KidHome />} />
+            </Routes>
+          </KidSessionProvider>
+        </MemoryRouter>,
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Tiranosaurio' }));
+      // saved to the kid's own doc, then back home wearing it
+      const link = await screen.findByRole('link', { name: /cambiar mi personaje/i }, { timeout: 5000 });
+      expect(link).toHaveTextContent('🦖');
+      expect(link).toHaveAttribute('href', '/kid/avatar');
     });
 
     it('a zero balance says how to earn', async () => {

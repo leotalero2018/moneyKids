@@ -325,5 +325,41 @@
     "add": "Agregar otro niño",
     "pickExisting": "¿Ya entraste antes? Toca tu nombre:",
     "unnamed": "Niño"
+  },
+  "avatar": {
+    "pick": "Elige tu personaje",
+    "change": "Cambiar mi personaje",
+    "names": {
+      "trex": "Tiranosaurio",
+      "dino": "Dinosaurio",
+      "dragon": "Dragón",
+      "unicorn": "Unicornio",
+      "lion": "León",
+      "tiger": "Tigre",
+      "panda": "Panda",
+      "koala": "Koala",
+      "fox": "Zorro",
+      "cat": "Gato",
+      "dog": "Perro",
+      "bunny": "Conejo",
+      "frog": "Rana",
+      "monkey": "Mono",
+      "penguin": "Pingüino",
+      "owl": "Búho",
+      "octopus": "Pulpo",
+      "butterfly": "Mariposa",
+      "shark": "Tiburón",
+      "turtle": "Tortuga",
+      "hero": "Superhéroe",
+      "fairy": "Hada",
+      "mermaid": "Sirena",
+      "wizard": "Mago",
+      "ninja": "Ninja",
+      "princess": "Princesa",
+      "prince": "Príncipe",
+      "astronaut": "Astronauta",
+      "rocket": "Cohete",
+      "star": "Estrella"
+    }
   }
 }

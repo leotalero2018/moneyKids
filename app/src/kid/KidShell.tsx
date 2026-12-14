@@ -43,12 +43,13 @@ export function KidShell() {
   // remember who is on this device (and their current name) so the profile
   // picker can offer them; also covers a kid signed in before profiles existed
   const kidName = kid?.name;
+  const kidAvatar = kid?.avatar ?? null;
   useEffect(() => {
     if (status !== 'ready' || !kidId || !familyId || kidName === undefined) return;
     const appName = kidBundle().app.name;
-    rememberKidProfile({ appName, kidId, familyId, name: kidName });
+    rememberKidProfile({ appName, kidId, familyId, name: kidName, avatar: kidAvatar });
     setActiveKidAppName(appName);
-  }, [status, kidId, familyId, kidName]);
+  }, [status, kidId, familyId, kidName, kidAvatar]);
 
   if (status === 'loading') return <main><Spinner /></main>;
   if (status === 'signed-out') return <JoinKid />;

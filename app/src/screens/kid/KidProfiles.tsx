@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { kidBundle, switchKidBundle } from '../../firebase.js';
 import { listKidProfiles } from '../../kid/kidProfiles.js';
 import { greetingName } from '../../lib/kidName.js';
+import { avatarEmoji } from '../../lib/avatars.js';
 import { Button } from '../../components/Button.js';
 import { JoinKid } from './JoinKid.js';
 import styles from './KidProfiles.module.css';
@@ -42,7 +43,9 @@ export function KidProfiles() {
               aria-current={p.appName === current ? 'true' : undefined}
               onClick={() => { switchKidBundle(p.appName); navigate('/kid'); }}
             >
-              <span aria-hidden="true" className={styles.avatar}>{name.charAt(0)}</span>
+              <span aria-hidden="true" className={avatarEmoji(p.avatar) ? styles.avatarPic : styles.avatar}>
+                {avatarEmoji(p.avatar) ?? name.charAt(0)}
+              </span>
               <span>{name}</span>
             </button>
           );

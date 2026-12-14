@@ -14,7 +14,10 @@ import { Money } from '../components/Money.js';
 import { Spinner } from '../components/Spinner.js';
 import styles from './Kids.module.css';
 
+import { avatarEmoji } from '../lib/avatars.js';
+
 interface Kid {
+  avatar?: string | null;
   id: string;
   name: string;
   birthYear: number;
@@ -119,7 +122,7 @@ export function Kids() {
       {kids.loading && <Spinner />}
       {kids.docs.map((kid) => (
         <Card key={kid.id} label={kid.name}>
-          <h2>{kid.name}</h2>
+          <h2>{avatarEmoji(kid.avatar) && <span aria-hidden="true">{avatarEmoji(kid.avatar)} </span>}{kid.name}</h2>
           <p>
             {t('money.spendable')}: <Money amount={kid.spendableBalance} />
             {' · '}

@@ -5,6 +5,7 @@ import { NewInvoice } from '../screens/kid/NewInvoice.js';
 import { InvoiceNegotiation } from '../screens/kid/InvoiceNegotiation.js';
 import { KidInvoices } from '../screens/kid/KidInvoices.js';
 import { KidProfiles } from '../screens/kid/KidProfiles.js';
+import { KidAvatar } from '../screens/kid/KidAvatar.js';
 
 export interface RouteDef { path: string; element: ReactElement }
 
@@ -27,4 +28,6 @@ export const kidRoutes: RouteDef[] = [
   { path: 'invoice/:invoiceId', element: <InvoiceNegotiation /> },
   // no tab: reached from the header's "switch kid" button
   { path: 'profiles', element: <KidProfiles /> },
+  // no tab: reached by tapping your picture on the home screen
+  { path: 'avatar', element: <KidAvatar /> },
 ];

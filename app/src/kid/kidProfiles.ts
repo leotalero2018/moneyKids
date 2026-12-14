@@ -15,7 +15,11 @@ import { kv } from '../lib/storage.js';
  * original name 'kid', so a kid already signed in before this existed stays
  * signed in.
  */
-export interface KidProfile { appName: string; kidId: string; familyId: string; name: string }
+export interface KidProfile {
+  appName: string; kidId: string; familyId: string; name: string;
+  /** the kid's chosen picture, so the picker can show it */
+  avatar?: string | null;
+}
 
 export const FIRST_KID_APP_NAME = 'kid';
 const LIST_KEY = 'mk.kidProfiles';

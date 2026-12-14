@@ -135,6 +135,41 @@ describe('kids docs', () => {
     await assertFails(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { ageModeOverride: '12-16' }));
   });
 
+  it('a kid picks their own avatar from the list, and changes nothing else', async () => {
+    const kdb = kidCtx(env, 'fam1', 'k1').firestore();
+    await assertSucceeds(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { avatar: 'trex' }));
+    await assertSucceeds(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { avatar: 'fairy' }));
+    // only real avatars
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { avatar: 'banana' }));
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { avatar: 7 }));
+    // the avatar is not a way in for anything else
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { avatar: 'dino', name: 'Boss' }));
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { avatar: 'dino', spendableBalance: 1 }));
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/kids/k1'), { deductionsEnabled: true }));
+    // nor for a sibling's doc
+    await seed(env, async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'families/fam1/kids/k2'), {
+        name: 'Sib', birthYear: 2014, deductionsEnabled: false, spendableBalance: 0, savingsBalance: 0,
+      });
+    });
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/kids/k2'), { avatar: 'cat' }));
+  });
+
+  it('a parent may set or clear an avatar, but only a real one', async () => {
+    const pdb = parentCtx(env, 'p1').firestore();
+    await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/kids/k1'), { avatar: 'unicorn' }));
+    await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/kids/k1'), { avatar: null }));
+    await assertFails(updateDoc(doc(pdb, 'families/fam1/kids/k1'), { avatar: '<script>' }));
+    await assertSucceeds(setDoc(doc(pdb, 'families/fam1/kids/k4'), {
+      name: 'Nina', birthYear: 2019, deductionsEnabled: false, spendableBalance: 0, savingsBalance: 0,
+      avatar: 'butterfly',
+    }));
+    await assertFails(setDoc(doc(pdb, 'families/fam1/kids/k5'), {
+      name: 'Nope', birthYear: 2019, deductionsEnabled: false, spendableBalance: 0, savingsBalance: 0,
+      avatar: 'nope',
+    }));
+  });
+
   it('kid cannot list the whole kids collection but a query constrained to their own doc succeeds', async () => {
     const kdb = kidCtx(env, 'fam1', 'k1').firestore();
     await assertFails(getDocs(collection(kdb, 'families/fam1/kids')));
