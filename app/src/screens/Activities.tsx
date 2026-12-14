@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { collection, doc, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { useCollection } from '../hooks/useCollection.js';
@@ -47,6 +47,9 @@ export function Activities() {
   const [repeatable, setRepeatable] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
+  // the card asking "delete this?", and per-card errors shown on that card
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   // the create form's own error, shown next to its button: the page-level
   // banner sits above a long list and is off-screen when "Crear" is pressed
   const [createError, setCreateError] = useState<string | null>(null);
@@ -119,6 +122,18 @@ export function Activities() {
       setEditingId(null);
     } catch {
       setError(t('common.error'));
+    }
+  }
+
+  async function remove(activity: Activity) {
+    // Safe for history: an invoice keeps only the activity's id, its own
+    // description and amounts, and no invoice screen reads the activity back.
+    // "Activa" stays the gentler option, and the confirmation says so.
+    setConfirmingDelete(null);
+    try {
+      await deleteDoc(doc(db, `families/${familyId}/activities/${activity.id}`));
+    } catch (err) {
+      setCardErrors((prev) => ({ ...prev, [activity.id]: t(callableErrorKey(err)) }));
     }
   }
 
@@ -235,6 +250,22 @@ export function Activities() {
                     }}
                   >
                     {t('activities.changeIcon')}
+                  </Button>
+                )}
+                {cardErrors[activity.id] && <ErrorBanner message={cardErrors[activity.id]} />}
+                {confirmingDelete === activity.id ? (
+                  <div role="group" aria-label={t('activities.delete')}>
+                    <p>{t('activities.deleteConfirm', { title: isEs ? activity.titleEs : activity.titleEn })}</p>
+                    <Button variant="danger" onClick={() => remove(activity)}>
+                      {t('activities.deleteYes')}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setConfirmingDelete(null)}>
+                      {t('common.cancel')}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="danger" onClick={() => setConfirmingDelete(activity.id)}>
+                    {t('activities.delete')}
                   </Button>
                 )}
               </Card>

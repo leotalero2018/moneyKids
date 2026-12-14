@@ -127,7 +127,10 @@
     },
     "changeIcon": "Cambiar imagen",
     "titleRequired": "Escribe un título.",
-    "created": "Actividad creada."
+    "created": "Actividad creada.",
+    "delete": "Eliminar",
+    "deleteYes": "Sí, eliminar",
+    "deleteConfirm": "¿Eliminar «{{title}}»? No se puede deshacer. Las facturas que ya existen no cambian. Si solo quieres ocultarla, desmarca «Activa»."
   },
   "inbox": {
     "title": "Facturas pendientes",

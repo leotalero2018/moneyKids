@@ -165,4 +165,25 @@ describe('Activities', () => {
     await userEvent.click(within(group).getByRole('radio', { name: /gato/i }));
     expect(screen.queryByRole('note')).toBeNull();
   });
+
+  it('deletes an activity only after the parent confirms', async () => {
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/título/i), 'Borrar esta');
+    await userEvent.type(screen.getByLabelText(/precio/i), '2000');
+    await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+    const card = await screen.findByRole('group', { name: /Borrar esta/ });
+
+    // the first press only asks; cancelling keeps the activity
+    await userEvent.click(within(card).getByRole('button', { name: /^eliminar$/i }));
+    expect(within(card).getByText(/no se puede deshacer/i)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: /cancelar/i }));
+    expect((await getDocsFromServer(collection(db, `families/${familyId}/activities`))).size).toBe(1);
+
+    await userEvent.click(within(card).getByRole('button', { name: /^eliminar$/i }));
+    await userEvent.click(within(card).getByRole('button', { name: /sí, eliminar/i }));
+    await waitFor(async () => {
+      expect((await getDocsFromServer(collection(db, `families/${familyId}/activities`))).size).toBe(0);
+    }, { timeout: 5000 });
+    await waitFor(() => expect(screen.queryByRole('group', { name: /Borrar esta/ })).toBeNull());
+  });
 });
