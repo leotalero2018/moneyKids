@@ -405,5 +405,9 @@
     "spendableAfter": "Para gastar:",
     "savingsAfter": "Ahorro:",
     "more": "Ver más"
+  },
+  "guide": {
+    "link": "Cómo funciona",
+    "emptyHint": "¿Primera vez? Mira cómo funciona"
   }
 }

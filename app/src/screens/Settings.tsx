@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { collection, doc, query, updateDoc } from 'firebase/firestore';
@@ -121,6 +122,7 @@ export function Settings() {
   return (
     <div className={styles.screen}>
       <h1>{t('settings.title')}</h1>
+      <p><Link to="/help" className="parent-help"><span aria-hidden="true">❓</span> {t('guide.link')}</Link></p>
 
       <DeductionSettings />
 
