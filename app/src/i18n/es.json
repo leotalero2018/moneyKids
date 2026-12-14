@@ -207,7 +207,9 @@
     "code": "Código",
     "submit": "Entrar",
     "failed": "Ese código no sirve. Pide uno nuevo.",
-    "reopen": "Cierra la app y ábrela otra vez para entrar con otro código."
+    "reopen": "Cierra la app y ábrela otra vez para entrar con otro código.",
+    "trouble": "No pudimos entrar. Pídele ayuda a un adulto.",
+    "offline": "No hay internet. Inténtalo otra vez cuando haya conexión."
   },
   "kidNav": {
     "home": "Inicio",
