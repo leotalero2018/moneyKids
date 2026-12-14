@@ -127,7 +127,10 @@
     },
     "changeIcon": "Change picture",
     "titleRequired": "Enter a title.",
-    "created": "Activity created."
+    "created": "Activity created.",
+    "delete": "Delete",
+    "deleteYes": "Yes, delete",
+    "deleteConfirm": "Delete “{{title}}”? This can’t be undone. Existing invoices don’t change. To just hide it, untick “Active”."
   },
   "inbox": {
     "title": "Pending invoices",
