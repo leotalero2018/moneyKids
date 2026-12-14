@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { onIdTokenChanged } from 'firebase/auth';
-import { kidBundle } from '../firebase.js';
+import { kidBundle, subscribeKidBundle, type FirebaseBundle } from '../firebase.js';
 import { FirebaseProvider } from '../firebase/FirebaseContext.js';
 import { useDoc } from '../hooks/useDoc.js';
 import { ageModeFor, type AgeMode } from './ageMode.js';
@@ -54,8 +54,15 @@ function Inner({ familyId, kidId, resolved, children }: {
 }
 
 export function KidSessionProvider({ children }: { children: ReactNode }) {
-  // read the bundle on every render: Task 11 swaps it on identity change
-  const kidFb = kidBundle();
+  // the bundle is swapped on a profile switch (and on a session reset):
+  // subscribe so this re-renders, and key the session by the app name so a
+  // switch starts from scratch — the previous kid's claims must never be
+  // paired, even for one render, with the next kid's database
+  const kidFb = useSyncExternalStore(subscribeKidBundle, kidBundle);
+  return <Session key={kidFb.app.name} kidFb={kidFb}>{children}</Session>;
+}
+
+function Session({ kidFb, children }: { kidFb: FirebaseBundle; children: ReactNode }) {
   const [claims, setClaims] = useState<{ familyId: string; kidId: string } | null>(null);
   const [resolved, setResolved] = useState(false);
 

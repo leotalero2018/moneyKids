@@ -10,3 +10,8 @@
 .main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 /* the hand-back button sits outside each screen's padding */
 .handBack { padding: 0 var(--s-4); }
+.switch {
+  min-width: var(--tap); min-height: var(--tap);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--f-title); text-decoration: none;
+}

@@ -166,7 +166,7 @@ test('the whole invoice loop, on a phone-sized screen', async ({ page }) => {
   await expect(page.getByTestId('spendable')).toContainText('0');
 });
 
-test('a second kid on the same device cannot read the first kid’s cache', async ({ page }) => {
+test('two kids share a phone: each in their own profile, neither reads the other’s cache', async ({ page }) => {
   // the whole reason Task 11 destroys the cache on identity change: real
   // IndexedDB, real reload, two kids, one browser profile
   await signUpParent(page);
@@ -181,12 +181,10 @@ test('a second kid on the same device cannot read the first kid’s cache', asyn
   await page.getByRole('button', { name: /entrar/i }).click();
   await expect(page.getByRole('heading', { name: /Hola, Mia/ })).toBeVisible();
 
-  // hand the device over: the switcher ends the session and clears the cache.
-  // Wait for the parent view before navigating — a goto here races the
-  // teardown (terminate, clear, deleteApp, rebuild) it just kicked off.
-  await page.getByRole('button', { name: /volver con un adulto/i }).click();
-  await expect(page.getByRole('heading', { name: /facturas pendientes/i })).toBeVisible();
-  await page.goto('/kid');
+  // the second kid joins the SAME phone from the profile picker: their own
+  // app, their own session, their own cache — Mia stays signed in
+  await page.getByRole('link', { name: /cambiar de niño/i }).click();
+  await page.getByRole('button', { name: /agregar otro niño/i }).click();
   await page.getByLabel(/código/i).fill(codes[1]!);
   await page.getByRole('button', { name: /entrar/i }).click();
   await expect(page.getByRole('heading', { name: /Hola, Sib/ })).toBeVisible();
@@ -212,6 +210,13 @@ test('a second kid on the same device cannot read the first kid’s cache', asyn
       .__mk.serverRead(path), kidPath);
   // rules deny it too: cache isolation is the fix, not the only guard
   expect(denied).toMatch(/permission-denied/);
+
+  // and switching back is one tap, no code: Mia never signed out
+  await page.getByRole('link', { name: /cambiar de niño/i }).click();
+  await page.getByRole('button', { name: 'Mia', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /Hola, Mia/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Hola, Mia/ })).toBeVisible();
 });
 
 test('a draft written offline survives a reload and syncs', async ({ page, context }) => {

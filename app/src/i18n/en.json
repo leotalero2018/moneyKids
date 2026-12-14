@@ -318,5 +318,12 @@
     "permissionDenied": "You don’t have permission to do this in this family.",
     "signedOut": "Your session ended. Sign in again.",
     "offline": "We couldn’t reach the server. Check your internet and try again."
+  },
+  "kidProfiles": {
+    "title": "Who are you?",
+    "switch": "Switch kid",
+    "add": "Add another kid",
+    "pickExisting": "Joined before? Tap your name:",
+    "unnamed": "Kid"
   }
 }
