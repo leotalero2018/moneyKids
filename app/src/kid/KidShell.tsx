@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useKidSession } from './KidSessionContext.js';
@@ -12,13 +12,15 @@ import { Logo } from '../components/Logo.js';
 import { MuteToggle } from '../components/MuteToggle.js';
 import { useVoice } from '../voice/VoiceContext.js';
 import { lockParentView } from '../lib/pin.js';
-import { kidBundle } from '../firebase.js';
+import { kidBundle, parentFb } from '../firebase.js';
+import { onAuthStateChanged } from 'firebase/auth';
 import { rememberKidProfile, setActiveKidAppName } from './kidProfiles.js';
 import styles from './KidShell.module.css';
 import { KID_TABS, kidRoutes } from './kidRoutes.js';
 
 export function KidShell() {
   const { status, ageMode, kid, kidId, familyId } = useKidSession();
+  const parentHere = useParentOnDevice();
   const { t } = useTranslation();
   const { unlock, replayCurrent } = useVoice();
 
@@ -80,13 +82,26 @@ export function KidShell() {
             <Route path="*" element={<Navigate to={KID_TABS[0]!.to} replace />} />
           )}
         </Routes>
-        {/* on a shared phone this hands the device back; on a kid-only
-            device it simply lands on the parent sign-in, which is harmless */}
-        <div className={styles.handBack}>
-          <ProfileSwitcher direction="to-parent" />
-        </div>
+        {/* hands a shared phone back to the parent. On a kid-only phone no
+            parent is signed in, so there is nothing to go back to: hidden */}
+        {parentHere && (
+          <div className={styles.handBack}>
+            <ProfileSwitcher direction="to-parent" />
+          </div>
+        )}
       </main>
       {KID_TABS.length > 0 && <BottomTabs tabs={KID_TABS.map((tab) => ({ ...tab }))} />}
     </>
   );
+}
+
+/**
+ * Whether a parent account is signed in on this device. Starts false and
+ * stays false until auth says otherwise, so a kid-only phone never flashes
+ * the "back to an adult" button.
+ */
+function useParentOnDevice(): boolean {
+  const [here, setHere] = useState(() => parentFb.auth.currentUser !== null);
+  useEffect(() => onAuthStateChanged(parentFb.auth, (u) => setHere(u !== null)), []);
+  return here;
 }

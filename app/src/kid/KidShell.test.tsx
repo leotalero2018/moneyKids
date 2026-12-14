@@ -65,6 +65,18 @@ describe('KidShell', () => {
     clearPin();
   });
 
+  it('offers "Volver con un adulto" only when a parent is signed in on this phone', async () => {
+    await signInTestKid(await seedKid(2016)); // seedKid signs the parent in too
+    const { unmount } = renderShell();
+    expect(await screen.findByRole('button', { name: /volver con un adulto/i })).toBeInTheDocument();
+    unmount();
+    // a kid-only phone: nobody to hand it back to
+    await signOut(parentFb.auth);
+    renderShell();
+    await screen.findByRole('link', { name: /cambiar de niño/i });
+    expect(screen.queryByRole('button', { name: /volver con un adulto/i })).toBeNull();
+  });
+
   it('uses the older band for a teenager', async () => {
     await signInTestKid(await seedKid(2011)); // age 15
     renderShell();
