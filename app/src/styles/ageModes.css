@@ -50,3 +50,9 @@
   --s-4: 0.75rem;
   --radius: 0.5rem;
 }
+
+/* 5-8: the option a kid tapped once is read aloud and rung; a second tap chooses it */
+[data-age-mode='5-8'] [data-armed='true'] {
+  outline: 4px solid var(--c-accent);
+  outline-offset: 3px;
+}
