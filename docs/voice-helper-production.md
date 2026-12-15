@@ -26,7 +26,7 @@ No audio is stored. Only the text of each turn is saved (500 characters at most,
    `defineSecret` makes the deploy fail if the secret is missing, so it must exist before merging.
 4. **IAM.** Two parts: one is done, one needs a person with project IAM rights before the first deploy.
    - **Done: Secret Manager.** `roles/secretmanager.secretAccessor` on secret `OPENAI_API_KEY` for the runtime service account `900542785224-compute@developer.gserviceaccount.com` (so `startHelperSession` can read the key), and `roles/secretmanager.viewer` on that secret for `github-deployer@opsix-kids-money.iam.gserviceaccount.com` (so the deploy can verify the secret exists).
-   - **Not done: project-level bindings for the first Firestore-triggered function.** `onHelperTurn` is the project's first Firestore-triggered function (Eventarc). `firebase-tools` tries to add these bindings during deploy, and the deployer cannot (it has no `setIamPolicy`), so the deploy fails until someone with enough rights runs them once:
+   - **Done (2026-12-15): project-level bindings for the first Firestore-triggered function.** `onHelperTurn` is the project's first Firestore-triggered function (Eventarc). `firebase-tools` tries to add these bindings during deploy and the deployer cannot (it has no `setIamPolicy`), so they were added once by hand. For a new project, run:
      ```bash
      gcloud projects add-iam-policy-binding opsix-kids-money \
        --member="serviceAccount:service-900542785224@gcp-sa-pubsub.iam.gserviceaccount.com" \
