@@ -16,6 +16,8 @@ export interface Kid {
   savingsBalance: number;
   /** an id from lib/avatars; the kid may choose it */
   avatar?: string | null;
+  /** a parent switched the voice helper on for this kid */
+  helperEnabled?: boolean;
 }
 
 export interface KidSession {
