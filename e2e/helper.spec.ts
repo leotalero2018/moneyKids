@@ -107,13 +107,6 @@ test('parent enables helper, kid talks, parent reads it on the invoice and in Pr
   await expect(page).toHaveURL(/\/kid\/invoices/);
   await expect(page.getByText(/esperando respuesta/i)).toBeVisible();
 
-  // --- parent: the transcript on the invoice ---
-  await page.goto('/inbox');
-  await page.getByRole('link', { name: /Mia/ }).click();
-  const asked = page.getByRole('group', { name: /lo que preguntó al asistente/i });
-  await expect(asked.getByText('¿cómo empiezo?')).toBeVisible();
-  await expect(asked.getByText('Primero elige un libro')).toBeVisible();
-
   // --- parent: Niños shows the unread warning ---
   await page.goto('/kids');
   const badge = page.getByRole('link', { name: /conversación con el asistente por revisar/i });
@@ -134,4 +127,11 @@ test('parent enables helper, kid talks, parent reads it on the invoice and in Pr
   await page.goto('/kids');
   await expect(page.getByRole('group', { name: /Mia/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /conversación con el asistente por revisar/i })).toHaveCount(0);
+
+  // --- parent: the transcript on the invoice (reading it would also clear the warning) ---
+  await page.goto('/inbox');
+  await page.getByRole('link', { name: /Mia/ }).click();
+  const asked = page.getByRole('group', { name: /lo que preguntó al asistente/i });
+  await expect(asked.getByText('¿cómo empiezo?')).toBeVisible();
+  await expect(asked.getByText('Primero elige un libro')).toBeVisible();
 });

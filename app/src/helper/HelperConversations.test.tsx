@@ -162,7 +162,7 @@ describe('helper conversations', () => {
     expect(rows[0]).toHaveTextContent('Actividad old');
     expect(rows[0]).toHaveTextContent('⚠️ Le sugirió hablar con un adulto');
     expect(rows[1]).toHaveTextContent('Actividad s1');
-    await userEvent.click(rows[0]);
+    await userEvent.click(rows[0]!);
     await screen.findByText('secreto');
     await waitFor(async () => {
       const s = await getDocFromServer(doc(db, `families/${familyId}/helperSessions/old`));
