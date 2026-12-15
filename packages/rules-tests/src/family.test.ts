@@ -212,6 +212,15 @@ describe('kids docs', () => {
     await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/kids/k1'), { deductionsEnabled: true }));
   });
 
+  it('an avatar already worn never blocks other edits, even with too few steps', async () => {
+    await setSteps(3, { avatar: 'crown' });
+    const kidPath = 'families/fam1/kids/k1';
+    const pdb = parentCtx(env, 'p1').firestore();
+    await assertSucceeds(updateDoc(doc(pdb, kidPath), { deductionsEnabled: true }));
+    // wearing one does not open the others
+    await assertFails(updateDoc(doc(kidCtx(env, 'fam1', 'k1').firestore(), kidPath), { avatar: 'robot' }));
+  });
+
   it('kid cannot list the whole kids collection but a query constrained to their own doc succeeds', async () => {
     const kdb = kidCtx(env, 'fam1', 'k1').firestore();
     await assertFails(getDocs(collection(kdb, 'families/fam1/kids')));
