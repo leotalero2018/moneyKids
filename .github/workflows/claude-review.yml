@@ -15,6 +15,7 @@ jobs:
     # `fork == false`, because GitHub expressions coerce null and false alike.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
@@ -76,8 +77,11 @@ jobs:
           # capture the status separately and never let curl's own exit code
           # kill the step: `run:` blocks are bash -e, so a DNS or TLS failure
           # in a command substitution aborts before any fallback can report it
+          #
+          # 10 minutes: the answer comes all at once at the end, and a large PR
+          # takes well over 3. Quick failures get 3 retries, a timeout only one
           HTTP=$(curl -sS -o response.json -w '%{http_code}' \
-            --max-time 180 --retry 3 --retry-connrefused \
+            --max-time 600 --retry 3 --retry-max-time 700 --retry-connrefused \
             https://api.anthropic.com/v1/messages \
             -H "x-api-key: $ANTHROPIC_API_KEY" \
             -H "anthropic-version: 2023-06-01" \
@@ -116,8 +120,10 @@ jobs:
           fi
 
           # make the outcome visible in the job, not only in the PR comment
-          if grep -q '^Claude review failed:' review.md; then
-            echo "::warning title=Claude review::$(head -1 review.md | sed 's/%/%25/g')"
+          # (first line only: a real review may quote these words)
+          if head -1 review.md | grep -q '^Claude review failed:'; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "::error title=Claude review::$(head -1 review.md | sed 's/%/%25/g')"
           fi
 
       - name: Post review comment
@@ -137,3 +143,12 @@ jobs:
           gh pr comment ${{ github.event.pull_request.number }} \
             --repo ${{ github.repository }} \
             --body-file comment.md
+
+      # this check is required to merge, so green has to mean a review happened.
+      # After the comment, so the PR says why. A missing key (Dependabot) is
+      # still only skipped: those PRs could never pass
+      - name: Fail if no review ran
+        if: steps.review.outputs.failed == 'true'
+        run: |
+          echo "No review ran. Re-run this job; if it keeps failing, see the PR comment."
+          exit 1

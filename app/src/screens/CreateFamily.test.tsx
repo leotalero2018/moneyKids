@@ -31,12 +31,13 @@ describe('CreateFamily', () => {
     await userEvent.click(screen.getByRole('button', { name: /crear familia/i }));
 
     const uid = auth.currentUser!.uid;
-    // getDocFromServer, not getDoc: Firestore answers a plain read from its
-    // local cache the instant the write is buffered, so a cached read passes
-    // before the batch has reached the server and the next read then 404s
+    // even a server read includes this device's own unsent writes, so the
+    // pointer can "exist" before the batch is saved, and reading the family
+    // is then refused. hasPendingWrites is what says the server has it
     const pointer = await waitFor(async () => {
       const snap = await getDocFromServer(doc(db, 'parentIndex', uid));
       expect(snap.exists()).toBe(true);
+      expect(snap.metadata.hasPendingWrites).toBe(false);
       return snap;
     });
 
