@@ -92,6 +92,8 @@ export function HelperConversations({ familyId, kidId, week, helperEnabled = fal
       <h2>{t('helper.conversations')}</h2>
       {failed && <ErrorBanner />}
       {rows.length === 0 && <p className={styles.muted}>{t('helper.noConversations')}</p>}
+      {/* always there, not only beside a ⚠️: a missing alert is the risk too */}
+      {rows.length > 0 && <p className={styles.muted}>{t('helper.flagUnverified')}</p>}
       <ul className={styles.sessions}>
         {rows.map((s) => (
           <li key={s.id}>

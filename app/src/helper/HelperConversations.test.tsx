@@ -113,6 +113,7 @@ describe('helper conversations', () => {
     expect(rows[2]).toHaveTextContent('Actividad s1');
     expect(rows[2]).toHaveTextContent('con factura');
     expect(rows[2]).not.toHaveTextContent('⚠️');
+    expect(within(section).getByText(/es un aviso que envía el teléfono del niño/)).toBeInTheDocument();
   });
 
   it('opening a flagged session marks it seen', async () => {
