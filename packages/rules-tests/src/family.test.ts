@@ -170,6 +170,57 @@ describe('kids docs', () => {
     }));
   });
 
+  const setSteps = (mapSteps: number, extra: Record<string, unknown> = {}) => seed(env, async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'families/fam1/kids/k1'), { mapSteps, ...extra });
+  });
+
+  it('nobody but the server writes mapSteps', async () => {
+    await setSteps(3);
+    for (const db of [parentCtx(env, 'p1').firestore(), kidCtx(env, 'fam1', 'k1').firestore()]) {
+      await assertFails(updateDoc(doc(db, 'families/fam1/kids/k1'), { mapSteps: 99 }));
+      await assertFails(updateDoc(doc(db, 'families/fam1/kids/k1'), { avatar: 'fox', mapSteps: 99 }));
+    }
+  });
+
+  it('a new kid starts with no steps', async () => {
+    const pdb = parentCtx(env, 'p1').firestore();
+    const base = {
+      name: 'Nina', birthYear: 2019, deductionsEnabled: false, spendableBalance: 0, savingsBalance: 0,
+    };
+    await assertFails(setDoc(doc(pdb, 'families/fam1/kids/kNew'), { ...base, mapSteps: 60 }));
+    await assertFails(setDoc(doc(pdb, 'families/fam1/kids/kNew'), { ...base, avatar: 'robot' }));
+    await assertSucceeds(setDoc(doc(pdb, 'families/fam1/kids/kNew'), { ...base, mapSteps: 0 }));
+  });
+
+  it('a special avatar needs its steps', async () => {
+    const ref = doc(kidCtx(env, 'fam1', 'k1').firestore(), 'families/fam1/kids/k1');
+    // a kid doc from before the map has no mapSteps at all
+    await assertFails(updateDoc(ref, { avatar: 'robot' }));
+    await assertSucceeds(updateDoc(ref, { avatar: 'trex' }));
+    await setSteps(4);
+    await assertFails(updateDoc(ref, { avatar: 'robot' }));
+    await setSteps(5);
+    await assertSucceeds(updateDoc(ref, { avatar: 'robot' }));
+    await assertFails(updateDoc(ref, { avatar: 'peacock' }));
+    await setSteps(60);
+    await assertSucceeds(updateDoc(ref, { avatar: 'crown' }));
+  });
+
+  it('a parent can still edit a kid who wears an earned avatar', async () => {
+    await setSteps(5, { avatar: 'robot' });
+    const pdb = parentCtx(env, 'p1').firestore();
+    await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/kids/k1'), { deductionsEnabled: true }));
+  });
+
+  it('an avatar already worn never blocks other edits, even with too few steps', async () => {
+    await setSteps(3, { avatar: 'crown' });
+    const kidPath = 'families/fam1/kids/k1';
+    const pdb = parentCtx(env, 'p1').firestore();
+    await assertSucceeds(updateDoc(doc(pdb, kidPath), { deductionsEnabled: true }));
+    // wearing one does not open the others
+    await assertFails(updateDoc(doc(kidCtx(env, 'fam1', 'k1').firestore(), kidPath), { avatar: 'robot' }));
+  });
+
   it('kid cannot list the whole kids collection but a query constrained to their own doc succeeds', async () => {
     const kdb = kidCtx(env, 'fam1', 'k1').firestore();
     await assertFails(getDocs(collection(kdb, 'families/fam1/kids')));
