@@ -267,7 +267,7 @@
   - `helperSupported(): boolean`: `RTCPeerConnection` and `navigator.mediaDevices?.getUserMedia` exist
 - **WebRTC:**
   1. `getUserMedia({ audio: true })`, a peer connection with that track, and a remote `<audio autoplay>` element.
-  2. A data channel `oai-events`.
+  2. A data channel `oai-events`; when it opens, send one `response.create` so the helper speaks first (spec).
   3. Send the SDP offer to the Realtime calls endpoint verified in Task 3 with `Authorization: Bearer <clientSecret>`.
   4. Set the answer.
   5. `close()` stops the tracks and closes the peer connection.
