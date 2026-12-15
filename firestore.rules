@@ -68,6 +68,20 @@ service cloud.firestore {
             || request.resource.data.ageModeOverride == null
             || request.resource.data.ageModeOverride in ['5-8', '8-12', '12-16'];
         }
+        // the voice-helper switch is parent-only (the kid's own update is
+        // limited to avatar). Each field is validated only when the write
+        // touches it, so unrelated edits and older kid docs are unaffected
+        function helperOk() {
+          return (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['helperEnabled'])
+              || request.resource.data.helperEnabled is bool)
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['helperConsent'])
+              || (request.resource.data.helperConsent is map
+                  && request.resource.data.helperConsent.keys().hasOnly(['byUid', 'at', 'textVersion'])
+                  && request.resource.data.helperConsent.keys().hasAll(['byUid', 'at', 'textVersion'])
+                  && request.resource.data.helperConsent.byUid == request.auth.uid
+                  && request.resource.data.helperConsent.at == request.time
+                  && request.resource.data.helperConsent.textVersion is int));
+        }
         function avatarOk() {
           // optional; null clears it. A fixed list (app/src/lib/avatars.ts,
           // kept in step by avatars.test.ts) so nothing else can be stored
@@ -85,13 +99,51 @@ service cloud.firestore {
             && !request.resource.data.diff(resource.data).affectedKeys()
                  .hasAny(['spendableBalance', 'savingsBalance'])
             && ageModeOverrideOk()
-            && avatarOk())
+            && avatarOk()
+            && helperOk())
           // a kid chooses their own picture, and that is ALL they may change
           || (isFamilyKid() && kidId == authKidId()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar'])
             && request.resource.data.avatar != null
             && avatarOk());
         allow delete: if false;
+      }
+
+      // voice-helper sessions are created and flagged only by the server (Admin
+      // SDK, which bypasses rules). The client can read them, a parent can mark
+      // one seen, and the owning kid can link its invoice once.
+      match /helperSessions/{sessionId} {
+        function ownerKid() { return isFamilyKid() && resource.data.kidId == authKidId(); }
+        allow get, list: if isFamilyParent() || ownerKid();
+        allow create, delete: if false;
+        allow update: if (isFamilyParent()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenByParentAt'])
+            && request.resource.data.seenByParentAt == request.time)
+          || (ownerKid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invoiceId'])
+            && resource.data.invoiceId == null
+            && request.resource.data.invoiceId is string
+            && exists(/databases/$(database)/documents/families/$(familyId)/invoices/$(request.resource.data.invoiceId))
+            && get(/databases/$(database)/documents/families/$(familyId)/invoices/$(request.resource.data.invoiceId)).data.kidId == authKidId()
+            && get(/databases/$(database)/documents/families/$(familyId)/invoices/$(request.resource.data.invoiceId)).data.activityId == resource.data.activityId);
+
+        // append-only: one immutable doc per turn, so each can be validated
+        // (rules cannot check every element of an array)
+        match /turns/{turnId} {
+          function session() { return get(/databases/$(database)/documents/families/$(familyId)/helperSessions/$(sessionId)).data; }
+          allow read: if isFamilyParent()
+            || (isFamilyKid() && session().kidId == authKidId());
+          allow create: if isFamilyKid()
+            && session().kidId == authKidId()
+            && request.time < session().endsBy + duration.value(120, 's')
+            && turnId.matches('t[01][0-9][0-9]')
+            && request.resource.data.keys().hasOnly(['who', 'text', 'at'])
+            && request.resource.data.keys().hasAll(['who', 'text', 'at'])
+            && request.resource.data.who in ['kid', 'helper', 'flag']
+            && boundedText(request.resource.data.text, 500)
+            && request.resource.data.at == request.time;
+          allow update, delete: if false;
+        }
       }
 
       match /activities/{activityId} {
