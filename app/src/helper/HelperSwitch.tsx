@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { HELPER_CONSENT_VERSION } from '@money-kids/shared';
+import { ErrorBanner } from '../components/ErrorBanner.js';
 import { Button } from '../components/Button.js';
 import { trackAction } from '../lib/actionLoader.js';
 import { useCollection } from '../hooks/useCollection.js';
@@ -25,9 +26,20 @@ export function HelperSwitch({ familyId, kid }: { familyId: string; kid: HelperK
   const { t } = useTranslation();
   const fb = useFirebase();
   const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
   const switchRef = useRef<HTMLInputElement>(null);
   const kidRef = () => doc(fb.db, `families/${familyId}/kids/${kid.id}`);
   const enabled = kid.helperEnabled === true;
+
+  // a refused write (rules, network) must be seen: the dialog may already be closed
+  async function write(data: Record<string, unknown>) {
+    setFailed(false);
+    try {
+      await trackAction(updateDoc(kidRef(), data));
+    } catch {
+      setFailed(true);
+    }
+  }
 
   function cancel() {
     setAsking(false);
@@ -38,11 +50,11 @@ export function HelperSwitch({ familyId, kid }: { familyId: string; kid: HelperK
     if (!on) {
       // the consent record stays: it is what the parent agreed to, and turning
       // back on does not need to ask again
-      void trackAction(updateDoc(kidRef(), { helperEnabled: false }));
+      void write({ helperEnabled: false });
       return;
     }
     if (kid.helperConsent?.textVersion === HELPER_CONSENT_VERSION) {
-      void trackAction(updateDoc(kidRef(), { helperEnabled: true }));
+      void write({ helperEnabled: true });
       return;
     }
     setAsking(true);
@@ -52,10 +64,10 @@ export function HelperSwitch({ familyId, kid }: { familyId: string; kid: HelperK
     const byUid = fb.auth.currentUser?.uid;
     if (!byUid) return;
     setAsking(false);
-    await trackAction(updateDoc(kidRef(), {
+    await write({
       helperEnabled: true,
       helperConsent: { byUid, at: serverTimestamp(), textVersion: HELPER_CONSENT_VERSION },
-    }));
+    });
   }
 
   return (
@@ -67,6 +79,7 @@ export function HelperSwitch({ familyId, kid }: { familyId: string; kid: HelperK
         />
         {t('helper.title')}
       </label>
+      {failed && <ErrorBanner />}
       {asking && (
         <div
           className={styles.backdrop}

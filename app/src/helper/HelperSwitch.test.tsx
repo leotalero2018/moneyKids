@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -10,6 +10,16 @@ import { useCollection } from '../hooks/useCollection.js';
 import { markSeen } from '../lib/helperSessions.js';
 import { clearFirestoreData, seedDoc, signInTestParent } from '../test/emulator.js';
 import { HelperFlagBadge, HelperSwitch, type HelperKid } from './HelperSwitch.js';
+
+const f = vi.hoisted(() => ({ fail: false }));
+vi.mock('firebase/firestore', async (orig) => {
+  const actual = await orig<typeof import('firebase/firestore')>();
+  return {
+    ...actual,
+    updateDoc: (...a: Parameters<typeof actual.updateDoc>) =>
+      f.fail ? Promise.reject(new Error('permission-denied')) : actual.updateDoc(...a),
+  };
+});
 
 const familyId = 'famSwitch';
 
@@ -31,6 +41,7 @@ const baseKid = { name: 'Mia', birthYear: 2016, deductionsEnabled: false, spenda
 
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(async () => {
+  f.fail = false;
   await clearFirestoreData();
   await signInTestParent('switchparent');
   const uid = auth.currentUser!.uid;
@@ -117,6 +128,39 @@ describe('HelperSwitch', () => {
       expect(k.get('helperEnabled')).toBe(true);
       expect(k.get('helperConsent.byUid')).toBe('someone');
     });
+  });
+
+  it('shows an error and leaves the kid unchanged when the write fails', async () => {
+    await seedDoc(`families/${familyId}/kids/k1`, baseKid);
+    render(<Harness />);
+    f.fail = true;
+    // turning on with consent: the dialog closes, the failure must still show
+    await userEvent.click(await screen.findByRole('switch'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Activar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/algo salió mal/i);
+    expect(screen.getByRole('switch')).not.toBeChecked();
+    expect((await kidDoc()).get('helperEnabled')).toBeUndefined();
+  });
+
+  it('shows an error when turning on with current consent or turning off fails', async () => {
+    await seedDoc(`families/${familyId}/kids/k1`, {
+      ...baseKid, helperEnabled: false,
+      helperConsent: { byUid: 'someone', at: new Date('2026-01-01T00:00:00Z'), textVersion: 1 },
+    });
+    render(<Harness />);
+    f.fail = true;
+    const sw = await screen.findByRole('switch');
+    await userEvent.click(sw);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect((await kidDoc()).get('helperEnabled')).toBe(false);
+    f.fail = false;
+    await userEvent.click(sw);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await waitFor(() => expect(sw).toBeChecked());
+    f.fail = true;
+    await userEvent.click(sw);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect((await kidDoc()).get('helperEnabled')).toBe(true);
   });
 
   it('a flagged unseen session shows ⚠️ on the card; once seen it disappears', async () => {
