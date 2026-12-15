@@ -366,6 +366,18 @@ describe('InvoicePhotos', () => {
     }, { timeout: 5000 });
   });
 
+  it('add photo acts on the first tap, like the microphone beside it', async () => {
+    await signInTestKid(await seedKid(2016));
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /ayudar/i }));
+    await userEvent.type(screen.getByLabelText(/qué hiciste/i), 'Foto de una vez');
+    await userEvent.type(screen.getByLabelText(/cuánto/i), '1000');
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    const add = await screen.findByRole('button', { name: /agregar foto/i });
+    // its caption is on screen; a read-first tap here felt like a broken camera
+    expect(add.closest('[data-read-first="off"]')).not.toBeNull();
+  });
+
   it('stops offering the add button at the 8-photo cap', async () => {
     await signInTestKid(await seedKid(2016));
     renderNew();
