@@ -7,6 +7,7 @@ import { useDoc } from '../../hooks/useDoc.js';
 import { uploadInvoicePhoto, removeInvoicePhoto, MAX_PHOTOS } from '../../lib/photos.js';
 import { Button } from '../../components/Button.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
+import { READ_FIRST_OFF } from '../../voice/ReadFirst.js';
 import styles from './NewInvoice.module.css';
 
 export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
@@ -84,8 +85,9 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
           e.target.value = '';
         }}
       />
-      {/* as big and round as the microphone: both are ways to show what you did */}
-      <div className={styles.photoAdd}>
+      {/* as big and round as the microphone: both are ways to show what you did.
+          Like the microphone it acts on the first tap: its words are under it */}
+      <div className={styles.photoAdd} {...READ_FIRST_OFF}>
         <button
           type="button" className={styles.bigPhoto} aria-label={t('kidNew.addPhoto')}
           disabled={busy || paths.length >= MAX_PHOTOS} onClick={() => input.current?.click()}
