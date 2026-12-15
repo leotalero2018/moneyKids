@@ -7,6 +7,9 @@ import { useKidSession } from '../../kid/KidSessionContext.js';
 import { Card } from '../../components/Card.js';
 import { Money } from '../../components/Money.js';
 import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { ActivityOption } from '../../components/ActivityOption.js';
+import { PictureLabel } from '../../components/PictureLabel.js';
+import { READ_FIRST_OFF } from '../../voice/ReadFirst.js';
 import { Pig } from '../../components/Pig.js';
 import { CoinPile } from '../../components/CoinPile.js';
 import { useNarration, useVoice } from '../../voice/VoiceContext.js';
@@ -84,9 +87,9 @@ export function KidHome() {
   const avatar = avatarEmoji(kid.avatar);
   const heading = (
     <div className={styles.greetRow}>
-      <Link to="/kid/avatar" className={styles.avatar}
+      <Link to="/kid/avatar" className={ageMode === '5-8' ? `${styles.avatar} ${styles.avatarWords}` : styles.avatar}
         aria-label={avatar ? t('avatar.change') : t('avatar.pick')}>
-        <span aria-hidden="true">{avatar ?? '✨'}</span>
+        <PictureLabel picture={avatar ?? '✨'} label={avatar ? t('avatar.change') : t('avatar.pick')} />
       </Link>
       <h1>{greeting}</h1>
     </div>
@@ -111,7 +114,7 @@ export function KidHome() {
         {heading}
         {/* tapping the card reads the balance aloud: its name says so */}
         <button
-          type="button" className={styles.hero} onClick={sayBalance}
+          type="button" className={styles.hero} onClick={sayBalance} {...READ_FIRST_OFF}
           aria-label={t('kidHome.balanceLabel', {
             label: t('kidHome.spendable'),
             amount: formatMinor(kid.spendableBalance, currency, locale),
@@ -133,21 +136,20 @@ export function KidHome() {
             <p>{t('kidHome.empty')}</p>
           </div>
         )}
-        <div className={styles.tiles}>
+        {/* one per row, with words: the voice reads the title and description */}
+        <div className={styles.options}>
           {offered.map((activity) => (
-            <Link
+            <ActivityOption
               key={activity.id}
               to={`/kid/new?activity=${activity.id}`}
-              aria-label={title(activity)}
-              className={styles.tile}
-            >
-              <ActivityIcon icon={activity.icon} category={activity.category} size="lg" />
-              <span className={styles.tilePrice}><Money amount={activity.suggestedPrice} /></span>
-            </Link>
+              title={title(activity)}
+              description={isEs ? activity.descriptionEs : activity.descriptionEn}
+              icon={activity.icon} category={activity.category} price={activity.suggestedPrice}
+            />
           ))}
         </div>
         <Link to="/kid/new" className={styles.camera} aria-label={t('kidHome.showWhatIDid')}>
-          <span aria-hidden="true">📷</span>
+          <PictureLabel picture="📷" label={t('kidHome.showWhatIDid')} />
         </Link>
       </div>
     );

@@ -1,4 +1,5 @@
 import styles from './Pig.module.css';
+import { READ_FIRST_OFF } from '../voice/ReadFirst.js';
 
 export type PigMood = 'idle' | 'talking' | 'cheering' | 'thinking' | 'sad';
 
@@ -117,7 +118,7 @@ export function Pig({
 }) {
   if (onTap) {
     return (
-      <button type="button" className={styles.button} data-mood={mood} aria-label={label} onClick={onTap}>
+      <button type="button" className={styles.button} data-mood={mood} aria-label={label} onClick={onTap} {...READ_FIRST_OFF}>
         <PigSvg mood={mood} size={size} />
       </button>
     );

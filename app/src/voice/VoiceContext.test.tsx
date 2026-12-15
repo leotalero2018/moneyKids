@@ -3,6 +3,7 @@ import { render, renderHook, act, waitFor } from '@testing-library/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { initI18n } from '../i18n/index.js';
 import { VoiceProvider, useVoice, useNarration, createDefaultPlayer, type VoicePlayer } from './VoiceContext.js';
+import { installFakeSpeech, uninstallFakeSpeech } from '../test/fakeSpeech.js';
 
 const MANIFEST = {
   'es/home_welcome': 'voice/es/home_welcome.mp3',
@@ -297,5 +298,94 @@ describe('default player', () => {
     a.raw.play.mockRejectedValue(new DOMException('blocked', 'NotAllowedError'));
     const p = createDefaultPlayer(() => a.el);
     await expect(p.play(['/a.mp3'])).resolves.toBeUndefined();
+  });
+});
+
+describe('speak (the phone voice)', () => {
+  afterEach(() => { uninstallFakeSpeech(); });
+
+  it('speak uses the app language', () => {
+    const fake = installFakeSpeech({ voices: [{ lang: 'es-CO', name: 'a' }, { lang: 'en-US', name: 'b' }] });
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    expect(result.current.canSpeak).toBe(true);
+    act(() => result.current.speak('Lee un libro'));
+    expect(fake.spoken[0]).toEqual({ text: 'Lee un libro', lang: 'es-CO', rate: 0.9 });
+  });
+
+  it('canSpeak is false without the API', () => {
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    expect(result.current.canSpeak).toBe(false);
+    expect(() => result.current.speak('x')).not.toThrow();
+  });
+
+  it('canSpeak is false with no voice for the language', () => {
+    installFakeSpeech({ voices: [{ lang: 'en-US', name: 'b' }] });
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    expect(result.current.canSpeak).toBe(false);
+  });
+
+  it('voices arriving later enable speech', () => {
+    const fake = installFakeSpeech({ voices: [] });
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    expect(result.current.canSpeak).toBe(false);
+    act(() => fake.setVoices([{ lang: 'es-ES', name: 'a' }]));
+    expect(result.current.canSpeak).toBe(true);
+  });
+
+  it('muted silences speech', () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.setMuted(true));
+    expect(result.current.canSpeak).toBe(false);
+    act(() => result.current.speak('x'));
+    expect(fake.spoken).toEqual([]);
+  });
+
+  it('speak stops the clip player', () => {
+    installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.speak('x'));
+    expect(player.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('say cancels speech', async () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    const before = fake.cancelCount;
+    await act(async () => { await result.current.say('home_welcome'); });
+    expect(fake.cancelCount).toBe(before + 1);
+  });
+
+  it('a failed utterance turns speech off', () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.speak('x'));
+    act(() => fake.fail('synthesis-failed'));
+    expect(result.current.canSpeak).toBe(false);
+  });
+
+  it('an interrupted utterance keeps speech on', () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.speak('x'));
+    act(() => fake.fail('interrupted'));
+    expect(result.current.canSpeak).toBe(true);
+  });
+
+  it('speak resumes a paused engine', () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.speak('x'));
+    expect(fake.resumeCount).toBe(1);
   });
 });

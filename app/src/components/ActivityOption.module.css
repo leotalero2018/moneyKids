@@ -1,0 +1,15 @@
+/* a full-width row: picture, words, price — big enough for a small finger */
+.option {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  gap: var(--s-3); padding: var(--s-3) var(--s-4); min-height: calc(var(--tap) * 1.75);
+  border-radius: var(--radius); background: var(--c-surface);
+  box-shadow: var(--shadow-press); text-decoration: none; color: var(--c-ink);
+}
+.pic { line-height: 1; }
+.words { min-width: 0; }
+.title { margin: 0; font-size: var(--f-body); font-weight: 800; line-height: 1.2; }
+.description {
+  margin: var(--s-1) 0 0; font-size: var(--f-small); color: var(--c-ink-soft); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.price { font-size: var(--f-body); font-weight: 800; color: var(--c-money); white-space: nowrap; }

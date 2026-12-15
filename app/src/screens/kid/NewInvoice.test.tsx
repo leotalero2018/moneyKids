@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import {
@@ -36,7 +36,7 @@ async function seedKid(birthYear: number): Promise<string> {
   // separate write: isFamilyParent() uses exists(), which cannot see a member
   // doc created in the same batch
   await setDoc(doc(parentFb.db, `families/${familyId}/activities/act1`), {
-    titleEs: 'Lee un libro', titleEn: 'Read a book', descriptionEs: '', descriptionEn: '',
+    titleEs: 'Lee un libro', titleEn: 'Read a book', descriptionEs: 'Léelo con un adulto', descriptionEn: 'Read it with an adult',
     suggestedPrice: 5000, category: 'learn', repeatable: true, active: true,
     createdBy: uid, createdAt: serverTimestamp(),
   });
@@ -243,8 +243,14 @@ describe('NewInvoice at 5-8', () => {
     await signInTestKid(await seedKid(2020));
     renderNew();
     await userEvent.click(await screen.findByRole('button', { name: /aprender/i }));
-    expect(await screen.findByRole('link', { name: 'Lee un libro' }))
-      .toHaveAttribute('href', '/kid/new?activity=act1');
+    const option = await screen.findByRole('link', { name: 'Lee un libro' });
+    expect(option).toHaveAttribute('href', '/kid/new?activity=act1');
+    // words as well as a picture: the title and the parent's description
+    expect(within(option).getByRole('heading', { name: 'Lee un libro' })).toBeInTheDocument();
+    expect(within(option).getByText('Léelo con un adulto')).toBeInTheDocument();
+    expect(option).toHaveAttribute('data-speak', 'Lee un libro. Léelo con un adulto');
+    // the back arrow says what it does, in words too
+    expect(within(screen.getByRole('button', { name: /^volver$/i })).getByText('Volver')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /2[.,]?000/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /otra cosa/i }));
     expect(await screen.findByRole('button', { name: /2[.,]?000/ })).toBeInTheDocument();

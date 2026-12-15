@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useVoice } from '../voice/VoiceContext.js';
 import { MAX_VOICE_SECONDS, pickRecordingMimeType } from '../lib/voiceNotes.js';
+import { READ_FIRST_OFF } from '../voice/ReadFirst.js';
 import styles from './VoiceRecorder.module.css';
 
 type Phase = 'idle' | 'recording' | 'preview' | 'unavailable';
@@ -164,7 +165,7 @@ export function VoiceRecorder({ onRecorded, disabled, speakUnavailable = false, 
 
   if (phase === 'unavailable') {
     return (
-      <div className={styles.wrap}>
+      <div className={styles.wrap} {...READ_FIRST_OFF}>
         <button
           type="button" disabled className={`${styles.big} ${styles.crossed}`}
           aria-label={t('voice.micUnavailable')}
@@ -175,7 +176,7 @@ export function VoiceRecorder({ onRecorded, disabled, speakUnavailable = false, 
 
   if (phase === 'preview') {
     return (
-      <div className={styles.wrap}>
+      <div className={styles.wrap} {...READ_FIRST_OFF}>
         <button type="button" className={styles.big} aria-label={t('voice.play')} onClick={togglePlay}>
           {playing ? '⏸' : '▶'}
         </button>
@@ -192,7 +193,7 @@ export function VoiceRecorder({ onRecorded, disabled, speakUnavailable = false, 
 
   const recording = phase === 'recording';
   return (
-    <div className={styles.wrap}>
+    <div className={styles.wrap} {...READ_FIRST_OFF}>
       <button
         type="button"
         className={`${styles.big} ${recording ? styles.recording : ''}`}

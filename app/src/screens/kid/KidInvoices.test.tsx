@@ -95,6 +95,9 @@ describe('KidInvoices', () => {
     expect(draft).toHaveTextContent(/sin enviar/i);
     expect(screen.getByTestId('invoice-appr1')).toHaveTextContent('✅');
     expect(within(draft).getByRole('link', { name: /ver/i })).toHaveAttribute('href', '/kid/invoice/draft1');
+    // a kid who can't read hears which invoice each link opens, not just "Ver"
+    expect(within(draft).getByRole('link', { name: /ver/i }).getAttribute('data-speak'))
+      .toMatch(/Lee un libro y cuéntamelo/);
     // finished invoices open too, to see the photos and the answer again
     expect(within(screen.getByTestId('invoice-appr1')).getByRole('link', { name: /ver/i }))
       .toHaveAttribute('href', '/kid/invoice/appr1');

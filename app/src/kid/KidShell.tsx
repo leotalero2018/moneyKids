@@ -11,6 +11,7 @@ import { Spinner } from '../components/Spinner.js';
 import { Logo } from '../components/Logo.js';
 import { MuteToggle } from '../components/MuteToggle.js';
 import { useVoice } from '../voice/VoiceContext.js';
+import { ReadFirstZone, READ_FIRST_OFF } from '../voice/ReadFirst.js';
 import { lockParentView } from '../lib/pin.js';
 import { kidBundle, parentFb } from '../firebase.js';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -57,20 +58,25 @@ export function KidShell() {
   if (status === 'loading') return <main><Spinner /></main>;
   if (status === 'signed-out') return <JoinKid />;
 
+  // 5-8: a kid who can't read yet hears each option on the first tap and
+  // chooses it on the second
   return (
-    <>
+    <ReadFirstZone enabled={ageMode === '5-8'}>
       <header className={styles.header}>
         <Logo variant="mark" />
         <span className={styles.actions}>
           {/* who is using the app right now; tapping it is how you switch */}
-          <Link to="/kid/profiles" className={styles.switch} aria-label={t('kidProfiles.switch')}>
+          <Link to="/kid/profiles" className={ageMode === '5-8' ? `${styles.switch} ${styles.switchWords}` : styles.switch}
+            aria-label={t('kidProfiles.switch')}>
             <span aria-hidden="true" className={styles.me}>
               {avatarEmoji(kid?.avatar) ?? greetingName(kid?.name ?? '').charAt(0)}
             </span>
+            {/* 5-8: the words under the picture, the same the voice reads */}
+            {ageMode === '5-8' && <span className={styles.caption}>{t('kidProfiles.switch')}</span>}
           </Link>
           <MuteToggle />
           {/* one pig on screen is enough: "say it again" is a speech bubble */}
-          <button type="button" className={styles.replay} aria-label={t('voice.pigReplay')} onClick={replayCurrent}>
+          <button type="button" className={styles.replay} aria-label={t('voice.pigReplay')} onClick={replayCurrent} {...READ_FIRST_OFF}>
             <span aria-hidden="true">💬</span>
           </button>
         </span>
@@ -85,13 +91,13 @@ export function KidShell() {
         {/* hands a shared phone back to the parent. On a kid-only phone no
             parent is signed in, so there is nothing to go back to: hidden */}
         {parentHere && (
-          <div className={styles.handBack}>
+          <div className={styles.handBack} {...READ_FIRST_OFF}>
             <ProfileSwitcher direction="to-parent" />
           </div>
         )}
       </main>
       {KID_TABS.length > 0 && <BottomTabs tabs={KID_TABS.map((tab) => ({ ...tab }))} />}
-    </>
+    </ReadFirstZone>
   );
 }
 

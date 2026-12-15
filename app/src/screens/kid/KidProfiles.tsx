@@ -9,6 +9,8 @@ import { Button } from '../../components/Button.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { hasPin, verifyPin } from '../../lib/pin.js';
 import { JoinKid } from './JoinKid.js';
+import { PictureLabel } from '../../components/PictureLabel.js';
+import { READ_FIRST_OFF } from '../../voice/ReadFirst.js';
 import styles from './KidProfiles.module.css';
 
 /**
@@ -29,9 +31,10 @@ export function KidProfiles() {
 
   if (askPin) {
     return (
-      <div className={styles.screen}>
+      // an adult's step (PIN, then the join code): acts at once, never read first
+      <div className={styles.screen} {...READ_FIRST_OFF}>
         <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
-          onClick={() => { setAskPin(false); setPin(''); setWrong(false); }}>⬅️</button>
+          onClick={() => { setAskPin(false); setPin(''); setWrong(false); }}><PictureLabel picture="⬅️" label={t('kidNew.backToPillars')} /></button>
         <h1>{t('pin.title')}</h1>
         <p>{t('kidProfiles.addNeedsAdult')}</p>
         {wrong && <ErrorBanner message={t('pin.wrong')} />}
@@ -50,9 +53,10 @@ export function KidProfiles() {
 
   if (adding) {
     return (
-      <div className={styles.screen}>
+      // an adult's step (PIN, then the join code): acts at once, never read first
+      <div className={styles.screen} {...READ_FIRST_OFF}>
         <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
-          onClick={() => setAdding(false)}>⬅️</button>
+          onClick={() => setAdding(false)}><PictureLabel picture="⬅️" label={t('kidNew.backToPillars')} /></button>
         <JoinKid adding onDone={() => navigate('/kid')} />
       </div>
     );

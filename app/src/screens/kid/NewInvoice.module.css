@@ -72,3 +72,8 @@ button.backLink { background: none; border: none; padding: 0; cursor: pointer; f
 .pillar_courage { background: var(--c-courage); }
 .pillar_ideas { background: var(--c-ideas); }
 .pillar_help { background: var(--c-help); }
+/* 5-8: a pillar's activities one per row, so each has room for its words */
+.options { display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-4); }
+.options > a { background: var(--c-bg); }
+/* the back/home controls' 5-8 caption takes the text colour, not link blue */
+.back { color: var(--c-ink); }

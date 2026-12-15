@@ -16,6 +16,9 @@ import { Card } from '../../components/Card.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Money } from '../../components/Money.js';
 import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { ActivityOption } from '../../components/ActivityOption.js';
+import { PictureLabel } from '../../components/PictureLabel.js';
+import { READ_FIRST_OFF } from '../../voice/ReadFirst.js';
 import { useCollection } from '../../hooks/useCollection.js';
 import { PillarIcon } from '../../components/PillarIcon.js';
 import { Spinner } from '../../components/Spinner.js';
@@ -32,6 +35,7 @@ const PILES = [
 interface ActivityInfo { title: string; icon: string | null; category: Pillar | null; price: number }
 interface ActivityDoc {
   id: string; titleEs: string; titleEn: string; category: Pillar; icon?: string | null; suggestedPrice: number;
+  descriptionEs?: string; descriptionEn?: string;
 }
 
 /**
@@ -230,7 +234,9 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
 
   const backToPillars = (
     <button type="button" className={styles.back} aria-label={t('kidNew.backToPillars')}
-      onClick={() => { setCategory(null); setChosenMinor(null); setFreeAmount(false); }}>⬅️</button>
+      onClick={() => { setCategory(null); setChosenMinor(null); setFreeAmount(false); }}>
+      <PictureLabel picture="⬅️" label={t('kidNew.backToPillars')} />
+    </button>
   );
 
   return (
@@ -249,7 +255,9 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
         activityFailed ? (
           <>
             <ErrorBanner message={t('common.error')} />
-            <Link to="/kid" className={styles.back} aria-label={t('kidNew.backHome')}>🏠</Link>
+            <Link to="/kid" className={styles.back} aria-label={t('kidNew.backHome')}>
+              <PictureLabel picture="🏠" label={t('kidNew.backHome')} />
+            </Link>
           </>
         ) : activity && activityReady ? (
           <Card label={activity.title}>
@@ -287,15 +295,15 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
                 <>
                   {backToPillars}
                   <p>{t('kidNew.pickActivity')}</p>
-                  <div className={styles.tiles}>
+                  {/* one per row, with words: the voice reads the title and description */}
+                  <div className={styles.options}>
                     {pillarActivities.map((a) => (
-                      <Link
+                      <ActivityOption
                         key={a.id} to={`/kid/new?activity=${a.id}`}
-                        aria-label={isEn ? a.titleEn : a.titleEs} className={styles.tile}
-                      >
-                        <ActivityIcon icon={a.icon} category={a.category} size="lg" />
-                        <span className={styles.tilePrice}><Money amount={a.suggestedPrice} /></span>
-                      </Link>
+                        title={isEn ? a.titleEn : a.titleEs}
+                        description={(isEn ? a.descriptionEn : a.descriptionEs) ?? ''}
+                        icon={a.icon} category={a.category} price={a.suggestedPrice}
+                      />
                     ))}
                   </div>
                   <Button variant="secondary" onClick={() => setFreeAmount(true)}>
@@ -312,6 +320,8 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
                       variant={chosenMinor === piles[key] ? 'primary' : 'secondary'}
                       aria-pressed={chosenMinor === piles[key]}
                       onClick={() => pickPile(piles[key], clip)}
+                      // already says its amount and only marks a choice: acts at once
+                      {...READ_FIRST_OFF}
                     >
                       <CoinPile amount={piles[key]} currency={family.currency} unit={piles.small} />
                       <Money amount={piles[key]} />

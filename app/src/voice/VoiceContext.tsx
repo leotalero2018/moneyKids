@@ -21,6 +21,12 @@ export interface Voice {
   unlock(): void;
   /** Say the line the current screen registered through useNarration. */
   replayCurrent(): void;
+  /** Read any text with the phone's own voice (for words no clip covers). */
+  speak(text: string): void;
+  /** False when muted, or the phone has no speech or no voice for the app language. */
+  canSpeak: boolean;
+  /** Stop the phone's voice mid-sentence (the pig's clips are not touched). */
+  stopSpeaking(): void;
 }
 
 const MUTE_KEY = 'mk.voice.muted';
@@ -33,6 +39,39 @@ function readMuted(): boolean {
 }
 function writeMuted(m: boolean): void {
   try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* private mode: not persisted */ }
+}
+
+interface SynthLike {
+  getVoices(): { lang: string }[];
+  speak(u: unknown): void;
+  cancel(): void;
+  resume?(): void;
+  addEventListener?(type: string, fn: () => void): void;
+  removeEventListener?(type: string, fn: () => void): void;
+}
+
+function synth(): SynthLike | null {
+  try {
+    const s = (globalThis as { speechSynthesis?: SynthLike }).speechSynthesis;
+    return s && typeof s.speak === 'function' ? s : null;
+  } catch { return null; }
+}
+
+/** The voice to speak `lang` with: the phone's own region first, else any. */
+function bestVoice<V extends { lang: string }>(voices: V[], lang: VoiceLang): V | undefined {
+  const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(lang));
+  let preferred = '';
+  try { preferred = navigator.language.toLowerCase(); } catch { /* none */ }
+  return matching.find((v) => v.lang.toLowerCase().replace('_', '-') === preferred) ?? matching[0];
+}
+
+/** Errors that mean this phone cannot speak; 'interrupted'/'canceled' are just us stopping it. */
+const FATAL_SPEECH_ERRORS = new Set([
+  'synthesis-failed', 'synthesis-unavailable', 'audio-hardware', 'network', 'language-unavailable', 'voice-unavailable',
+]);
+
+function cancelSpeech(): void {
+  try { synth()?.cancel(); } catch { /* ignore */ }
 }
 
 function toLang(language: string | undefined): VoiceLang {
@@ -110,7 +149,8 @@ export function createDefaultPlayer(
 
 const SILENT: Voice & { setCurrentLine(clip: string): () => void } = {
   say: async () => {}, muted: false, setMuted: () => {}, unlock: () => {},
-  replayCurrent: () => {}, setCurrentLine: () => () => {},
+  replayCurrent: () => {}, setCurrentLine: () => () => {}, speak: () => {}, canSpeak: false,
+  stopSpeaking: () => {},
 };
 
 type VoiceInternal = Voice & { setCurrentLine(clip: string): () => void };
@@ -146,8 +186,53 @@ export function VoiceProvider(
   const playerRef = useRef(player);
   playerRef.current = player;
 
+  // the phone's voices; Chrome fills the list only after 'voiceschanged'
+  const [voices, setVoices] = useState<{ lang: string }[]>(() => {
+    try { return synth()?.getVoices() ?? []; } catch { return []; }
+  });
+  useEffect(() => {
+    const s = synth();
+    if (!s?.addEventListener) return;
+    const update = () => { try { setVoices(s.getVoices()); } catch { /* ignore */ } };
+    update();
+    s.addEventListener('voiceschanged', update);
+    return () => s.removeEventListener?.('voiceschanged', update);
+  }, []);
+  const voice = bestVoice(voices, lang);
+  // a voice that is listed but fails (offline data missing, no audio device)
+  // would cost every tap a second one for nothing: stop offering it
+  const [broken, setBroken] = useState(false);
+  const canSpeak = !muted && !broken && voice !== undefined;
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+
+
+  const speak = useCallback((text: string) => {
+    try {
+      const s = synth();
+      const v = voiceRef.current;
+      if (!s || !v || mutedRef.current || text.trim() === '') return;
+      s.cancel();
+      (playerRef.current ?? defaultPlayer.current)?.stop();
+      const Utterance = (globalThis as { SpeechSynthesisUtterance?: new (t: string) => {
+        lang: string; rate: number; voice: unknown;
+      } }).SpeechSynthesisUtterance;
+      if (!Utterance) return;
+      const u = new Utterance(text) as InstanceType<typeof Utterance> & {
+        onerror: ((e: { error?: string }) => void) | null;
+      };
+      u.lang = v.lang;
+      u.voice = v;
+      u.rate = 0.9;
+      u.onerror = (e) => { if (e.error && FATAL_SPEECH_ERRORS.has(e.error)) setBroken(true); };
+      s.resume?.(); // Chrome can leave the engine paused after the tab was hidden
+      s.speak(u);
+    } catch { /* voice is an extra; a screen must work silently */ }
+  }, []);
+
   const say = useCallback(async (clips: string | string[], opts?: { fallback?: string }): Promise<void> => {
     try {
+      cancelSpeech(); // only one voice talks: the pig takes over from the phone
       if (mutedRef.current) return;
       const ids = Array.isArray(clips) ? clips : [clips];
       const map = await loadManifest();
@@ -175,6 +260,7 @@ export function VoiceProvider(
     writeMuted(m);
     if (m) {
       try { (playerRef.current ?? defaultPlayer.current)?.stop(); } catch { /* ignore */ }
+      cancelSpeech();
     }
   }, []);
 
@@ -200,9 +286,11 @@ export function VoiceProvider(
     return () => { if (currentLine.current === clip) currentLine.current = null; };
   }, []);
 
+  const stopSpeaking = useCallback(() => { cancelSpeech(); }, []);
+
   const value = useMemo<VoiceInternal>(
-    () => ({ say, muted, setMuted, unlock, replayCurrent, setCurrentLine }),
-    [say, muted, setMuted, unlock, replayCurrent, setCurrentLine]);
+    () => ({ say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking }),
+    [say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking]);
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
 }
 

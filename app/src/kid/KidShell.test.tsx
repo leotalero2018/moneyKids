@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { doc, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { parentFb, kidBundle } from '../firebase.js';
@@ -10,6 +10,10 @@ import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '..
 import { KidSessionProvider } from './KidSessionContext.js';
 import { KidShell } from './KidShell.js';
 import { clearPin, isParentViewLocked, setPin } from '../lib/pin.js';
+import { fireEvent } from '@testing-library/react';
+import { afterEach } from 'vitest';
+import { VoiceProvider, type VoicePlayer } from '../voice/VoiceContext.js';
+import { installFakeSpeech, uninstallFakeSpeech, type FakeSpeech } from '../test/fakeSpeech.js';
 
 const familyId = 'famShell';
 
@@ -68,7 +72,9 @@ describe('KidShell', () => {
   it('offers "Volver con un adulto" only when a parent is signed in on this phone', async () => {
     await signInTestKid(await seedKid(2016)); // seedKid signs the parent in too
     const { unmount } = renderShell();
-    expect(await screen.findByRole('button', { name: /volver con un adulto/i })).toBeInTheDocument();
+    const handBack = await screen.findByRole('button', { name: /volver con un adulto/i });
+    // an adult's step: it acts at once, never read first
+    expect(handBack.closest('[data-read-first="off"]')).not.toBeNull();
     unmount();
     // a kid-only phone: nobody to hand it back to
     await signOut(parentFb.auth);
@@ -81,5 +87,102 @@ describe('KidShell', () => {
     await signInTestKid(await seedKid(2011)); // age 15
     renderShell();
     await waitFor(() => expect(document.documentElement.dataset.ageMode).toBe('12-16'));
+  });
+
+  describe('5-8: every option reads itself before it is chosen', () => {
+    let fake: FakeSpeech;
+    // mute is remembered across visits: the mute test must not leave the next one silent
+    beforeEach(() => { localStorage.removeItem('mk.voice.muted'); fake = installFakeSpeech({ voices: [{ lang: 'es-CO', name: 'es' }] }); });
+    afterEach(() => { uninstallFakeSpeech(); localStorage.removeItem('mk.voice.muted'); });
+    const spoken = () => fake.spoken.map((x) => x.text);
+    const tap = (el: Element) => fireEvent.click(el, { detail: 1 });
+
+    function Where() { return <p data-testid="where">{useLocation().pathname + useLocation().search}</p>; }
+    function renderVoiced(path = '/kid') {
+      const player: VoicePlayer = { play: async () => {}, stop: () => {} };
+      return render(
+        <MemoryRouter initialEntries={[path]}>
+          <VoiceProvider player={player}>
+            <KidSessionProvider>
+              <Routes><Route path="/kid/*" element={<><KidShell /><Where /></>} /></Routes>
+            </KidSessionProvider>
+          </VoiceProvider>
+        </MemoryRouter>,
+      );
+    }
+    async function seedActivity() {
+      await seedDoc(`families/${familyId}/activities/act1`, {
+        titleEs: 'Lee un libro y cuéntamelo', titleEn: 'Read a book', descriptionEs: 'Léelo con un adulto',
+        descriptionEn: 'Read it with an adult', suggestedPrice: 5000, category: 'learn',
+        repeatable: true, active: true, createdBy: 'p1', createdAt: new Date(),
+      });
+    }
+
+    it('5-8 tab reads first', async () => {
+      await signInTestKid(await seedKid(2020));
+      renderVoiced();
+      const tab = await screen.findByRole('link', { name: 'Mis facturas' });
+      tap(tab);
+      expect(spoken()).toEqual(['Mis facturas']);
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/kid$/);
+      tap(tab);
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/kid/invoices'));
+    });
+
+    it('8-12 is unchanged', async () => {
+      await signInTestKid(await seedKid(2016));
+      renderVoiced();
+      tap(await screen.findByRole('link', { name: 'Mis facturas' }));
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/kid/invoices'));
+      expect(spoken()).toEqual([]);
+    });
+
+    it('mute and replay act at once', async () => {
+      await signInTestKid(await seedKid(2020));
+      renderVoiced();
+      const mute = await screen.findByRole('button', { name: /silenciar/i });
+      tap(mute);
+      expect(mute).toHaveAttribute('aria-pressed', 'true');
+      expect(spoken()).toEqual([]);
+    });
+
+    it('activity says title and description', async () => {
+      const code = await seedKid(2020);
+      await seedActivity();
+      await signInTestKid(code);
+      renderVoiced();
+      const option = await screen.findByRole('link', { name: 'Lee un libro y cuéntamelo' });
+      tap(option);
+      expect(spoken()).toEqual(['Lee un libro y cuéntamelo. Léelo con un adulto']);
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/kid$/);
+      tap(option);
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/kid/new?activity=act1'));
+    });
+
+    it('pillar tile reads then opens', async () => {
+      const code = await seedKid(2020);
+      await seedActivity();
+      await signInTestKid(code);
+      renderVoiced('/kid/new');
+      const learn = await screen.findByRole('button', { name: /aprender/i });
+      tap(learn);
+      expect(spoken()).toEqual(['Aprender']);
+      expect(screen.queryByRole('link', { name: 'Lee un libro y cuéntamelo' })).toBeNull();
+      tap(learn);
+      expect(await screen.findByRole('link', { name: 'Lee un libro y cuéntamelo' })).toBeInTheDocument();
+    });
+
+    it('price pile chooses on first tap', async () => {
+      await signInTestKid(await seedKid(2020));
+      renderVoiced('/kid/new');
+      const help = await screen.findByRole('button', { name: /ayudar/i });
+      tap(help);
+      tap(help);
+      const pile = await screen.findByRole('button', { name: /2[.,]?000/ });
+      fake.spoken.length = 0;
+      tap(pile);
+      expect(pile).toHaveAttribute('aria-pressed', 'true');
+      expect(spoken()).toEqual([]);
+    });
   });
 });

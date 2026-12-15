@@ -25,3 +25,5 @@
   min-width: var(--tap); min-height: var(--tap); border: none; background: none; cursor: pointer;
   font-size: var(--f-title); line-height: 1;
 }
+.switchWords { flex-direction: column; gap: 2px; }
+.caption { font-size: 0.75rem; font-weight: 700; line-height: 1; color: var(--c-ink); white-space: nowrap; }
