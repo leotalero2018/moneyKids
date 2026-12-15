@@ -19,6 +19,11 @@ export function sessionMinutes(session: HelperSession, turns: HelperTurn[] = [])
   return Math.max(1, Math.ceil(ms / 60e3));
 }
 
+/** Parent-facing text for a flag reason; the server's ids are not for display. */
+export function flagReasonLabel(t: (key: string) => string, reason: string): string {
+  return reason === 'redirect' || reason === 'tell_an_adult' ? t('helper.flagRedirect') : reason;
+}
+
 /** What the kid and the helper said, in order. A flag line is shown as "⚠️ <reason>". */
 export function HelperTranscript({ familyId, session }: { familyId: string; session: HelperSession }) {
   const { t } = useTranslation();
@@ -37,12 +42,15 @@ export function HelperTranscript({ familyId, session }: { familyId: string; sess
     return <p className={styles.muted}>{t('helper.noText', { minutes: sessionMinutes(session) })}</p>;
   }
   return (
-    <ul className={styles.chat}>
-      {turns.map((turn) => (
-        <li key={turn.id} className={`${styles.line} ${styles[turn.who]}`}>
-          {turn.who === 'flag' ? `⚠️ ${turn.text === 'redirect' ? t('helper.flagRedirect') : turn.text}` : turn.text}
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className={styles.muted}>{t('helper.minutes', { count: sessionMinutes(session, turns) })}</p>
+      <ul className={styles.chat}>
+        {turns.map((turn) => (
+          <li key={turn.id} className={`${styles.line} ${styles[turn.who]}`}>
+            {turn.who === 'flag' ? `⚠️ ${flagReasonLabel(t, turn.text)}` : turn.text}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
