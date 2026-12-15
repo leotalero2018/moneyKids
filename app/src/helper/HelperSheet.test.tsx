@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,12 +18,15 @@ const h = vi.hoisted(() => ({
   connectError: null as unknown,
   gate: null as null | Promise<void>,
   entered: false,
+  appendCalls: [] as string[],
+  failFlag: 0,
 }));
 
 vi.mock('./realtimeClient.js', () => ({
   helperSupported: () => true,
   connectHelper: vi.fn(async (opts: NonNullable<typeof h.opts>) => {
     h.entered = true;
+    h.opts = opts;
     if (h.gate) await h.gate;
     if (h.connectError) throw h.connectError;
     h.opts = opts;
@@ -33,11 +37,23 @@ vi.mock('./realtimeClient.js', () => ({
   }),
 }));
 
+vi.mock('../lib/helperSessions.js', async (orig) => {
+  const actual = await orig<typeof import('../lib/helperSessions.js')>();
+  return {
+    ...actual,
+    appendTurn: vi.fn((...args: Parameters<typeof actual.appendTurn>) => {
+      h.appendCalls.push(args[4]);
+      if (args[4] === 'flag' && h.failFlag > 0) { h.failFlag--; return Promise.reject(new Error('boom')); }
+      return actual.appendTurn(...args);
+    }),
+  };
+});
+
 const familyId = 'famHelp';
 
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(async () => {
-  h.opts = null; h.connectError = null; h.gate = null; h.entered = false; h.close.mockClear(); h.acknowledgeTool.mockClear();
+  h.opts = null; h.connectError = null; h.gate = null; h.entered = false; h.appendCalls = []; h.failFlag = 0; h.close.mockClear(); h.acknowledgeTool.mockClear();
   await clearFirestoreData();
   await signOut(kidBundle().auth);
 });
@@ -201,5 +217,59 @@ describe('HelperButton and sheet', () => {
     expect(h.close).not.toHaveBeenCalled();
     release();
     await waitFor(() => expect(h.close).toHaveBeenCalled(), { timeout: 5000 });
+  });
+});
+
+describe('start only from a tap', () => {
+  it('under StrictMode one open creates exactly one session', async () => {
+    await signInTestKid(await seedKid(true));
+    render(<StrictMode><KidSessionProvider><HelperButton activityId="act1" /></KidSessionProvider></StrictMode>);
+    await userEvent.click(await screen.findByRole('button', { name: /ayúdame/i }));
+    await waitFor(() => expect(h.opts).not.toBeNull(), { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 500));
+    const sessions = await getDocs(collection(parentFb.db, `families/${familyId}/helperSessions`));
+    expect(sessions.size).toBe(1);
+  });
+
+  it('an ended session does not restart by itself', async () => {
+    await signInTestKid(await seedKid(true));
+    await live();
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar' }));
+    await screen.findByText('¡Muy bien! Cuando termines, toca ¡Lo hice!');
+    await new Promise((r) => setTimeout(r, 500));
+    const sessions = await getDocs(collection(parentFb.db, `families/${familyId}/helperSessions`));
+    expect(sessions.size).toBe(1);
+  });
+});
+
+describe('turn writes', () => {
+  const flagEvent = {
+    type: 'response.function_call_arguments.done', name: 'tell_an_adult',
+    call_id: 'call_9', arguments: JSON.stringify({ reason: 'me siento mal' }),
+  };
+
+  it('retries a failed flag turn once and warns without the text', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await signInTestKid(await seedKid(true));
+    h.failFlag = 1;
+    await live();
+    emit(flagEvent);
+    await waitFor(() => expect(h.appendCalls.filter((w) => w === 'flag')).toHaveLength(2), { timeout: 5000 });
+    await waitFor(async () => expect((await turnDocs()).map((d) => d.get('who'))).toEqual(['flag']), { timeout: 5000 });
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('me siento mal');
+    warn.mockRestore();
+  });
+
+  it('acknowledges a tool call that arrives before the connection resolves', async () => {
+    await signInTestKid(await seedKid(true));
+    let release!: () => void;
+    h.gate = new Promise<void>((r) => { release = r; });
+    await openSheet();
+    await waitFor(() => expect(h.entered).toBe(true), { timeout: 5000 });
+    emit(flagEvent);
+    expect(h.acknowledgeTool).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(h.acknowledgeTool).toHaveBeenCalledWith('call_9'), { timeout: 5000 });
   });
 });

@@ -1,15 +1,13 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pig } from '../components/Pig.js';
-import { useHelperSession } from './useHelperSession.js';
+import type { HelperSessionApi } from './useHelperSession.js';
 import styles from './HelperSheet.module.css';
 
+/** Presentational: the session starts from the kid's tap (HelperButton), never from an effect. */
 export function HelperSheet(
-  { familyId, activityId, onClose }: { familyId: string; activityId: string; onClose(): void },
+  { session: { state, turns, error, end }, onClose }: { session: HelperSessionApi; onClose(): void },
 ) {
   const { t } = useTranslation();
-  const { state, turns, error, start, end } = useHelperSession({ familyId, activityId });
-  useEffect(() => { start(); }, [start]);
 
   const spoken = turns.filter((x) => x.who !== 'flag');
   const last = spoken[spoken.length - 1];

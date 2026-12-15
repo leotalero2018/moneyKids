@@ -87,7 +87,20 @@ export function useHelperSession(
         });
         if (stale()) return;
         const sessionId = data.sessionId;
-        const connection = await connectHelper({
+        // events can arrive before connectHelper resolves: acks wait for the connection
+        let connection: HelperConnection | null = null;
+        const pendingAcks: string[] = [];
+        const write = (i: number, who: ShownTurn['who'], text: string) => {
+          const attempt = (retry: boolean): Promise<void> => appendTurn(fb, familyId, sessionId, i, who, text)
+            .catch((err: unknown) => {
+              // never log the transcript text
+              console.warn('helper turn write failed', { index: i, who, code: (err as { code?: unknown })?.code });
+              // the flag turn is the only path to the parent's warning: try once more
+              return who === 'flag' && retry ? attempt(false) : undefined;
+            });
+          void attempt(true);
+        };
+        connection = await connectHelper({
           clientSecret: data.clientSecret,
           onEvent(e) {
             if (stale()) return;
@@ -95,16 +108,20 @@ export function useHelperSession(
             if (!turn && !isActivityEvent(e)) return;
             armSilence();
             if (!turn) return;
-            if (turn.who === 'flag' && turn.callId) connection.acknowledgeTool(turn.callId);
+            if (turn.who === 'flag' && turn.callId) {
+              if (connection) connection.acknowledgeTool(turn.callId);
+              else pendingAcks.push(turn.callId);
+            }
             if (index.current >= HELPER_MAX_TURNS) return;
             const i = index.current++;
             setTurns((prev) => [...prev, { who: turn.who, text: turn.text }]);
-            void appendTurn(fb, familyId, sessionId, i, turn.who, turn.text).catch(() => {});
+            write(i, turn.who, turn.text);
           },
           onClose() { if (!stale()) finish('ended'); },
         });
         if (stale()) { connection.close(); return; } // the microphone must never stay on
         conn.current = connection;
+        pendingAcks.splice(0).forEach((id) => connection?.acknowledgeTool(id));
         setState('live');
         sessionTimer.current = setTimeout(() => finish('ended'), HELPER_SESSION_SECONDS * 1000);
         armSilence();
