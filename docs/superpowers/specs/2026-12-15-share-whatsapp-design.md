@@ -1,6 +1,6 @@
 # Share an invoice with the other parent by WhatsApp
 
-Status: waiting for approval (2026-12-15)
+Status: approved 2026-12-15
 
 ## Why
 

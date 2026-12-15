@@ -170,6 +170,11 @@
     "noEvidence": "No photo or voice.",
     "photoN": "Photo {{n}}",
     "reply": "Your reply",
+    "share": {
+      "button": "Share by WhatsApp",
+      "message": "🐷 {{name}} sent an invoice: {{title}} · {{amount}}",
+      "ask": "Can you review it?"
+    },
     "events": {
       "sent": "{{name}} sent it",
       "returned": "You returned it with a comment",

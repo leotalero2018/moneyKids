@@ -49,7 +49,7 @@ const es: Guide = {
     {
       id: 'screens', icon: '🧭', title: 'Qué hay en cada pestaña',
       items: [
-        { lead: '📋 Facturas', text: 'Lo que tus hijos te enviaron y espera respuesta. Ábrela para ver la evidencia y decidir.' },
+        { lead: '📋 Facturas', text: 'Lo que tus hijos te enviaron y espera respuesta. Ábrela para ver la evidencia y decidir, o pídele al otro adulto que la revise con "Compartir por WhatsApp".' },
         { lead: '⭐ Actividades', text: 'Lo que tus hijos pueden hacer para ganar, con su precio. Puedes editar, cambiar el dibujo, ocultar o eliminar.' },
         { lead: '🧒 Niños', text: 'Tus hijos: código para conectar su teléfono, modo por edad, deducciones encendidas o apagadas, y revocar el acceso de un dispositivo perdido.' },
         { lead: '🧒 Niños → Asistente de voz', text: 'Un interruptor por niño que enciende el ayudante de voz en cada actividad. Está apagado hasta que lo actives; la primera vez te pedimos tu permiso.' },
@@ -150,7 +150,7 @@ const en: Guide = {
     {
       id: 'screens', icon: '🧭', title: 'What each tab is for',
       items: [
-        { lead: '📋 Invoices', text: 'What your kids sent and is waiting for you. Open one to see the evidence and decide.' },
+        { lead: '📋 Invoices', text: 'What your kids sent and is waiting for you. Open one to see the evidence and decide, or ask the other adult to review it with "Share by WhatsApp".' },
         { lead: '⭐ Activities', text: 'What your kids can do to earn, with prices. Edit, change the picture, hide or delete.' },
         { lead: '🧒 Kids', text: 'Your kids: the code to connect their phone, age mode, deductions on or off, and revoking a lost device.' },
         { lead: '🧒 Kids → Voice helper', text: 'A switch per kid that turns on the voice helper on each activity. It is off until you turn it on, and the first time we ask for your permission.' },
