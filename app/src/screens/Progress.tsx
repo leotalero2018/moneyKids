@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { collection, limit, orderBy, query, where, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useCollection } from '../hooks/useCollection.js';
@@ -18,13 +19,14 @@ import {
   addWeeks, reasonFor, weekStart, weekSummary, weeklyCounts, withRunningBalance,
   type LedgerRow, type ProgressInvoice,
 } from '../lib/progress.js';
+import { HelperConversations, useWeekSessions } from '../helper/HelperConversations.js';
 import { PayoutForm, type PayoutKid } from './Payouts.js';
 import styles from './Progress.module.css';
 
 const PAGE = 20;
 const MAX_INVOICES = 400;
 
-interface Kid extends PayoutKid { avatar?: string | null }
+interface Kid extends PayoutKid { avatar?: string | null; helperEnabled?: boolean }
 interface Activity { id: string; titleEs: string; titleEn: string; icon?: string | null; category?: Pillar | null }
 type Stamp = Timestamp | null | undefined;
 type RawInvoice = Omit<ProgressInvoice, 'createdAt' | 'approvedAt'> & { createdAt: Stamp; approvedAt?: Stamp };
@@ -37,7 +39,9 @@ export function Progress() {
   const { t } = useTranslation();
   const { familyId, family } = useSession();
   const kids = useCollection<Kid>(familyId ? query(collection(db, `families/${familyId}/kids`)) : null);
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  // the Niños badge links here with ?kid=<id>
+  const [params] = useSearchParams();
+  const [pickedId, setPickedId] = useState<string | null>(params.get('kid'));
   const kid = kids.docs.find((k) => k.id === pickedId) ?? kids.docs[0];
 
   if (!familyId || !family || kids.loading) return <div className={styles.screen}><Spinner /></div>;
@@ -101,6 +105,11 @@ function KidReport({ familyId, currency, language, kid }: {
     ledger.filter((e) => e.invoiceId && e.type !== 'payout').map((e) => [e.invoiceId!, e.at]),
   ), [ledger]);
 
+  const weekSessions = useWeekSessions(familyId, kid.id, week);
+  const withHelper = useMemo(
+    () => new Set(weekSessions.sessions.map((s) => s.invoiceId).filter((id): id is string => !!id)),
+    [weekSessions.sessions],
+  );
   const summary = weekSummary(invoices, ledgerAt, week);
   const previous = weekSummary(invoices, ledgerAt, addWeeks(week, -1));
   const trend = weeklyCounts(invoices, ledgerAt, week);
@@ -180,6 +189,7 @@ function KidReport({ familyId, currency, language, kid }: {
                         <span className={styles.taskTitle}>{activity ? (isEs ? activity.titleEs : activity.titleEn) : inv.description}</span>
                         <span className={styles.money}><Money amount={inv.approvedAmount ?? 0} /></span>
                       </span>
+                      {withHelper.has(inv.id) && <span className={styles.muted}>{t('helper.usedHelper')}</span>}
                       {reason && <span className={styles.reason}><span aria-hidden="true">💬 </span>“{reason}”</span>}
                     </li>
                   );
@@ -204,6 +214,9 @@ function KidReport({ familyId, currency, language, kid }: {
             </div>
             <p className={styles.muted}>{t('progress.trendTotal', { count: trend.reduce((s, w) => s + w.count, 0) })}</p>
           </Card>
+          <HelperConversations
+            familyId={familyId} kidId={kid.id} week={week} locale={locale} helperEnabled={kid.helperEnabled === true}
+          />
         </>
       )}
 

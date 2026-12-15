@@ -1,0 +1,17 @@
+.chat { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.line { max-width: 85%; padding: var(--s-2) var(--s-3); border-radius: var(--r-md, 12px); overflow-wrap: anywhere; }
+.kid { align-self: flex-end; background: var(--c-surface); box-shadow: var(--shadow-press); }
+.helper { align-self: flex-start; background: var(--c-accent-soft, var(--c-surface)); }
+.flag { align-self: stretch; max-width: 100%; color: var(--c-danger); font-weight: 700; }
+.muted { color: var(--c-ink-soft); font-size: var(--f-small); }
+.sessions { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.row {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+  min-height: var(--tap); padding: var(--s-2) var(--s-3); text-align: left; cursor: pointer;
+  border-radius: var(--r-md, 12px); border: 2px solid transparent; background: var(--c-surface);
+  box-shadow: var(--shadow-press); font: inherit; color: var(--c-ink);
+}
+.rowFlagged { border-color: var(--c-danger); }
+.rowTitle { font-weight: 700; }
+.reasons { color: var(--c-danger); font-weight: 700; }
+.transcript { padding: var(--s-3) var(--s-2) var(--s-2); }

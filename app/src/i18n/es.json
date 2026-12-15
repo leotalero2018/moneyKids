@@ -428,6 +428,15 @@
     "consent": "Tu hijo habla con un asistente de inteligencia artificial (OpenAI) que lo guía en la actividad. Su voz se envía a OpenAI; guardamos solo el texto, que verás en cada factura.",
     "activate": "Activar",
     "cancel": "Cancelar",
-    "flagUnseen": "Conversación con el asistente por revisar"
+    "flagUnseen": "Conversación con el asistente por revisar",
+    "flagRedirect": "Le sugirió hablar con un adulto",
+    "askedTitle": "Lo que preguntó al asistente",
+    "conversations": "Conversaciones con el asistente",
+    "noConversations": "Sin conversaciones esta semana",
+    "withInvoice": "con factura",
+    "withoutInvoice": "sin factura",
+    "usedHelper": "🐷 usó el asistente",
+    "noText": "🐷 {{minutes}} min, sin texto",
+    "minutes": "{{count}} min"
   }
 }

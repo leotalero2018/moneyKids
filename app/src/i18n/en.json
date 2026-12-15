@@ -428,6 +428,15 @@
     "consent": "Your child talks to an artificial intelligence assistant (OpenAI) that guides them through the activity. Their voice is sent to OpenAI; we keep only the text, which you will see on each invoice.",
     "activate": "Turn on",
     "cancel": "Cancel",
-    "flagUnseen": "Helper conversation to review"
+    "flagUnseen": "Helper conversation to review",
+    "flagRedirect": "Suggested talking to a grown-up",
+    "askedTitle": "What they asked the helper",
+    "conversations": "Helper conversations",
+    "noConversations": "No conversations this week",
+    "withInvoice": "with invoice",
+    "withoutInvoice": "no invoice",
+    "usedHelper": "🐷 used the helper",
+    "noText": "🐷 {{minutes}} min, no text",
+    "minutes": "{{count}} min"
   }
 }
