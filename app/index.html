@@ -10,6 +10,21 @@
     <title>Money Kids</title>
   </head>
   <body>
+    <script>
+      // Installed from the kid page, the app must open on the kid page: swap
+      // in the kid manifest (start_url /kid, its own id) before the browser
+      // reads it. The build injects the parent manifest link into <head>.
+      if (location.pathname === '/kid' || location.pathname.indexOf('/kid/') === 0) {
+        var m = document.querySelector('link[rel="manifest"]');
+        if (m) m.setAttribute('href', '/kid.webmanifest');
+        else {
+          m = document.createElement('link');
+          m.rel = 'manifest';
+          m.href = '/kid.webmanifest';
+          document.head.appendChild(m);
+        }
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

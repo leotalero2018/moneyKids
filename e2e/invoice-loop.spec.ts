@@ -96,6 +96,11 @@ test('the whole invoice loop, on a phone-sized screen', async ({ page }) => {
   await page.getByRole('button', { name: /entrar/i }).click();
   await expect(page.getByRole('heading', { name: /Hola, Mia/ })).toBeVisible();
 
+  // installed from here, the app opens on the kid page: the kid manifest is offered
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/kid.webmanifest');
+  const manifest = await (await page.request.get('/kid.webmanifest')).json();
+  expect(manifest.start_url).toBe('/kid');
+
   // --- kid: build an invoice, with a real photo through real compression ---
   await page.goto('/kid/new');
   await page.getByRole('button', { name: /ayudar/i }).click();
@@ -254,4 +259,25 @@ test('a draft written offline survives a reload and syncs', async ({ page, conte
   await page.reload();
   await page.goto('/kid/invoices');
   await expect(page.getByText(/Sin internet/)).toBeVisible();
+});
+
+test('on a kid-only phone the app opens on the kid profile, even from "/"', async ({ page, browser }) => {
+  // the parent makes the code on their own phone
+  await signUpParent(page);
+  await createFamily(page, 'COP');
+  const code = await addKid(page, 'Mia');
+
+  // the kid's phone: a separate browser, no parent ever signed in
+  const kidPhone = await browser.newContext({ ...test.info().project.use });
+  const kid = await kidPhone.newPage();
+  await kid.goto('/kid');
+  await kid.getByLabel(/código/i).fill(code);
+  await kid.getByRole('button', { name: /entrar/i }).click();
+  await expect(kid.getByRole('heading', { name: /Hola, Mia/ })).toBeVisible();
+
+  // an icon installed before the kid manifest existed opens "/"
+  await kid.goto('/');
+  await expect(kid).toHaveURL(/\/kid$/);
+  await expect(kid.getByRole('heading', { name: /Hola, Mia/ })).toBeVisible();
+  await kidPhone.close();
 });
