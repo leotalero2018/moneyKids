@@ -272,7 +272,8 @@
     "didIt": "I did it!",
     "other": "Something else",
     "pickActivity": "Which one did you do?",
-    "next": "Next"
+    "next": "Next",
+    "fromGallery": "Gallery"
   },
   "kidNegotiation": {
     "title": "Your invoice",

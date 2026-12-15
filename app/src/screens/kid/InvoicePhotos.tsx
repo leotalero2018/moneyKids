@@ -20,6 +20,7 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange, onBus
   const fb = useFirebase();
   const invoice = useDoc<{ photoPaths: string[] }>(`families/${familyId}/invoices/${invoiceId}`);
   const input = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useBusy();
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -49,15 +50,21 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange, onBus
     return () => { live = false; };
   }, [key, fb.storage]);
 
-  async function add(file: File) {
-    if (paths.length >= MAX_PHOTOS) {
+  // one photo from the camera, or several from the gallery: uploaded one at a
+  // time, only as many as still fit under the cap (the rules refuse a ninth)
+  async function add(files: File[]) {
+    const room = MAX_PHOTOS - paths.length;
+    if (room <= 0) {
       setError(t('kidNew.photoLimit'));
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await uploadInvoicePhoto(fb, { familyId, kidId, invoiceId, file });
+      for (const file of files.slice(0, room)) {
+        await uploadInvoicePhoto(fb, { familyId, kidId, invoiceId, file });
+      }
+      if (files.length > room) setError(t('kidNew.photoLimit'));
     } catch {
       setError(t('kidNew.photoFailed'));
     } finally {
@@ -83,22 +90,44 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange, onBus
       {error && <ErrorBanner message={error} />}
       <input
         ref={input} type="file" accept="image/*" capture="environment" hidden
+        data-testid="camera-input"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) void add(file);
+          if (file) void add([file]);
+          e.target.value = '';
+        }}
+      />
+      {/* no capture: the phone offers its photo library, several at once */}
+      <input
+        ref={gallery} type="file" accept="image/*" multiple hidden
+        data-testid="gallery-input"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          if (files.length > 0) void add(files);
           e.target.value = '';
         }}
       />
       {/* as big and round as the microphone: both are ways to show what you did.
           Like the microphone it acts on the first tap: its words are under it */}
-      <div className={styles.photoAdd} {...READ_FIRST_OFF}>
-        <button
-          type="button" className={styles.bigPhoto} aria-label={t('kidNew.addPhoto')}
-          disabled={busy || paths.length >= MAX_PHOTOS} onClick={() => input.current?.click()}
-        >
-          <span aria-hidden="true">📷</span>
-        </button>
-        <span aria-hidden="true">{t('kidNew.addPhoto')}</span>
+      <div className={styles.photoRow}>
+        <div className={styles.photoAdd} {...READ_FIRST_OFF}>
+          <button
+            type="button" className={styles.bigPhoto} aria-label={t('kidNew.addPhoto')}
+            disabled={busy || paths.length >= MAX_PHOTOS} onClick={() => input.current?.click()}
+          >
+            <span aria-hidden="true">📷</span>
+          </button>
+          <span aria-hidden="true">{t('kidNew.addPhoto')}</span>
+        </div>
+        <div className={styles.photoAdd} {...READ_FIRST_OFF}>
+          <button
+            type="button" className={styles.bigPhoto} aria-label={t('kidNew.fromGallery')}
+            disabled={busy || paths.length >= MAX_PHOTOS} onClick={() => gallery.current?.click()}
+          >
+            <span aria-hidden="true">🖼️</span>
+          </button>
+          <span aria-hidden="true">{t('kidNew.fromGallery')}</span>
+        </div>
       </div>
       <ul className={styles.thumbs}>
         {paths.map((path) => (

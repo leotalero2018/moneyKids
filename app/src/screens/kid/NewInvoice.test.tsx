@@ -14,6 +14,14 @@ import { KidSessionProvider } from '../../kid/KidSessionContext.js';
 import { amountClips } from '../../voice/amountClips.js';
 import { VoiceProvider, type VoicePlayer } from '../../voice/VoiceContext.js';
 import { NewInvoice } from './NewInvoice.js';
+import { uploadInvoicePhoto } from '../../lib/photos.js';
+
+// jsdom has no image encoder, so a real upload cannot run here: the upload is
+// stubbed, and tests that need a stored photo attach its path directly
+vi.mock('../../lib/photos.js', async (orig) => {
+  const actual = await orig<typeof import('../../lib/photos.js')>();
+  return { ...actual, uploadInvoicePhoto: vi.fn(async () => 'stub') };
+});
 
 const familyId = 'famNew';
 
@@ -397,4 +405,50 @@ describe('InvoicePhotos', () => {
       expect(screen.getByRole('button', { name: /agregar foto/i })).toBeDisabled());
     expect(screen.getByText(/8\/8/)).toBeInTheDocument();
   });
+
+  async function draftWithPhotos(): Promise<string> {
+    await signInTestKid(await seedKid(2016));
+    renderNew();
+    await userEvent.click(await screen.findByRole('button', { name: /ayudar/i }));
+    await userEvent.type(screen.getByLabelText(/qué hiciste/i), 'Galería');
+    await userEvent.type(screen.getByLabelText(/cuánto/i), '1000');
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await screen.findByRole('button', { name: /agregar foto/i });
+    return waitForServerDraft();
+  }
+
+  it('offers the gallery next to the camera, on the first tap too', async () => {
+    await draftWithPhotos();
+    const gallery = screen.getByRole('button', { name: /galería/i });
+    expect(gallery.closest('[data-read-first="off"]')).not.toBeNull();
+    // the camera button still opens the camera; the gallery input never forces it
+    expect(screen.getByTestId('camera-input')).toHaveAttribute('capture', 'environment');
+    const input = screen.getByTestId('gallery-input');
+    expect(input).not.toHaveAttribute('capture');
+    expect(input).toHaveAttribute('multiple');
+    expect(input).toHaveAttribute('accept', 'image/*');
+  });
+
+  it('uploads several photos picked from the gallery, never past the 8-photo cap', async () => {
+    const id = await draftWithPhotos();
+    await updateDoc(doc(kidBundle().db, `families/${familyId}/invoices/${id}`), {
+      photoPaths: Array.from({ length: 6 }, (_, i) => `families/${familyId}/kids/k1/invoices/${id}/p${i}.jpg`),
+    });
+    await screen.findByText(/6\/8/);
+    vi.mocked(uploadInvoicePhoto).mockClear();
+    const files = ['a', 'b', 'c'].map((n) => new File([n], `${n}.jpg`, { type: 'image/jpeg' }));
+    await userEvent.upload(screen.getByTestId('gallery-input'), files);
+    await waitFor(() => expect(vi.mocked(uploadInvoicePhoto)).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(uploadInvoicePhoto).mock.calls.map(([, a]) => a.file.name)).toEqual(['a.jpg', 'b.jpg']);
+    expect(await screen.findByText(/máximo|8 fotos/i)).toBeInTheDocument();
+  });
+
+  it('turns the gallery off at the cap too', async () => {
+    const id = await draftWithPhotos();
+    await updateDoc(doc(kidBundle().db, `families/${familyId}/invoices/${id}`), {
+      photoPaths: Array.from({ length: 8 }, (_, i) => `families/${familyId}/kids/k1/invoices/${id}/p${i}.jpg`),
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: /galería/i })).toBeDisabled());
+  });
 });
+
