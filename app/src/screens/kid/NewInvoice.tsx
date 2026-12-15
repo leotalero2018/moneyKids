@@ -17,6 +17,7 @@ import { Money } from '../../components/Money.js';
 import { ActivityIcon } from '../../components/ActivityIcon.js';
 import { ActivityOption } from '../../components/ActivityOption.js';
 import { PictureLabel } from '../../components/PictureLabel.js';
+import { READ_FIRST_OFF } from '../../voice/ReadFirst.js';
 import { useCollection } from '../../hooks/useCollection.js';
 import { PillarIcon } from '../../components/PillarIcon.js';
 import { Spinner } from '../../components/Spinner.js';
@@ -318,6 +319,8 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
                       variant={chosenMinor === piles[key] ? 'primary' : 'secondary'}
                       aria-pressed={chosenMinor === piles[key]}
                       onClick={() => pickPile(piles[key], clip)}
+                      // already says its amount and only marks a choice: acts at once
+                      {...READ_FIRST_OFF}
                     >
                       <CoinPile amount={piles[key]} currency={family.currency} unit={piles.small} />
                       <Money amount={piles[key]} />

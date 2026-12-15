@@ -11,6 +11,7 @@ import { Spinner } from '../components/Spinner.js';
 import { Logo } from '../components/Logo.js';
 import { MuteToggle } from '../components/MuteToggle.js';
 import { useVoice } from '../voice/VoiceContext.js';
+import { ReadFirstZone, READ_FIRST_OFF } from '../voice/ReadFirst.js';
 import { lockParentView } from '../lib/pin.js';
 import { kidBundle, parentFb } from '../firebase.js';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -57,8 +58,10 @@ export function KidShell() {
   if (status === 'loading') return <main><Spinner /></main>;
   if (status === 'signed-out') return <JoinKid />;
 
+  // 5-8: a kid who can't read yet hears each option on the first tap and
+  // chooses it on the second
   return (
-    <>
+    <ReadFirstZone enabled={ageMode === '5-8'}>
       <header className={styles.header}>
         <Logo variant="mark" />
         <span className={styles.actions}>
@@ -73,7 +76,7 @@ export function KidShell() {
           </Link>
           <MuteToggle />
           {/* one pig on screen is enough: "say it again" is a speech bubble */}
-          <button type="button" className={styles.replay} aria-label={t('voice.pigReplay')} onClick={replayCurrent}>
+          <button type="button" className={styles.replay} aria-label={t('voice.pigReplay')} onClick={replayCurrent} {...READ_FIRST_OFF}>
             <span aria-hidden="true">💬</span>
           </button>
         </span>
@@ -94,7 +97,7 @@ export function KidShell() {
         )}
       </main>
       {KID_TABS.length > 0 && <BottomTabs tabs={KID_TABS.map((tab) => ({ ...tab }))} />}
-    </>
+    </ReadFirstZone>
   );
 }
 
