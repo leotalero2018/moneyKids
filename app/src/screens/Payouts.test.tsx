@@ -6,7 +6,8 @@ import { auth, db } from '../firebase.js';
 import { initI18n } from '../i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestParent } from '../test/emulator.js';
 import { SessionProvider } from '../session/SessionContext.js';
-import { Payouts } from './Payouts.js';
+import { MemoryRouter } from 'react-router-dom';
+import { Progress } from './Progress.js';
 
 const familyId = 'famP';
 
@@ -30,7 +31,8 @@ beforeEach(async () => {
 });
 
 function renderScreen() {
-  return render(<SessionProvider><Payouts /></SessionProvider>);
+  // payouts are recorded from the wallet section of Progreso
+  return render(<MemoryRouter><SessionProvider><Progress /></SessionProvider></MemoryRouter>);
 }
 
 describe('Payouts', () => {
