@@ -12,14 +12,17 @@ export const HELPER_REDIRECT_LINE: Record<'es' | 'en', string> = {
   en: "that's important, tell a grown-up who takes care of you",
 };
 
+/** Lowercase, no accents, no apostrophes, punctuation as single spaces. */
 const fold = (s: string): string =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[’‘]/g, "'");
+    .replace(/['’‘]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 
-/** Case- and accent-insensitive "contains" match against either language. */
+/** Case-, accent- and punctuation-insensitive "contains" match against either language. */
 export function isRedirectLine(text: string): boolean {
   const t = fold(text);
   return Object.values(HELPER_REDIRECT_LINE).some((line) => t.includes(fold(line)));

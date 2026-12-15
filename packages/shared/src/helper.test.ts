@@ -8,8 +8,15 @@ describe('isRedirectLine', () => {
   it('matches the English line', () => {
     expect(isRedirectLine("That's important, tell a grown-up who takes care of you!")).toBe(true);
   });
+  it('matches with a period instead of a comma', () => {
+    expect(isRedirectLine('Eso es importante. Cuéntaselo a un adulto que te cuide.')).toBe(true);
+  });
+  it('matches without the apostrophe', () => {
+    expect(isRedirectLine('thats important, tell a grown up who takes care of you')).toBe(true);
+  });
   it('does not match ordinary text', () => {
     expect(isRedirectLine('lee el capítulo')).toBe(false);
+    expect(isRedirectLine('eso es importante, lee el capítulo')).toBe(false);
   });
 });
 
