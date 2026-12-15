@@ -26,6 +26,11 @@ more activities, like a game.
 - **Which three:** the activities Inicio offers, one per pillar where possible,
   the ones this kid has gone longest without doing first. The same three stay
   until the kid does one, so they never shuffle between visits.
+- **Always one from Aprender (decided by the owner):** at least one of the
+  three is a learning activity (pillar `learn`), the one this kid has gone
+  longest without doing. An unfinished learning activity counts. The other
+  places follow the rule above. Only when the family has no learning activity
+  left to offer do other pillars fill all three.
 - **Unfinished first:** a draft, a returned invoice or a counter-offer takes
   the first of the three places, marked ✏️, and opens that invoice. Only the
   newest one, so an old draft never hides the new ideas.
