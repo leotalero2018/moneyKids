@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { collection, doc, getDocsFromServer, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { initI18n } from '../i18n/index.js';
@@ -26,7 +27,7 @@ beforeEach(async () => {
 });
 
 function renderScreen() {
-  return render(<SessionProvider><Kids /></SessionProvider>);
+  return render(<MemoryRouter><SessionProvider><Kids /></SessionProvider></MemoryRouter>);
 }
 
 describe('Kids', () => {

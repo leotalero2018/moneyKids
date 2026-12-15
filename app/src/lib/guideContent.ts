@@ -52,6 +52,7 @@ const es: Guide = {
         { lead: '📋 Facturas', text: 'Lo que tus hijos te enviaron y espera respuesta. Ábrela para ver la evidencia y decidir.' },
         { lead: '⭐ Actividades', text: 'Lo que tus hijos pueden hacer para ganar, con su precio. Puedes editar, cambiar el dibujo, ocultar o eliminar.' },
         { lead: '🧒 Niños', text: 'Tus hijos: código para conectar su teléfono, modo por edad, deducciones encendidas o apagadas, y revocar el acceso de un dispositivo perdido.' },
+        { lead: '🧒 Niños → Asistente de voz', text: 'Un interruptor por niño que enciende al 🐷 como ayudante de voz en cada actividad. Está apagado hasta que lo actives; la primera vez te pedimos tu permiso.' },
         { lead: '📈 Progreso', text: 'El resumen semanal de cada niño: tareas hechas, lo que aprendió y por qué estuvo bien, su avance en las últimas 8 semanas y su billetera, donde registras el dinero real que le entregas.' },
         { lead: '⚙️ Ajustes', text: 'Montones de monedas, deducciones, invitar a otro adulto, PIN de adulto e idioma.' },
       ],
@@ -98,6 +99,7 @@ const es: Guide = {
       items: [
         { lead: 'PIN de adulto', text: 'Si comparten el teléfono, crea un PIN en ⚙️ Ajustes. Así un niño no puede entrar a la vista de adulto y aprobarse a sí mismo.' },
         { lead: 'Cada niño ve solo lo suyo', text: 'Un hermano no puede ver las facturas ni el saldo del otro.' },
+        { lead: 'Asistente de voz', text: 'Su voz se envía a OpenAI mientras habla con el asistente; no se guarda audio, solo el texto, que lees en cada factura y en 📈 Progreso. Un ⚠️ marca las conversaciones en las que el asistente mandó a tu hijo con un adulto.' },
         { lead: 'Otro adulto', text: 'Invita a la otra mamá, papá o cuidador desde ⚙️ Ajustes con un código de un solo uso. Podrá aprobar facturas y registrar pagos.' },
         { lead: 'Dispositivo perdido', text: 'En 🧒 Niños, "Revocar acceso" desconecta el teléfono de tu hijo.' },
       ],
@@ -150,6 +152,7 @@ const en: Guide = {
         { lead: '📋 Invoices', text: 'What your kids sent and is waiting for you. Open one to see the evidence and decide.' },
         { lead: '⭐ Activities', text: 'What your kids can do to earn, with prices. Edit, change the picture, hide or delete.' },
         { lead: '🧒 Kids', text: 'Your kids: the code to connect their phone, age mode, deductions on or off, and revoking a lost device.' },
+        { lead: '🧒 Kids → Voice helper', text: 'A switch per kid that turns on the 🐷 as a voice helper on each activity. It is off until you turn it on, and the first time we ask for your permission.' },
         { lead: '📈 Progress', text: 'Each kid\'s weekly summary: tasks done, what they learned and why it was good, their trend over the last 8 weeks, and their wallet, where you record the real money you hand over.' },
         { lead: '⚙️ Settings', text: 'Coin piles, deductions, inviting another adult, the adult PIN and language.' },
       ],
@@ -196,6 +199,7 @@ const en: Guide = {
       items: [
         { lead: 'Adult PIN', text: 'If you share the phone, set a PIN in ⚙️ Settings so a kid cannot open the adult view and approve themselves.' },
         { lead: 'Each kid sees only their own', text: 'A sibling cannot see the other\'s invoices or balance.' },
+        { lead: 'Voice helper', text: 'Their voice goes to OpenAI while they talk to the helper; no audio is stored, only the text, which you read on each invoice and in 📈 Progress. A ⚠️ marks conversations where the helper sent your kid to a grown-up.' },
         { lead: 'Another adult', text: 'Invite the other parent or a carer from ⚙️ Settings with a one-time code. They can approve invoices and record payouts.' },
         { lead: 'Lost device', text: 'In 🧒 Kids, "Revoke access" disconnects your kid\'s phone.' },
       ],

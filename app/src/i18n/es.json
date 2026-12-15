@@ -424,6 +424,10 @@
       "helper-off": "El asistente está apagado. Pídele a un adulto que lo encienda.",
       "mic-denied": "No pude usar el micrófono. Pídele a un adulto que te deje usarlo y vuelve a intentar.",
       "unavailable": "El asistente no está disponible ahora. Inténtalo de nuevo más tarde."
-    }
+    },
+    "consent": "Tu hijo habla con un asistente de inteligencia artificial (OpenAI) que lo guía en la actividad. Su voz se envía a OpenAI; guardamos solo el texto, que verás en cada factura.",
+    "activate": "Activar",
+    "cancel": "Cancelar",
+    "flagUnseen": "Conversación con el asistente por revisar"
   }
 }

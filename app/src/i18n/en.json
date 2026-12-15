@@ -424,6 +424,10 @@
       "helper-off": "The helper is switched off. Ask a grown-up to turn it on.",
       "mic-denied": "I couldn't use the microphone. Ask a grown-up to let you use it, then try again.",
       "unavailable": "The helper isn't available right now. Please try again later."
-    }
+    },
+    "consent": "Your child talks to an artificial intelligence assistant (OpenAI) that guides them through the activity. Their voice is sent to OpenAI; we keep only the text, which you will see on each invoice.",
+    "activate": "Turn on",
+    "cancel": "Cancel",
+    "flagUnseen": "Helper conversation to review"
   }
 }
