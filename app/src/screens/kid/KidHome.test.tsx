@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
@@ -204,14 +204,27 @@ describe('KidHome', () => {
       return code;
     }
 
-    it('shows activities as picture tiles: price, no visible title', async () => {
+    it('shows each activity with its picture, price, title and description, and says both', async () => {
       await signInTestKid(await seedExtra());
       renderHome();
       const tile = await screen.findByRole('link', { name: 'Lee un libro' });
       expect(tile).toHaveTextContent(/5[.,]?000/);
-      expect(screen.queryByText('Lee un libro')).toBeNull();
       expect(tile).toHaveTextContent('📚'); // no icon: pillar emoji (learn)
-      expect(screen.getByRole('link', { name: 'Pasea al perro' })).toHaveTextContent('🐶');
+      expect(within(tile).getByRole('heading', { name: 'Lee un libro' })).toBeInTheDocument();
+      expect(within(tile).getByText('Cuéntamelo')).toBeInTheDocument();
+      expect(tile).toHaveAttribute('data-speak', 'Lee un libro. Cuéntamelo');
+      const dog = screen.getByRole('link', { name: 'Pasea al perro' });
+      expect(dog).toHaveTextContent('🐶');
+      expect(dog).toHaveAttribute('data-speak', 'Pasea al perro'); // no description: the title alone
+    });
+
+    it('picture-only links also show their words', async () => {
+      await signInTestKid(await seedExtra());
+      renderHome();
+      const cam = await screen.findByRole('link', { name: 'Muestra lo que hiciste' });
+      expect(within(cam).getByText('Muestra lo que hiciste')).toBeInTheDocument();
+      const avatar = screen.getByRole('link', { name: 'Elige tu personaje' });
+      expect(within(avatar).getByText('Elige tu personaje')).toBeInTheDocument();
     });
 
     it('orders the tiles by pillar, then by price', async () => {

@@ -63,10 +63,13 @@ export function KidShell() {
         <Logo variant="mark" />
         <span className={styles.actions}>
           {/* who is using the app right now; tapping it is how you switch */}
-          <Link to="/kid/profiles" className={styles.switch} aria-label={t('kidProfiles.switch')}>
+          <Link to="/kid/profiles" className={ageMode === '5-8' ? `${styles.switch} ${styles.switchWords}` : styles.switch}
+            aria-label={t('kidProfiles.switch')}>
             <span aria-hidden="true" className={styles.me}>
               {avatarEmoji(kid?.avatar) ?? greetingName(kid?.name ?? '').charAt(0)}
             </span>
+            {/* 5-8: the words under the picture, the same the voice reads */}
+            {ageMode === '5-8' && <span className={styles.caption}>{t('kidProfiles.switch')}</span>}
           </Link>
           <MuteToggle />
           {/* one pig on screen is enough: "say it again" is a speech bubble */}
