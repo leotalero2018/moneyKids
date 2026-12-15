@@ -181,6 +181,16 @@ describe('InvoiceDetail voice', () => {
     expect(attachVoiceNote).not.toHaveBeenCalled();
   });
 
+  it('sends the typed message with the approval, as its reason', async () => {
+    await seedInvoice();
+    renderDetail();
+    await userEvent.type(await screen.findByLabelText(/mensaje para el niño/i), '¡Lo contaste con detalle!');
+    await userEvent.click(screen.getByRole('button', { name: /^aprobar$/i }));
+    await waitFor(async () => expect(await status()).toBe('approved'), { timeout: 5000 });
+    const inv = await getDocFromServer(doc(db, `families/${familyId}/invoices/inv1`));
+    expect(inv.get('approvalNote')).toBe('¡Lo contaste con detalle!');
+  });
+
   it('returns with no recording exactly as before', async () => {
     await seedInvoice();
     renderDetail();

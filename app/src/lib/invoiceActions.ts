@@ -21,6 +21,9 @@ export interface InvoiceDoc {
   createdAt: Timestamp;
   counterOffer?: { amount: number; note?: string; parentId: string; at: Timestamp };
   approvedAmount?: number;
+  /** the parent's reason, given with the approval */
+  approvalNote?: string | null;
+  approvedAt?: Timestamp | null;
   netAmount?: number;
   deductions?: DeductionLine[];
 }

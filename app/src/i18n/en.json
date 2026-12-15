@@ -6,7 +6,8 @@
     "payouts": "Payouts",
     "settings": "Settings",
     "pending_one": "{{count}} pending invoice",
-    "pending_other": "{{count}} pending invoices"
+    "pending_other": "{{count}} pending invoices",
+    "progress": "Progress"
   },
   "common": {
     "save": "Save",
@@ -174,7 +175,8 @@
       "returned": "You returned it with a comment",
       "countered": "You offered another amount",
       "approved": "Approved"
-    }
+    },
+    "noteHint": "Goes with your reply, approvals too: tell them what they did well."
   },
   "payouts": {
     "title": "Payouts",
@@ -379,5 +381,29 @@
       "rocket": "Rocket",
       "star": "Star"
     }
+  },
+  "progress": {
+    "title": "Progress",
+    "pickKid": "Pick a kid",
+    "noKids": "Add your kids in Kids to see their progress.",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "week": "Week of {{from}} to {{to}}",
+    "summary": "This week",
+    "tasks": "tasks done",
+    "vsLastWeek": "vs last week",
+    "earned": "earned",
+    "saved": "saved",
+    "learned": "What they learned",
+    "noTasks": "No approved tasks this week.",
+    "trend": "Last 8 weeks",
+    "trendTotal_one": "{{count}} task in 8 weeks",
+    "trendTotal_other": "{{count}} tasks in 8 weeks",
+    "wallet": "Wallet",
+    "movements": "Movements",
+    "noMovements": "No movements yet.",
+    "spendableAfter": "To spend:",
+    "savingsAfter": "Savings:",
+    "more": "Show more"
   }
 }

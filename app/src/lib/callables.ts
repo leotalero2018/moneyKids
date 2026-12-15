@@ -14,7 +14,7 @@ export interface Callables {
   createJoinCode: HttpsCallable<{ familyId: string; kidId: string }, { code: string }>;
   revokeKidAccess: HttpsCallable<{ familyId: string; kidId: string }, void>;
   approveInvoice: HttpsCallable<
-    { familyId: string; invoiceId: string },
+    { familyId: string; invoiceId: string; note?: string },
     { approvedAmount: number; netAmount: number }
   >;
   acceptCounterOffer: HttpsCallable<

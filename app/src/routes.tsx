@@ -10,7 +10,8 @@ import { Settings } from './screens/Settings.js';
 import { Activities } from './screens/Activities.js';
 import { Inbox } from './screens/Inbox.js';
 import { InvoiceDetail } from './screens/InvoiceDetail.js';
-import { Payouts } from './screens/Payouts.js';
+import { Navigate } from 'react-router-dom';
+import { Progress } from './screens/Progress.js';
 import { JoinParent } from './screens/JoinParent.js';
 
 export interface RouteDef { path: string; element: ReactElement }
@@ -20,7 +21,8 @@ export const PARENT_TABS: TabDef[] = [
   { to: '/inbox', labelKey: 'nav.inbox', icon: '📋', alsoActiveOn: ['/invoice/'] },
   { to: '/activities', labelKey: 'nav.activities', icon: '⭐' },
   { to: '/kids', labelKey: 'nav.kids', icon: '🧒' },
-  { to: '/payouts', labelKey: 'nav.payouts', icon: '💰' },
+  // the weekly report, with the wallet and payouts inside
+  { to: '/progress', labelKey: 'nav.progress', icon: '📈' },
   { to: '/settings', labelKey: 'nav.settings', icon: '⚙️' },
 ];
 
@@ -29,7 +31,9 @@ export const parentRoutes: RouteDef[] = [
   { path: 'invoice/:invoiceId', element: <InvoiceDetail /> },
   { path: 'activities', element: <Activities /> },
   { path: 'kids', element: <Kids /> },
-  { path: 'payouts', element: <Payouts /> },
+  { path: 'progress', element: <Progress /> },
+  // the old Pagos address lands on Progreso, where payouts now live
+  { path: 'payouts', element: <Navigate to="/progress" replace /> },
   { path: 'settings', element: <Settings /> },
   { path: 'join', element: <JoinParent /> },
 ];

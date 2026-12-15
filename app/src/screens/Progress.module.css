@@ -1,0 +1,52 @@
+.screen { padding: var(--s-4) var(--s-4) calc(var(--tap) + var(--s-6)); max-width: 46rem; }
+.screen h1 { color: var(--c-accent-deep); font-weight: 800; }
+.screen h2 { font-size: 1.05rem; color: var(--c-accent-deep); margin: 0 0 var(--s-3); }
+.muted { color: var(--c-ink-soft); font-size: var(--f-small); }
+.chips { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-3); }
+.chip {
+  display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap);
+  padding: 0 var(--s-4); border-radius: 999px; border: 2px solid transparent; cursor: pointer;
+  background: var(--c-surface); box-shadow: var(--shadow-press); font: inherit; font-weight: 700; color: var(--c-ink);
+}
+.chip[aria-pressed='true'] { border-color: var(--c-accent); color: var(--c-accent-deep); }
+.weekNav { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-3); }
+.navBtn {
+  width: var(--tap); height: var(--tap); border-radius: 50%; border: none; cursor: pointer;
+  background: var(--c-surface); box-shadow: var(--shadow-press); font-size: 1.5rem; color: var(--c-accent-deep);
+}
+.navBtn:disabled { opacity: 0.35; cursor: default; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
+.stat { display: flex; flex-direction: column; gap: 2px; font-size: var(--f-small); color: var(--c-ink-soft); }
+.statValue { font-size: 1.35rem; font-weight: 800; color: var(--c-ink); }
+.up { color: var(--c-money); font-weight: 700; }
+.down { color: var(--c-danger); font-weight: 700; }
+.flat { color: var(--c-ink-soft); }
+.pillars { list-style: none; padding: 0; margin: 0 0 var(--s-3); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-1) var(--s-3); }
+.tasks { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.tasks li { padding-top: var(--s-3); border-top: 1px solid var(--c-line); }
+.taskHead { display: flex; align-items: center; gap: var(--s-2); }
+.taskTitle { flex: 1; font-weight: 700; }
+.money, .plus { color: var(--c-money); font-weight: 800; }
+.minus { color: var(--c-danger); font-weight: 800; }
+.reason { display: block; margin-top: var(--s-1); color: var(--c-ink-soft); font-style: italic; }
+.bars { display: grid; grid-template-columns: repeat(8, 1fr); align-items: end; gap: var(--s-1); height: 7rem; }
+.barCol { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; }
+.bar { width: 70%; border-radius: 6px 6px 2px 2px; background: var(--c-line); }
+.barNow { background: var(--c-accent); }
+.barCount { font-size: 0.75rem; font-weight: 700; }
+.barLabel { font-size: 0.7rem; color: var(--c-ink-soft); }
+.walletTitle { margin-top: var(--s-5); }
+.ledger { list-style: none; padding: 0; margin: 0; }
+.ledger li {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 0 var(--s-2); align-items: baseline;
+  padding: var(--s-2) 0; border-bottom: 1px solid var(--c-line);
+}
+.entryType { font-weight: 600; }
+.after { grid-column: 2 / 4; font-size: var(--f-small); color: var(--c-ink-soft); text-align: right; }
+.balances { margin: var(--s-3) 0 0; padding-top: var(--s-3); border-top: 1px solid var(--c-line); }
+/* the payout form: one field per line, as on the old Pagos screen */
+.screen label { display: block; margin-top: var(--s-3); font-size: var(--f-small); color: var(--c-ink-soft); }
+.screen input, .screen select {
+  display: block; width: 100%; margin: var(--s-1) 0 var(--s-2); padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--c-input-border); border-radius: var(--radius); font: inherit; background: var(--c-surface);
+}

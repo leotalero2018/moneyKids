@@ -141,6 +141,7 @@ test('the whole invoice loop, on a phone-sized screen', async ({ page }) => {
     page.getByRole('region', { name: /nota de voz del niño/i })
       .getByRole('button', { name: /^escuchar$/i }),
   ).toBeVisible();
+  await page.getByLabel(/mensaje para el niño/i).fill('¡Lo contaste con mucho detalle!');
   await page.getByRole('button', { name: /^aprobar$/i }).click();
   // wait for the approval to come back before navigating: it is a callable
   // round trip, and a goto here tears the page down mid-call
@@ -161,12 +162,17 @@ test('the whole invoice loop, on a phone-sized screen', async ({ page }) => {
   await expect(page.getByTestId('savings')).toContainText('1.000');
 
   // --- parent: pay it out ---
-  await page.goto('/payouts');
+  // --- parent: the weekly report, then pay it out from the wallet ---
+  await page.goto('/payouts'); // the old address lands on Progreso
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(page.getByTestId('stat-tasks')).toContainText('1');
+  await expect(page.getByTestId('pillars')).toContainText('Ayudar');
+  await expect(page.getByText('¡Lo contaste con mucho detalle!')).toBeVisible();
   const payCard = page.getByRole('group', { name: /Mia/ });
   await payCard.getByLabel(/monto a pagar/i).fill('3500');
   await payCard.getByRole('button', { name: /registrar pago/i }).click();
-  // the ledger entry appearing is the parent-side proof the callable returned
-  await expect(payCard.getByText(/^Pago/)).toBeVisible();
+  // the wallet entry appearing is the parent-side proof the callable returned
+  await expect(page.getByTestId('wallet').getByText(/^Pago/)).toBeVisible();
   await page.goto('/kid');
   await expect(page.getByTestId('spendable')).toContainText('0');
 });

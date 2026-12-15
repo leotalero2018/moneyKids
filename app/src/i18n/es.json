@@ -6,7 +6,8 @@
     "payouts": "Pagos",
     "settings": "Ajustes",
     "pending_one": "{{count}} factura pendiente",
-    "pending_other": "{{count}} facturas pendientes"
+    "pending_other": "{{count}} facturas pendientes",
+    "progress": "Progreso"
   },
   "common": {
     "save": "Guardar",
@@ -174,7 +175,8 @@
       "returned": "La devolviste con un comentario",
       "countered": "Ofreciste otro monto",
       "approved": "Aprobada"
-    }
+    },
+    "noteHint": "Va con tu respuesta, también al aprobar: cuéntale qué hizo bien."
   },
   "payouts": {
     "title": "Pagos",
@@ -379,5 +381,29 @@
       "rocket": "Cohete",
       "star": "Estrella"
     }
+  },
+  "progress": {
+    "title": "Progreso",
+    "pickKid": "Elige un niño",
+    "noKids": "Agrega a tus hijos en Niños para ver su progreso.",
+    "prevWeek": "Semana anterior",
+    "nextWeek": "Semana siguiente",
+    "week": "Semana del {{from}} al {{to}}",
+    "summary": "Resumen de la semana",
+    "tasks": "tareas hechas",
+    "vsLastWeek": "vs semana pasada",
+    "earned": "ganó",
+    "saved": "ahorró",
+    "learned": "Lo que aprendió",
+    "noTasks": "Sin tareas aprobadas esta semana.",
+    "trend": "Últimas 8 semanas",
+    "trendTotal_one": "{{count}} tarea en 8 semanas",
+    "trendTotal_other": "{{count}} tareas en 8 semanas",
+    "wallet": "Billetera",
+    "movements": "Movimientos",
+    "noMovements": "Aún no hay movimientos.",
+    "spendableAfter": "Para gastar:",
+    "savingsAfter": "Ahorro:",
+    "more": "Ver más"
   }
 }

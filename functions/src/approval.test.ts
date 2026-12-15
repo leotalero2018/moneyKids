@@ -66,6 +66,29 @@ describe('approveInvoiceCore', () => {
     expect((await db.doc('families/fam1/kids/k1').get()).get('spendableBalance')).toBe(10000);
   });
 
+  it('keeps the parent\'s reason with the approval, trimmed, and when it happened', async () => {
+    await seedInvoice(false);
+    await approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1', note: '  ¡Muy bien!  ' });
+    const inv = await db.doc('families/fam1/invoices/inv1').get();
+    expect(inv.get('approvalNote')).toBe('¡Muy bien!');
+    expect(inv.get('approvedAt')).toBeTruthy();
+    const events = await db.collection('families/fam1/invoices/inv1/events').where('to', '==', 'approved').get();
+    expect(events.docs[0]!.get('note')).toBe('¡Muy bien!');
+  });
+
+  it('stores a blank reason as none, and approves without one as before', async () => {
+    await seedInvoice(false);
+    await approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1', note: '   ' });
+    expect((await db.doc('families/fam1/invoices/inv1').get()).get('approvalNote')).toBeNull();
+  });
+
+  it('rejects a reason over 500 characters, with no money moved', async () => {
+    await seedInvoice(false);
+    await expect(approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1', note: 'x'.repeat(501) }))
+      .rejects.toThrow();
+    expect((await db.doc('families/fam1/invoices/inv1').get()).get('status')).toBe('sent');
+  });
+
   it('double approval is impossible', async () => {
     await approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1' });
     await expect(approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1' }))
