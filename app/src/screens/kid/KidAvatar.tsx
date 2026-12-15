@@ -8,7 +8,7 @@ import { useKidSession } from '../../kid/KidSessionContext.js';
 import { AvatarPicker } from '../../components/AvatarPicker.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Spinner } from '../../components/Spinner.js';
-import type { AvatarId } from '../../lib/avatars.js';
+import type { AnyAvatarId } from '../../lib/avatars.js';
 import styles from './KidProfiles.module.css';
 
 /** "Choose your character": the one field a kid may write on their own doc. */
@@ -22,7 +22,7 @@ export function KidAvatar() {
 
   if (status !== 'ready' || !kid || !familyId || !kidId) return <div className={styles.screen}><Spinner /></div>;
 
-  async function pick(avatar: AvatarId) {
+  async function pick(avatar: AnyAvatarId) {
     setBusy(true);
     setError(false);
     try {
@@ -39,7 +39,7 @@ export function KidAvatar() {
     <div className={styles.screen}>
       <h1>{t('avatar.pick')}</h1>
       {error && <ErrorBanner message={t('common.error')} />}
-      <AvatarPicker value={kid.avatar} onPick={(id) => void pick(id)} disabled={busy} />
+      <AvatarPicker value={kid.avatar} steps={kid.mapSteps ?? 0} onPick={(id) => void pick(id)} disabled={busy} />
     </div>
   );
 }

@@ -355,6 +355,9 @@
     "addNeedsAdult": "To add another kid, a grown-up types their PIN."
   },
   "avatar": {
+    "special": "Map friends",
+    "locked_one": "{{name}}, locked: {{count}} more step",
+    "locked_other": "{{name}}, locked: {{count}} more steps",
     "pick": "Choose your character",
     "change": "Change my character",
     "names": {

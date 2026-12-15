@@ -6,3 +6,7 @@
   background: var(--c-surface); box-shadow: var(--shadow-press);
 }
 .choice[aria-pressed='true'] { border-color: var(--c-accent); background: var(--c-bg); }
+.special { margin-top: var(--s-5); }
+.locked { flex-direction: column; gap: var(--s-1); box-shadow: none; border: 3px dashed var(--c-line); cursor: default; }
+.locked .pic { font-size: 1.75rem; filter: grayscale(1); opacity: 0.55; }
+.left { font-size: 1rem; font-weight: 800; color: var(--c-ink-soft); white-space: nowrap; }

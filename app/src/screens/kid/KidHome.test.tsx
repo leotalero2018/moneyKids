@@ -93,6 +93,21 @@ function renderHome() {
 }
 
 describe('KidHome', () => {
+  it('an avatar earned on the map has a gold ring; a free one does not', async () => {
+    await signInTestKid(await seedAll(true));
+    const kid = {
+      name: 'Mia', birthYear: 2016, deductionsEnabled: true, spendableBalance: 7000, savingsBalance: 2000, mapSteps: 5,
+    };
+    await seedDoc(`families/${familyId}/kids/k1`, { ...kid, avatar: 'robot' });
+    renderHome();
+    const link = await screen.findByRole('link', { name: 'Cambiar mi personaje' });
+    expect(link).toHaveTextContent('🤖');
+    expect(link).toHaveClass('avatar-earned');
+    await seedDoc(`families/${familyId}/kids/k1`, { ...kid, avatar: 'trex' });
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Cambiar mi personaje' })).toHaveTextContent('🦖'));
+    expect(screen.getByRole('link', { name: 'Cambiar mi personaje' })).not.toHaveClass('avatar-earned');
+  });
+
   it('shows the spendable balance and, with deductions on, the savings one', async () => {
     await signInTestKid(await seedAll(true));
     renderHome();
