@@ -44,6 +44,10 @@ h1 { font-size: var(--f-title); }
 @keyframes spinner-bob { from { transform: translateY(0); } to { transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .spinner-pig { animation: none; } }
 
+/* an avatar earned on the map wears a gold ring on the kid's screens. Doubled
+   so it wins over the box-shadow of whichever screen draws the avatar */
+.avatar-earned.avatar-earned { box-shadow: 0 0 0 3px var(--c-coin), 0 0 0 5px var(--c-coin-rim); }
+
 .parent-help {
   display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap);
   padding: 0 var(--s-3); border-radius: 999px; background: var(--c-surface); box-shadow: var(--shadow-press);

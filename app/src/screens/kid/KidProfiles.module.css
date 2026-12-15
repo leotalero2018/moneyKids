@@ -18,6 +18,6 @@
   min-width: var(--tap); min-height: var(--tap); font-size: 2rem;
   background: none; border: none; cursor: pointer;
 }
-.avatarPic { font-size: 3.5rem; line-height: 1; }
+.avatarPic { font-size: 3.5rem; line-height: 1; border-radius: 50%; }
 /* the back control's 5-8 caption takes the text colour */
 .back { color: var(--c-ink); }

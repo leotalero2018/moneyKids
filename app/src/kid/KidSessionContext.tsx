@@ -16,6 +16,8 @@ export interface Kid {
   savingsBalance: number;
   /** an id from lib/avatars; the kid may choose it */
   avatar?: string | null;
+  /** approved activities so far, counted by the server; absent before the first */
+  mapSteps?: number;
   /** a parent switched the voice helper on for this kid */
   helperEnabled?: boolean;
 }

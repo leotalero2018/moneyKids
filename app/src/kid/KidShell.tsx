@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useKidSession } from './KidSessionContext.js';
-import { avatarEmoji } from '../lib/avatars.js';
+import { avatarEmoji, isSpecialAvatar } from '../lib/avatars.js';
 import { greetingName } from '../lib/kidName.js';
 import { JoinKid } from '../screens/kid/JoinKid.js';
 import { BottomTabs } from '../components/BottomTabs.js';
@@ -68,7 +68,7 @@ export function KidShell() {
           {/* who is using the app right now; tapping it is how you switch */}
           <Link to="/kid/profiles" className={ageMode === '5-8' ? `${styles.switch} ${styles.switchWords}` : styles.switch}
             aria-label={t('kidProfiles.switch')}>
-            <span aria-hidden="true" className={styles.me}>
+            <span aria-hidden="true" className={isSpecialAvatar(kid?.avatar) ? `${styles.me} avatar-earned` : styles.me}>
               {avatarEmoji(kid?.avatar) ?? greetingName(kid?.name ?? '').charAt(0)}
             </span>
             {/* 5-8: the words under the picture, the same the voice reads */}
