@@ -75,6 +75,13 @@ describe('what the parent reads', () => {
     await run(send);
     expect(firstMessage(send).body).toBe(`${'a'.repeat(79)}… · $ 5.000`);
   });
+
+  it('leaves out an amount it cannot write, rather than telling nobody', async () => {
+    await db.doc(INVOICE).update({ requestedAmount: 10.5 });
+    const send = sender();
+    expect(await run(send)).toEqual({ sent: 2, gone: 0 });
+    expect(firstMessage(send).body).toBe('Lee un libro');
+  });
 });
 
 describe('when it stays silent', () => {
@@ -213,6 +220,17 @@ describe('phones', () => {
     expect(tokens(send)).toEqual(['n10', 'n11', 'n12', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 't2']);
     expect((await device('p1', 'n2').get()).exists).toBe(false);
     expect((await device('p1', 'n3').get()).exists).toBe(true);
+  });
+
+  it('cleans up a runaway list of phones a part at a time', async () => {
+    const batch = db.batch();
+    for (let i = 1; i <= 60; i++) batch.set(device('p1', `n${i}`), phone(`n${i}`, i));
+    await batch.commit();
+    const send = sender();
+    await run(send);
+    expect(send).toHaveBeenCalledTimes(11); // p1's ten newest, and p2's
+    // 61 with d1: the 50 newest were read, 40 of them dropped
+    expect((await db.collection('families/fam1/members/p1/devices').count().get()).data().count).toBe(21);
   });
 
   // one phone, one device id: the first parent's token died when the second

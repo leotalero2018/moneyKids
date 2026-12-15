@@ -16,6 +16,7 @@ export class NotificationsUnfinishedError extends Error {
 }
 
 const MAX_PHONES = 10;
+const READ_PHONES = 50; // per parent and run, so a runaway list cannot slow a send
 const MAX_TITLE = 80;
 const LEASE_MS = 2 * 60_000; // longer than the function may run
 const GIVE_UP_MS = 60 * 60_000;
@@ -40,7 +41,7 @@ async function phonesOf(db: Firestore, familyId: string): Promise<Phone[]> {
   const members = await db.collection(`families/${familyId}/members`).get();
   const all: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   for (const member of members.docs) {
-    const devices = await member.ref.collection('devices').orderBy('updatedAt', 'desc').get();
+    const devices = await member.ref.collection('devices').orderBy('updatedAt', 'desc').limit(READ_PHONES).get();
     // the rules cannot count documents, so the cap is kept here
     await Promise.all(devices.docs.slice(MAX_PHONES).map((d) => d.ref.delete()));
     all.push(...devices.docs.slice(0, MAX_PHONES));
@@ -57,6 +58,15 @@ async function phonesOf(db: Firestore, familyId: string): Promise<Phone[]> {
   return phones;
 }
 
+/** Empty if it cannot be written: failing here would tell nobody, however often it is retried. */
+function amountText(minor: unknown, currency: unknown, locale: string): string {
+  try {
+    return formatMinor(minor as number, currency as string, locale);
+  } catch {
+    return '';
+  }
+}
+
 async function messageFor(
   db: Firestore, event: InvoiceEvent, invoice: FirebaseFirestore.DocumentData,
 ): Promise<PushMessage> {
@@ -69,7 +79,7 @@ async function messageFor(
   const isEs = family.get('language') !== 'en';
   const name = capitalize(String(kid.get('name') ?? '')) || (isEs ? 'Tu hijo' : 'Your kid');
   const what = activity?.get(isEs ? 'titleEs' : 'titleEn') ?? invoice.description ?? '';
-  const amount = formatMinor(invoice.requestedAmount, family.get('currency'), isEs ? 'es-CO' : 'en-US');
+  const amount = amountText(invoice.requestedAmount, family.get('currency'), isEs ? 'es-CO' : 'en-US');
   return {
     title: isEs ? `${name} te envió una factura` : `${name} sent you an invoice`,
     body: [shorten(String(what)), amount].filter(Boolean).join(' · '),

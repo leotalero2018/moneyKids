@@ -56,6 +56,9 @@ jobs:
           EOF
           npm run build:app
 
+      - name: Check the service worker loads the notification script
+        run: node scripts/check-sw.mjs
+
       - name: Build the functions bundle
         run: npm run build -w @money-kids/functions
 
@@ -78,9 +81,9 @@ jobs:
             --non-interactive \
             --force
 
-      # Four grants the app needs are not created by any deploy: public invoke
+      # Four things the app needs are not created by any deploy: public invoke
       # on the callables, token signing for kid sign-in, Storage rules reading
-      # Firestore, and sending notifications. The first three each went missing
+      # Firestore, and sending notifications (a grant and three APIs). The first three each went missing
       # once and broke production silently. Check them after every deploy, and fail loudly with the fix.
       - name: Check production IAM grants
         env:
