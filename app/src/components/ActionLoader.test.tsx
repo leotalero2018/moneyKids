@@ -97,23 +97,21 @@ describe('Button loading', () => {
     expect(btn).not.toHaveAttribute('aria-busy');
   });
 
-  it('a late settle from a timed-out tap does not end a newer tap', async () => {
+  it('stays disabled past the loader timeout until its own work settles', async () => {
     vi.useFakeTimers();
     try {
-      const first = deferred();
-      const second = deferred();
-      const runs = [first.promise, second.promise];
-      render(<Button onClick={() => runs.shift()}>Guardar</Button>);
-      const btn = screen.getByRole('button', { name: 'Guardar' });
+      const d = deferred();
+      let calls = 0;
+      render(<><ActionLoader /><Button onClick={() => { calls += 1; return d.promise; }}>Pagar</Button></>);
+      const btn = screen.getByRole('button', { name: 'Pagar' });
       act(() => { btn.click(); });
-      act(() => { vi.advanceTimersByTime(MAX_ACTION_MS); });
+      act(() => { vi.advanceTimersByTime(MAX_ACTION_MS + SHOW_DELAY_MS); });
+      expect(screen.queryByTestId('action-loader')).toBeNull(); // the global loader let go
+      expect(btn).toBeDisabled(); // the button did not
+      act(() => { btn.click(); });
+      expect(calls).toBe(1);
+      await act(async () => { d.resolve(); await d.promise; });
       expect(btn).not.toBeDisabled();
-      act(() => { btn.click(); });
-      expect(btn).toHaveAttribute('aria-busy', 'true');
-      await act(async () => { first.resolve(); await first.promise; });
-      expect(btn).toHaveAttribute('aria-busy', 'true');
-      await act(async () => { second.resolve(); await second.promise; });
-      expect(btn).not.toHaveAttribute('aria-busy');
     } finally {
       vi.useRealTimers();
     }

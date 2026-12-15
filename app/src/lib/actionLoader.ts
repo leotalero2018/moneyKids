@@ -21,9 +21,9 @@ let generation = 0;
 const timers = new Set<ReturnType<typeof setTimeout>>();
 
 /**
- * Only the app-wide loader times out. A screen's own `busy` flag (useBusy)
- * stays on until the work settles, so the payout and approval buttons that
- * read it never re-enable while their callable is in flight.
+ * Only the app-wide loader times out. A tapped Button and a screen's own
+ * `busy` flag (useBusy) stay on until the work settles, so no money button
+ * re-enables while its callable is in flight.
  */
 export function beginAction(): () => void {
   pending += 1;

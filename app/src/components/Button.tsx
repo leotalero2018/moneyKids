@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent } from 'react';
-import { MAX_ACTION_MS, trackAction } from '../lib/actionLoader.js';
+import { trackAction } from '../lib/actionLoader.js';
 import styles from './Button.module.css';
 
 type Variant = 'primary' | 'secondary' | 'danger';
@@ -17,7 +17,7 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 export function Button({ variant = 'primary', onClick, disabled, className, children, ...rest }: Props) {
   const [running, setRunning] = useState(false);
   const mounted = useRef(true);
-  // a late settle from an earlier, timed-out tap must not end a newer one
+  // only the latest tap's settle may clear the spinner
   const run = useRef(0);
   useEffect(() => {
     mounted.current = true; // StrictMode unmounts and remounts once in dev
@@ -29,14 +29,11 @@ export function Button({ variant = 'primary', onClick, disabled, className, chil
     if (!isThenable(result)) return;
     setRunning(true);
     const id = ++run.current;
-    // never latch: a direct Firestore write settles only on server ack, which
-    // offline may be minutes away. Screens that move money keep their own
-    // `busy` flag on until settle, so this timeout never re-enables those.
-    const release = () => { if (mounted.current && run.current === id) setRunning(false); };
-    const timer = setTimeout(release, MAX_ACTION_MS);
+    // The button stays disabled until its own work settles, with no timeout:
+    // re-enabling mid-callable would invite a second approve or payout. Only
+    // the app-wide loader lets go after MAX_ACTION_MS.
     void trackAction(Promise.resolve(result)).catch(() => {}).finally(() => {
-      clearTimeout(timer);
-      release();
+      if (mounted.current && run.current === id) setRunning(false);
     });
   }
 
