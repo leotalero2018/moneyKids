@@ -159,6 +159,10 @@ bundle, `shared` surviving tree-shaking, the callable export surface, and
 lockfile consistency) and fails rather than deploying something subtly wrong.
 `npm run build:deploy` is the strict variant used by the predeploy hook and CI.
 
+## Voice helper
+
+Going live with the "🐷 Ayúdame" voice helper needs a few steps outside CI (secret, IAM, spend limit, legal review, device check): see [`docs/voice-helper-production.md`](docs/voice-helper-production.md).
+
 ## Pig voice
 
 The pig's lines live in `app/src/voice/lines.json` (Spanish and English). The
