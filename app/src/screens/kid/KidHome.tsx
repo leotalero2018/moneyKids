@@ -18,20 +18,12 @@ import { Celebrate } from '../../components/Celebrate.js';
 import { useApprovalCelebration, type CelebrationInvoice } from '../../kid/useApprovalCelebration.js';
 import { Spinner } from '../../components/Spinner.js';
 import { formatMinor } from '@money-kids/shared';
-import { PILLARS, type Pillar } from '../../lib/catalog.js';
 import { coinPilesFor } from '../../lib/coinPiles.js';
 import { greetingName } from '../../lib/kidName.js';
 import { avatarEmoji, isSpecialAvatar } from '../../lib/avatars.js';
 import { useCurrencyAndLocale } from '../../components/useCurrency.js';
+import { offeredActivities, type OfferedActivity } from '../../lib/offered.js';
 import styles from './KidHome.module.css';
-
-interface Activity {
-  id: string;
-  titleEs: string; titleEn: string;
-  descriptionEs: string; descriptionEn: string;
-  suggestedPrice: number; category: Pillar;
-  repeatable: boolean; active: boolean; icon?: string | null;
-}
 
 export function KidHome() {
   const { t, i18n } = useTranslation();
@@ -43,7 +35,7 @@ export function KidHome() {
   const { say, replayCurrent } = useVoice();
   useNarration('home_welcome', { auto: ageMode === '5-8' });
 
-  const activities = useCollection<Activity>(
+  const activities = useCollection<OfferedActivity>(
     familyId
       ? query(collection(db, `families/${familyId}/activities`), where('active', '==', true))
       : null,
@@ -60,9 +52,6 @@ export function KidHome() {
       : null,
     { includeMetadataChanges: true }, // the celebration baseline must come from the server
   );
-  const usedOneTime = new Set(
-    mine.docs.filter((i) => i.status === 'approved' && i.activityId).map((i) => i.activityId!),
-  );
 
   const { pending, dismiss } = useApprovalCelebration({
     familyId: familyId ?? '', kidId: kidId ?? '', invoices: mine.docs, loading: mine.loading, fromCache: mine.fromCache,
@@ -76,12 +65,7 @@ export function KidHome() {
 
   if (status !== 'ready' || !kid) return <div className={styles.screen}><Spinner /></div>;
 
-  // grouped by pillar in the order the new-invoice screen shows them, then
-  // cheapest first, instead of whatever order Firestore returns
-  const pillarRank = (p: Pillar) => { const i = PILLARS.indexOf(p); return i < 0 ? PILLARS.length : i; };
-  const offered = activities.docs
-    .filter((activity) => activity.repeatable || !usedOneTime.has(activity.id))
-    .sort((x, y) => pillarRank(x.category) - pillarRank(y.category) || x.suggestedPrice - y.suggestedPrice);
+  const offered = offeredActivities(activities.docs, mine.docs);
   const greeting = t('kidHome.greeting', { name: greetingName(kid.name, locale) });
   // the kid's picture, which opens the chooser; a sparkle invites one if unset
   const avatar = avatarEmoji(kid.avatar);
@@ -97,7 +81,7 @@ export function KidHome() {
     </div>
   );
 
-  const title = (a: Activity) => (isEs ? a.titleEs : a.titleEn);
+  const title = (a: OfferedActivity) => (isEs ? a.titleEs : a.titleEn);
 
   if (ageMode === '5-8') {
     const currency = family?.currency ?? 'COP';
