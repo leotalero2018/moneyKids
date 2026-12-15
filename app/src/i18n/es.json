@@ -245,8 +245,27 @@
     "trouble": "No pudimos entrar. Pídele ayuda a un adulto.",
     "offline": "No hay internet. Inténtalo otra vez cuando haya conexión."
   },
+  "map": {
+    "title": "Mi camino",
+    "left_one": "Falta {{count}} paso para el cofre",
+    "left_other": "Faltan {{count}} pasos para el cofre",
+    "leftLevel_one": "Falta {{count}} paso para el nivel {{level}}",
+    "leftLevel_other": "Faltan {{count}} pasos para el nivel {{level}}",
+    "level": "Nivel {{level}}",
+    "step": "Paso {{n}}",
+    "stepDone": "Paso {{n}}, listo",
+    "waiting": "Esperando a un adulto",
+    "first": "¡Mira todo lo que ya ganaste!",
+    "welcome": "¡Este es tu camino! Cada actividad aprobada es un paso.",
+    "unlocked": "¡Tienes un nuevo amigo!",
+    "chest": "¡Abriste otro cofre!",
+    "chestLevel": "¡Subiste de nivel!",
+    "wear": "Ponérmelo",
+    "close": "Seguir"
+  },
   "kidNav": {
     "home": "Inicio",
+    "map": "Mapa",
     "new": "Nueva factura",
     "invoices": "Mis facturas"
   },
@@ -368,6 +387,9 @@
     "addNeedsAdult": "Para agregar otro niño, un adulto escribe su PIN."
   },
   "avatar": {
+    "special": "Amigos del mapa",
+    "locked_one": "{{name}}, bloqueado: falta {{count}} paso",
+    "locked_other": "{{name}}, bloqueado: faltan {{count}} pasos",
     "pick": "Elige tu personaje",
     "change": "Cambiar mi personaje",
     "names": {

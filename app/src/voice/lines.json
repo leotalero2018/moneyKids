@@ -554,5 +554,21 @@
   "h9": {
     "es": "novecientos",
     "en": "nine hundred"
+  },
+  "map_hop": {
+    "es": "¡Vas muy bien! Sigue por el camino.",
+    "en": "You are doing great! Keep going on the trail."
+  },
+  "map_chest_near": {
+    "es": "¡Ya casi llegas al cofre!",
+    "en": "You are almost at the chest!"
+  },
+  "map_unlock": {
+    "es": "¡Tienes un nuevo amigo!",
+    "en": "You have a new friend!"
+  },
+  "map_first": {
+    "es": "¡Mira todo lo que ya ganaste!",
+    "en": "Look at everything you already earned!"
   }
 }

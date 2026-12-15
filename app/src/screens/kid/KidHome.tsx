@@ -21,7 +21,7 @@ import { formatMinor } from '@money-kids/shared';
 import { PILLARS, type Pillar } from '../../lib/catalog.js';
 import { coinPilesFor } from '../../lib/coinPiles.js';
 import { greetingName } from '../../lib/kidName.js';
-import { avatarEmoji } from '../../lib/avatars.js';
+import { avatarEmoji, isSpecialAvatar } from '../../lib/avatars.js';
 import { useCurrencyAndLocale } from '../../components/useCurrency.js';
 import styles from './KidHome.module.css';
 
@@ -87,7 +87,9 @@ export function KidHome() {
   const avatar = avatarEmoji(kid.avatar);
   const heading = (
     <div className={styles.greetRow}>
-      <Link to="/kid/avatar" className={ageMode === '5-8' ? `${styles.avatar} ${styles.avatarWords}` : styles.avatar}
+      <Link to="/kid/avatar" className={[
+        styles.avatar, ageMode === '5-8' && styles.avatarWords, isSpecialAvatar(kid.avatar) && 'avatar-earned',
+      ].filter(Boolean).join(' ')}
         aria-label={avatar ? t('avatar.change') : t('avatar.pick')}>
         <PictureLabel picture={avatar ?? '✨'} label={avatar ? t('avatar.change') : t('avatar.pick')} />
       </Link>

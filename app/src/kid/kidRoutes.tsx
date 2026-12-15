@@ -6,6 +6,7 @@ import { InvoiceNegotiation } from '../screens/kid/InvoiceNegotiation.js';
 import { KidInvoices } from '../screens/kid/KidInvoices.js';
 import { KidProfiles } from '../screens/kid/KidProfiles.js';
 import { KidAvatar } from '../screens/kid/KidAvatar.js';
+import { KidMap } from '../screens/kid/KidMap.js';
 
 export interface RouteDef { path: string; element: ReactElement }
 
@@ -15,6 +16,7 @@ export interface RouteDef { path: string; element: ReactElement }
 export const KID_TABS: TabDef[] = [
   // exact: /kid is a prefix of every kid page
   { to: '/kid', labelKey: 'kidNav.home', icon: '🏠', end: true },
+  { to: '/kid/map', labelKey: 'kidNav.map', icon: '🗺️' },
   { to: '/kid/new', labelKey: 'kidNav.new', icon: '📷' },
   // an invoice is opened from this list, so its page belongs to this tab
   { to: '/kid/invoices', labelKey: 'kidNav.invoices', icon: '📋', alsoActiveOn: ['/kid/invoice/'] },
@@ -22,6 +24,7 @@ export const KID_TABS: TabDef[] = [
 
 export const kidRoutes: RouteDef[] = [
   { path: '', element: <KidHome /> },
+  { path: 'map', element: <KidMap /> },
   { path: 'new', element: <NewInvoice /> },
   { path: 'invoices', element: <KidInvoices /> },
   // no tab: reached from the history list

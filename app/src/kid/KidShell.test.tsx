@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { doc, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
@@ -52,6 +52,15 @@ describe('KidShell', () => {
   it('asks for a code when no kid is signed in', async () => {
     renderShell();
     await waitFor(() => expect(screen.getByLabelText(/código/i)).toBeInTheDocument());
+  });
+
+  it('has the map as the second tab', async () => {
+    await signInTestKid(await seedKid(2016));
+    renderShell();
+    const nav = await screen.findByRole('navigation');
+    expect(within(nav).getAllByRole('link').map((l) => l.getAttribute('aria-label')))
+      .toEqual(['Inicio', 'Mapa', 'Nueva factura', 'Mis facturas']);
+    expect(within(nav).getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', '/kid/map');
   });
 
   it('stamps the age mode on the document root so tokens can key off it', async () => {
