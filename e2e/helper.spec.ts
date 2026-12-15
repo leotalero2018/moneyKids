@@ -16,14 +16,22 @@ async function wipe(): Promise<void> {
   }
 }
 
+/** Reads the first activity id from the emulator, waiting until the write has
+ *  reached the server: the UI shows it from the local cache before the commit. */
 async function firstActivityId(): Promise<string> {
   const head = { Authorization: 'Bearer owner' };
-  const families = (await (await fetch(`${REST}/families`, { headers: head })).json())
-    .documents as { name: string }[];
-  const familyId = families[0]!.name.split('/').pop()!;
-  const acts = (await (await fetch(`${REST}/families/${familyId}/activities`, { headers: head }))
-    .json()).documents as { name: string }[];
-  return acts[0]!.name.split('/').pop()!;
+  let id: string | undefined;
+  await expect.poll(async () => {
+    const families = (await (await fetch(`${REST}/families`, { headers: head })).json())
+      .documents as { name: string }[] | undefined;
+    const familyId = families?.[0]?.name.split('/').pop();
+    if (!familyId) return undefined;
+    const acts = (await (await fetch(`${REST}/families/${familyId}/activities`, { headers: head }))
+      .json()).documents as { name: string }[] | undefined;
+    id = acts?.[0]?.name.split('/').pop();
+    return id;
+  }, { timeout: 15_000 }).toBeTruthy();
+  return id!;
 }
 
 test.beforeEach(async () => { await wipe(); });
