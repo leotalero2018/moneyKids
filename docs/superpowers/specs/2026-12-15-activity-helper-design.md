@@ -112,8 +112,8 @@ conversation where the helper sent the kid to an adult.
   America/Bogota), each reserving a full 5 minutes, so at most the 20 minutes a
   day promised in Cost. The check and the reservation happen in one
   transaction on `helperUsage/{kidId}_{day}`, so two phones cannot both take
-  the last slot. A failed start still uses a slot: no refund path a kid could
-  abuse.
+  the last slot. 4 is deliberately 4 including failed starts: no refund path a
+  kid could abuse.
 - Creates `families/{f}/helperSessions/{sessionId}` with `kidId, activityId,
   startedAt, endsBy (+5 min), turns: [], invoiceId: null` and mints an OpenAI
   Realtime ephemeral client secret whose session config fixes: the model (current

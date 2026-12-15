@@ -5,6 +5,7 @@ import {
 } from 'firebase/firestore';
 import { setupTestEnv, parentCtx, kidCtx, seed } from './helpers.js';
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { HELPER_LINK_WINDOW_HOURS } from '@money-kids/shared';
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await setupTestEnv(); });
@@ -38,7 +39,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'families/fam1/invoices/invK2'), invoice({ kidId: 'k2' }));
     await setDoc(doc(db, 'families/fam1/helperSessions/s2'), session({ kidId: 'k2' }));
     await setDoc(doc(db, 'families/fam1/helperSessions/sOld'), session({ endsBy: inMinutes(-10) }));
-    await setDoc(doc(db, 'families/fam1/helperSessions/sYesterday'), session({ startedAt: inMinutes(-25 * 60), endsBy: inMinutes(-25 * 60 + 5) }));
+    await setDoc(doc(db, 'families/fam1/helperSessions/sYesterday'), session({ startedAt: inMinutes(-(HELPER_LINK_WINDOW_HOURS * 60 + 5)), endsBy: inMinutes(-(HELPER_LINK_WINDOW_HOURS * 60)) }));
+    await setDoc(doc(db, 'families/fam1/helperSessions/sAlmostADay'), session({ startedAt: inMinutes(-(HELPER_LINK_WINDOW_HOURS * 60 - 5)), endsBy: inMinutes(-(HELPER_LINK_WINDOW_HOURS * 60 - 10)) }));
     await setDoc(doc(db, 'families/fam1/invoices/inv1'), invoice());
     await setDoc(doc(db, 'families/fam1/invoices/inv2'), invoice());
     await setDoc(doc(db, 'families/fam1/invoices/invSib'), invoice({ kidId: 'k2' }));
@@ -119,8 +121,10 @@ describe('helper sessions', () => {
     await assertSucceeds(updateDoc(doc(kdb, 'families/fam1/helperSessions/s1'), { invoiceId: 'inv1' }));
   });
 
-  it('kid cannot link a conversation that started more than 24 hours ago', async () => {
+  // both sides come from the shared constant, so the rules' own 24 cannot drift from it
+  it('kid links a conversation from inside the link window, not one from before it', async () => {
     const kdb = kidCtx(env, 'fam1', 'k1').firestore();
+    await assertSucceeds(updateDoc(doc(kdb, 'families/fam1/helperSessions/sAlmostADay'), { invoiceId: 'inv1' }));
     await assertFails(updateDoc(doc(kdb, 'families/fam1/helperSessions/sYesterday'), { invoiceId: 'inv1' }));
   });
 
