@@ -1,5 +1,10 @@
 const CALLS_URL = 'https://api.openai.com/v1/realtime/calls';
 const FAKE_EVENT_GAP_MS = 50;
+/** Mobile ICE often recovers from 'disconnected' on its own; give it this long. */
+const DISCONNECT_GRACE_MS = 5000;
+
+/** The e2e fake exists only in dev and emulator builds; a production build never honours it. */
+const fakeAllowed = (): boolean => import.meta.env.DEV || !!import.meta.env.VITE_USE_EMULATORS;
 
 export interface HelperConnection {
   close(): void;
@@ -46,7 +51,7 @@ function connectFake(events: unknown[], opts: ConnectHelperOptions): HelperConne
 }
 
 export async function connectHelper(opts: ConnectHelperOptions): Promise<HelperConnection> {
-  const fake = (window as unknown as FakeWindow).__MK_FAKE_REALTIME__;
+  const fake = fakeAllowed() ? (window as unknown as FakeWindow).__MK_FAKE_REALTIME__ : undefined;
   if (Array.isArray(fake)) return connectFake(fake, opts);
 
   let stream: MediaStream | null = null;
@@ -82,9 +87,11 @@ export async function connectHelper(opts: ConnectHelperOptions): Promise<HelperC
       if (dc.readyState === 'open') dc.send(JSON.stringify(msg));
     };
 
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
     const finish = (reason: 'ended' | 'error') => {
       if (closed) return;
       closed = true;
+      clearTimeout(graceTimer);
       teardown();
       opts.onClose(reason);
     };
@@ -102,7 +109,14 @@ export async function connectHelper(opts: ConnectHelperOptions): Promise<HelperC
     };
     dc.onclose = () => finish('error');
     peer.onconnectionstatechange = () => {
-      if (peer.connectionState === 'failed' || peer.connectionState === 'disconnected') finish('error');
+      clearTimeout(graceTimer);
+      if (peer.connectionState === 'failed') finish('error');
+      else if (peer.connectionState === 'disconnected') {
+        // a blip costs the kid one of the day's sessions, so wait for it to come back
+        graceTimer = setTimeout(() => {
+          if (peer.connectionState !== 'connected') finish('error');
+        }, DISCONNECT_GRACE_MS);
+      }
     };
 
     const offer = await peer.createOffer();
