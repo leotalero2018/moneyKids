@@ -10,9 +10,11 @@ import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { READ_FIRST_OFF } from '../../voice/ReadFirst.js';
 import styles from './NewInvoice.module.css';
 
-export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
+export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange, onBusyChange }: {
   familyId: string; kidId: string; invoiceId: string;
   onCountChange?: (count: number) => void;
+  /** an upload or removal in flight: the invoice must not be deleted under it */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useTranslation();
   const fb = useFirebase();
@@ -21,6 +23,8 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useBusy();
   const [urls, setUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
   const paths = invoice.data?.photoPaths ?? [];
   const key = paths.join('|');

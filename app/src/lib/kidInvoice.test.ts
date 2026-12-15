@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   collection, doc, getDocFromServer, getDocsFromServer, query, where, writeBatch,
 } from 'firebase/firestore';
@@ -9,6 +9,20 @@ import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '..
 import { createDraft, updateDraft, deleteDraft, sendInvoice, takeBackInvoice, deleteInvoice } from './kidInvoice.js';
 import { arrayUnion, updateDoc } from 'firebase/firestore';
 import type { InvoiceDoc } from './invoiceActions.js';
+import { deleteObject } from 'firebase/storage';
+
+// Storage cannot run under jsdom: deletes are simulated per path. A path with
+// "missing" is already gone; one with "flaky" fails for a real reason.
+vi.mock('firebase/storage', async (orig) => {
+  const actual = await orig<typeof import('firebase/storage')>();
+  return {
+    ...actual,
+    deleteObject: vi.fn(async (r: { fullPath: string }) => {
+      if (r.fullPath.includes('missing')) throw Object.assign(new Error('gone'), { code: 'storage/object-not-found' });
+      if (r.fullPath.includes('flaky')) throw Object.assign(new Error('net'), { code: 'storage/retry-limit-exceeded' });
+    }),
+  };
+});
 
 const familyId = 'famDraft';
 
@@ -325,6 +339,50 @@ describe('deleteInvoice', () => {
     await deleteInvoice(kidFb, { familyId, invoice: await load(id) });
     const mine = query(collection(kidFb.db, `families/${familyId}/invoices`), where('kidId', '==', 'k1'));
     expect((await getDocsFromServer(mine)).docs.map((d) => d.id)).not.toContain(id);
+  });
+
+  it('deletes every listed file before the documents', async () => {
+    const kidFb = kidBundle();
+    const { id, written } = createDraft(kidFb, {
+      familyId, kidId: 'k1', activityId: null, description: 'x', requestedAmount: 100,
+    });
+    await written;
+    const base = `families/${familyId}/kids/k1/invoices/${id}`;
+    await updateDoc(doc(kidFb.db, `families/${familyId}/invoices/${id}`), {
+      photoPaths: arrayUnion(`${base}/p1.jpg`), voicePath: `${base}/voice.webm`,
+    });
+    vi.mocked(deleteObject).mockClear();
+    await deleteInvoice(kidFb, { familyId, invoice: await load(id) });
+    const deleted = vi.mocked(deleteObject).mock.calls.map(([r]) => (r as { fullPath: string }).fullPath);
+    expect(deleted.sort()).toEqual([`${base}/p1.jpg`, `${base}/voice.webm`]);
+  });
+
+  it('keeps the invoice (as a draft) when a file cannot be deleted, so Borrar can be retried', async () => {
+    const kidFb = kidBundle();
+    const { id, written } = createDraft(kidFb, {
+      familyId, kidId: 'k1', activityId: null, description: 'x', requestedAmount: 100,
+    });
+    await written;
+    await updateDoc(doc(kidFb.db, `families/${familyId}/invoices/${id}`), {
+      photoPaths: arrayUnion(`families/${familyId}/kids/k1/invoices/${id}/flaky.jpg`),
+    });
+    await sendInvoice(kidFb, { familyId, invoice: await load(id) });
+    await expect(deleteInvoice(kidFb, { familyId, invoice: await load(id) })).rejects.toThrow();
+    expect((await load(id)).status).toBe('draft');
+  });
+
+  it('reads the invoice fresh, so history added on another device is deleted too', async () => {
+    const kidFb = kidBundle();
+    const { id, written } = createDraft(kidFb, {
+      familyId, kidId: 'k1', activityId: null, description: 'x', requestedAmount: 100,
+    });
+    await written;
+    const stale = await load(id); // eventCount 0
+    await sendInvoice(kidFb, { familyId, invoice: await load(id) });
+    await takeBackInvoice(kidFb, { familyId, invoice: await load(id) }); // eventCount 2
+    await deleteInvoice(kidFb, { familyId, invoice: stale });
+    const events = await getDocsFromServer(collection(parentFb.db, `families/${familyId}/invoices/${id}/events`));
+    expect(events.size).toBe(0);
   });
 
   it('leaves an invoice the parent answered alone', async () => {
