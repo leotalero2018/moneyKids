@@ -14,7 +14,7 @@ describe('Guide', () => {
     expect(screen.getByTestId('guide-loop')).toHaveAttribute('open');
     expect(screen.getByTestId('guide-safety')).not.toHaveAttribute('open');
     const tabs = screen.getByTestId('guide-screens');
-    for (const tab of ['Facturas', 'Actividades', 'Niños', 'Pagos', 'Ajustes']) expect(tabs).toHaveTextContent(tab);
+    for (const tab of ['Facturas', 'Actividades', 'Niños', 'Progreso', 'Ajustes']) expect(tabs).toHaveTextContent(tab);
   });
 
   it('says the same things in both languages', () => {
