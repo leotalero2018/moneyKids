@@ -1,0 +1,131 @@
+const CALLS_URL = 'https://api.openai.com/v1/realtime/calls';
+const FAKE_EVENT_GAP_MS = 50;
+
+export interface HelperConnection {
+  close(): void;
+  acknowledgeTool(callId: string): void;
+}
+
+export interface ConnectHelperOptions {
+  clientSecret: string;
+  onEvent(e: unknown): void;
+  onClose(reason: 'ended' | 'error'): void;
+}
+
+interface FakeWindow {
+  __MK_FAKE_REALTIME__?: unknown;
+  __MK_FAKE_REALTIME_ACKS__?: string[];
+}
+
+export function helperSupported(): boolean {
+  return typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+}
+
+function connectFake(events: unknown[], opts: ConnectHelperOptions): HelperConnection {
+  const w = window as unknown as FakeWindow;
+  let closed = false;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  events.forEach((event, i) => {
+    timers.push(
+      setTimeout(() => {
+        if (!closed) opts.onEvent(event);
+      }, (i + 1) * FAKE_EVENT_GAP_MS),
+    );
+  });
+  return {
+    close() {
+      if (closed) return;
+      closed = true;
+      timers.forEach(clearTimeout);
+      opts.onClose('ended');
+    },
+    acknowledgeTool(callId) {
+      (w.__MK_FAKE_REALTIME_ACKS__ ??= []).push(callId);
+    },
+  };
+}
+
+export async function connectHelper(opts: ConnectHelperOptions): Promise<HelperConnection> {
+  const fake = (window as unknown as FakeWindow).__MK_FAKE_REALTIME__;
+  if (Array.isArray(fake)) return connectFake(fake, opts);
+
+  let stream: MediaStream | null = null;
+  let pc: RTCPeerConnection | null = null;
+  let closed = false;
+  let audioEl: HTMLAudioElement | null = null;
+
+  const teardown = () => {
+    stream?.getTracks().forEach((t) => t.stop());
+    pc?.close();
+    if (audioEl) audioEl.srcObject = null;
+  };
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const peer = new RTCPeerConnection();
+    pc = peer;
+
+    const audio = document.createElement('audio');
+    audio.autoplay = true;
+    audioEl = audio;
+    peer.ontrack = (e) => {
+      audio.srcObject = e.streams[0] ?? null;
+    };
+    stream.getTracks().forEach((t) => peer.addTrack(t, stream as MediaStream));
+
+    const dc = peer.createDataChannel('oai-events');
+    const send = (msg: unknown) => {
+      if (dc.readyState === 'open') dc.send(JSON.stringify(msg));
+    };
+
+    const finish = (reason: 'ended' | 'error') => {
+      if (closed) return;
+      closed = true;
+      teardown();
+      opts.onClose(reason);
+    };
+
+    dc.onopen = () => send({ type: 'response.create' });
+    dc.onmessage = (m) => {
+      if (closed) return;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(String(m.data));
+      } catch {
+        return;
+      }
+      opts.onEvent(parsed);
+    };
+    dc.onclose = () => finish('error');
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === 'failed' || peer.connectionState === 'disconnected') finish('error');
+    };
+
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    const res = await fetch(CALLS_URL, {
+      method: 'POST',
+      body: offer.sdp,
+      headers: { Authorization: `Bearer ${opts.clientSecret}`, 'Content-Type': 'application/sdp' },
+    });
+    if (!res.ok) throw new Error(`Realtime connection failed (${res.status})`);
+    await peer.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+
+    return {
+      close() {
+        finish('ended');
+      },
+      acknowledgeTool(callId) {
+        send({
+          type: 'conversation.item.create',
+          item: { type: 'function_call_output', call_id: callId, output: JSON.stringify({ ok: true }) },
+        });
+        send({ type: 'response.create' });
+      },
+    };
+  } catch (err) {
+    closed = true;
+    teardown();
+    throw err;
+  }
+}
