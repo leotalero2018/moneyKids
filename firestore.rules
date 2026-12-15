@@ -94,10 +94,13 @@ service cloud.firestore {
           return !request.resource.data.keys().hasAny(['avatar'])
             || request.resource.data.avatar == null
             || request.resource.data.avatar in ['trex', 'dino', 'dragon', 'unicorn', 'lion', 'tiger', 'panda', 'koala', 'fox', 'cat', 'dog', 'bunny', 'frog', 'monkey', 'penguin', 'owl', 'octopus', 'butterfly', 'shark', 'turtle', 'hero', 'fairy', 'mermaid', 'wizard', 'ninja', 'princess', 'prince', 'astronaut', 'rocket', 'star']
-            // earned on the map. On create there is no stored kid, so this
-            // branch denies: nobody starts with one
-            || (request.resource.data.avatar in specialAvatarSteps()
-                && resource.data.get('mapSteps', 0) >= specialAvatarSteps()[request.resource.data.avatar]);
+            // earned on the map; nobody starts with one, so never on create. The
+            // one already worn is not checked again, or too few steps would
+            // block every other edit of that kid
+            || (resource != null
+                && request.resource.data.avatar in specialAvatarSteps()
+                && (request.resource.data.avatar == resource.data.get('avatar', null)
+                  || resource.data.get('mapSteps', 0) >= specialAvatarSteps()[request.resource.data.avatar]));
         }
         allow get, list: if isFamilyParent() || (isFamilyKid() && kidId == authKidId());
         allow create: if isFamilyParent()
