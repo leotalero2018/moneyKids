@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusy } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -20,7 +21,7 @@ export function CreateFamily() {
   const [language, setLanguage] = useState<Language>((i18n.language as Language) ?? 'es');
   const [currency, setCurrency] = useState<string>('COP');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   async function create() {
     if (name.trim() === '') {

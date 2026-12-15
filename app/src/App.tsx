@@ -15,6 +15,7 @@ import { KidSessionProvider } from './kid/KidSessionContext.js';
 import { KidShell } from './kid/KidShell.js';
 import { Logo } from './components/Logo.js';
 import { VoiceProvider } from './voice/VoiceContext.js';
+import { ActionLoader } from './components/ActionLoader.js';
 
 /**
  * The signed-in shell is its OWN component, not a branch inside Shell.
@@ -88,6 +89,7 @@ export function App() {
   return (
     <BrowserRouter>
       <VoiceProvider>
+        <ActionLoader />
         <Routes>
           {/* the kid app has its own session and its own Firebase instance, and
               a kid device has no parent session at all — so it sits OUTSIDE the

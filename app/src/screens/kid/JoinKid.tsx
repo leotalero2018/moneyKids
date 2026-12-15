@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { signInWithCustomToken } from 'firebase/auth';
 import { kidBundle, kidBundleFor, switchKidBundle } from '../../firebase.js';
@@ -25,7 +26,7 @@ export function JoinKid({ adding = false, onDone }: { adding?: boolean; onDone?:
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const others = adding ? [] : listKidProfiles().filter((p) => p.appName !== kidBundle().app.name);
 
   async function joinActive() {

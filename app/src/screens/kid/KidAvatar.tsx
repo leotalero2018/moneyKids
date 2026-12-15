@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -16,7 +17,7 @@ export function KidAvatar() {
   const { db } = useFirebase();
   const navigate = useNavigate();
   const { familyId, kidId, kid, status } = useKidSession();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const [error, setError] = useState(false);
 
   if (status !== 'ready' || !kid || !familyId || !kidId) return <div className={styles.screen}><Spinner /></div>;

@@ -20,3 +20,14 @@
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }
 }
+.busy { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); }
+.busy:disabled { opacity: 0.8; cursor: progress; }
+.spinner {
+  width: 1em; height: 1em; flex: none; border-radius: 50%;
+  border: 2.5px solid currentColor; border-right-color: transparent;
+  animation: button-spin 0.7s linear infinite;
+}
+@keyframes button-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 2s; }
+}

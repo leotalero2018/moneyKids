@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusy } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { callables } from '../lib/callables.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
@@ -11,7 +12,7 @@ export function JoinParent() {
   const fb = useFirebase();
   const [code, setCode] = useState('');
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   async function join() {
     setBusy(true);

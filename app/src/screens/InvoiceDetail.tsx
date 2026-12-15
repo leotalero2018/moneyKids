@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useBusy } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { collection, orderBy, query, type Timestamp } from 'firebase/firestore';
@@ -53,12 +54,12 @@ export function InvoiceDetail() {
   const [note, setNote] = useState('');
   const [counterText, setCounterText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   // the reply recording lives in memory until the transition succeeds, and
   // stays there if its upload then fails so retry needs no re-recording
   const [reply, setReply] = useState<Blob | null>(null);
   const [replyFailed, setReplyFailed] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useBusy();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -205,7 +206,7 @@ export function InvoiceDetail() {
       {replyFailed && reply && (
         <>
           <ErrorBanner message={t('review.voiceReplyFailed')} />
-          <Button disabled={uploading} onClick={() => void uploadReply(reply, data.kidId, data.id, data.eventCount, data.parentVoicePath)}>
+          <Button disabled={uploading} onClick={() => uploadReply(reply, data.kidId, data.id, data.eventCount, data.parentVoicePath)}>
             {t('review.voiceReplyRetry')}
           </Button>
         </>

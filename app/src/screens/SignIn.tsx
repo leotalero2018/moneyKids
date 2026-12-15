@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusy } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -16,7 +17,7 @@ export function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   async function run(kind: SignInAction, action: () => Promise<unknown>) {
     setBusy(true);
