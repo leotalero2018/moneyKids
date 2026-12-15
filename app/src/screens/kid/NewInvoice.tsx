@@ -402,7 +402,7 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
                 invoice: { id: invoiceId, ...snap.data() } as InvoiceDoc,
               });
               void say('sent');
-              if (fromMap) navigate('/kid/map', { state: JUST_SENT });
+              if (fromMap) navigate('/kid/map', { state: JUST_SENT, replace: true });
               else navigate('/kid/invoices');
             })}
           >

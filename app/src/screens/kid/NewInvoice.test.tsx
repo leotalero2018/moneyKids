@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   collection, doc, getDocsFromServer, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
@@ -455,10 +455,16 @@ describe('InvoicePhotos', () => {
 describe('started from the map', () => {
   function Where() {
     const { pathname, state } = useLocation();
-    return <p data-testid="where">{`${pathname} ${JSON.stringify(state)}`}</p>;
+    const navigate = useNavigate();
+    return (
+      <>
+        <p data-testid="where">{`${pathname} ${JSON.stringify(state)}`}</p>
+        <button type="button" onClick={() => navigate(-1)}>atrás</button>
+      </>
+    );
   }
   const renderFromMap = (search: string) => render(
-    <MemoryRouter initialEntries={[`/kid/new${search}`]}>
+    <MemoryRouter initialEntries={['/before', `/kid/new${search}`]} initialIndex={1}>
       <KidSessionProvider>
         <Routes>
           <Route path="/kid/new" element={<NewInvoice />} />
@@ -477,6 +483,9 @@ describe('started from the map', () => {
     await waitForServerDraft();
     await userEvent.click(await screen.findByRole('button', { name: /enviar/i }));
     expect(await screen.findByTestId('where', {}, { timeout: 5000 })).toHaveTextContent('/kid/map {"justSent":true}');
+    // the phone's back button must not reopen the form of what was just sent
+    await userEvent.click(screen.getByRole('button', { name: 'atrás' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/before null');
   });
 
   it('started anywhere else, sending still goes to the list', async () => {

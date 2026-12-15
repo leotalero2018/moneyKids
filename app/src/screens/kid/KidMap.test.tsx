@@ -10,12 +10,19 @@ import { initI18n } from '../../i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../../test/emulator.js';
 import { KidSessionProvider } from '../../kid/KidSessionContext.js';
 import { VoiceProvider, type VoicePlayer } from '../../voice/VoiceContext.js';
+import { useCollection } from '../../hooks/useCollection.js';
 import { KidMap } from './KidMap.js';
 
 // the real updateDoc, replaceable for one call: an offline save never settles
 vi.mock('firebase/firestore', async (original) => {
   const real = await original<typeof import('firebase/firestore')>();
   return { ...real, updateDoc: vi.fn(real.updateDoc) };
+});
+
+// the real hook, replaceable for one test: a read that failed for good
+vi.mock('../../hooks/useCollection.js', async (original) => {
+  const real = await original<typeof import('../../hooks/useCollection.js')>();
+  return { ...real, useCollection: vi.fn(real.useCollection) };
 });
 
 const familyId = 'famMap';
@@ -325,6 +332,21 @@ describe('choosing a path on the map', () => {
     expect(all[0]).toHaveTextContent('📷');
     expect(all[0]).toHaveTextContent('Hice otra cosa');
     expect(all[0]).toHaveAttribute('href', '/kid/new?from=map');
+  });
+
+  it('when the activities cannot be read, says so instead of looking empty', async () => {
+    const real = vi.mocked(useCollection).getMockImplementation()!;
+    vi.mocked(useCollection).mockImplementation(((q: never, o: never) => (
+      JSON.stringify(q).includes('activities')
+        ? { docs: [], loading: false, error: new Error('denied'), fromCache: false }
+        : real(q, o))) as typeof useCollection);
+    try {
+      await openMap({ steps: 2, shown: 2 });
+      const card = screen.getByRole('heading', { name: 'Mi camino' }).parentElement!;
+      expect(await within(card).findByRole('alert')).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 300));
+      noFork();
+    } finally { vi.mocked(useCollection).mockImplementation(real); }
   });
 
   it('never flashes "something else" before the activities have loaded', async () => {

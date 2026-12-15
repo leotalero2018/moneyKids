@@ -50,7 +50,9 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
   const paths = useMemo(() => choosePaths(activities.docs, invoices.docs), [activities.docs, invoices.docs]);
   // the gap is there from the start, so nothing jumps when the paths appear
   const forkAfter = steps + 1;
-  const forking = loaded && !hopping && !party;
+  // a failed read is not "no activities": say so rather than offer too little
+  const failed = !!invoices.error || !!activities.error;
+  const forking = loaded && !failed && !hopping && !party;
   const [more, setMore] = useState(false);
   // an approval landing now takes over the screen; the list does not come back after it
   useEffect(() => { if (!forking) setMore(false); }, [forking]);
@@ -83,7 +85,7 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
               ? t('map.leftLevel', { count: left, level: levelAt(at + left) })
               : t('map.left', { count: left })}
           </p>
-          {error && <ErrorBanner />}
+          {(error || failed) && <ErrorBanner />}
         </div>
       </div>
       <TrailView
