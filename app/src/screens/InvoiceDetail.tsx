@@ -163,6 +163,8 @@ export function InvoiceDetail() {
       case 'returned': return t('review.events.returned');
       case 'countered': return t('review.events.countered');
       case 'approved': return t('review.events.approved');
+      // the kid took back an invoice sent by mistake
+      case 'draft': return t('review.events.draft', { name: kidName || t('kidProfiles.unnamed') });
       default: return event.to;
     }
   };

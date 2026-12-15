@@ -174,7 +174,8 @@
       "sent": "{{name}} la envió",
       "returned": "La devolviste con un comentario",
       "countered": "Ofreciste otro monto",
-      "approved": "Aprobada"
+      "approved": "Aprobada",
+      "draft": "{{name}} la retiró para corregirla"
     },
     "noteHint": "Va con tu respuesta, también al aprobar: cuéntale qué hizo bien."
   },
@@ -282,7 +283,13 @@
     "resend": "Enviar otra vez",
     "approved": "¡Aprobada!",
     "celebrate": "¡Bien hecho!",
-    "parentMessage": "Un mensaje de tu mamá o papá"
+    "parentMessage": "Un mensaje de tu mamá o papá",
+    "takeBackHint": "¿La enviaste sin querer? Puedes corregirla o borrarla.",
+    "takeBack": "Editar",
+    "delete": "Borrar",
+    "deleteConfirm": "¿Borrar esta factura?",
+    "deleteYes": "Sí, borrar",
+    "deleteNo": "No"
   },
   "kidInvoices": {
     "title": "Mis facturas",
