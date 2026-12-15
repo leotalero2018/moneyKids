@@ -138,6 +138,8 @@ export function KidInvoices() {
               {/* every invoice opens: to fix it, or to see the photos, voice and answer again */}
               <Link
                 to={`/kid/invoice/${invoice.id}`}
+                // heard, not read: say which invoice this opens, not just "Ver"
+                data-speak={`${t('kidInvoices.open')}: ${title}`}
                 className={UNSENT.includes(invoice.status) ? styles.open : styles.openQuiet}
               >
                 {t('kidInvoices.open')} <span aria-hidden="true">➡️</span>

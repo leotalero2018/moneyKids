@@ -72,7 +72,9 @@ describe('KidShell', () => {
   it('offers "Volver con un adulto" only when a parent is signed in on this phone', async () => {
     await signInTestKid(await seedKid(2016)); // seedKid signs the parent in too
     const { unmount } = renderShell();
-    expect(await screen.findByRole('button', { name: /volver con un adulto/i })).toBeInTheDocument();
+    const handBack = await screen.findByRole('button', { name: /volver con un adulto/i });
+    // an adult's step: it acts at once, never read first
+    expect(handBack.closest('[data-read-first="off"]')).not.toBeNull();
     unmount();
     // a kid-only phone: nobody to hand it back to
     await signOut(parentFb.auth);
@@ -92,6 +94,7 @@ describe('KidShell', () => {
     beforeEach(() => { fake = installFakeSpeech({ voices: [{ lang: 'es-CO', name: 'es' }] }); });
     afterEach(() => { uninstallFakeSpeech(); });
     const spoken = () => fake.spoken.map((x) => x.text);
+    const tap = (el: Element) => fireEvent.click(el, { detail: 1 });
 
     function Where() { return <p data-testid="where">{useLocation().pathname + useLocation().search}</p>; }
     function renderVoiced(path = '/kid') {
@@ -118,17 +121,17 @@ describe('KidShell', () => {
       await signInTestKid(await seedKid(2020));
       renderVoiced();
       const tab = await screen.findByRole('link', { name: 'Mis facturas' });
-      fireEvent.click(tab);
+      tap(tab);
       expect(spoken()).toEqual(['Mis facturas']);
       expect(screen.getByTestId('where')).toHaveTextContent(/^\/kid$/);
-      fireEvent.click(tab);
+      tap(tab);
       await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/kid/invoices'));
     });
 
     it('8-12 is unchanged', async () => {
       await signInTestKid(await seedKid(2016));
       renderVoiced();
-      fireEvent.click(await screen.findByRole('link', { name: 'Mis facturas' }));
+      tap(await screen.findByRole('link', { name: 'Mis facturas' }));
       await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/kid/invoices'));
       expect(spoken()).toEqual([]);
     });
@@ -137,7 +140,7 @@ describe('KidShell', () => {
       await signInTestKid(await seedKid(2020));
       renderVoiced();
       const mute = await screen.findByRole('button', { name: /silenciar/i });
-      fireEvent.click(mute);
+      tap(mute);
       expect(mute).toHaveAttribute('aria-pressed', 'true');
       expect(spoken()).toEqual([]);
     });
@@ -148,10 +151,10 @@ describe('KidShell', () => {
       await signInTestKid(code);
       renderVoiced();
       const option = await screen.findByRole('link', { name: 'Lee un libro y cuéntamelo' });
-      fireEvent.click(option);
+      tap(option);
       expect(spoken()).toEqual(['Lee un libro y cuéntamelo. Léelo con un adulto']);
       expect(screen.getByTestId('where')).toHaveTextContent(/^\/kid$/);
-      fireEvent.click(option);
+      tap(option);
       await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/kid/new?activity=act1'));
     });
 
@@ -161,10 +164,10 @@ describe('KidShell', () => {
       await signInTestKid(code);
       renderVoiced('/kid/new');
       const learn = await screen.findByRole('button', { name: /aprender/i });
-      fireEvent.click(learn);
+      tap(learn);
       expect(spoken()).toEqual(['Aprender']);
       expect(screen.queryByRole('link', { name: 'Lee un libro y cuéntamelo' })).toBeNull();
-      fireEvent.click(learn);
+      tap(learn);
       expect(await screen.findByRole('link', { name: 'Lee un libro y cuéntamelo' })).toBeInTheDocument();
     });
 
@@ -172,11 +175,11 @@ describe('KidShell', () => {
       await signInTestKid(await seedKid(2020));
       renderVoiced('/kid/new');
       const help = await screen.findByRole('button', { name: /ayudar/i });
-      fireEvent.click(help);
-      fireEvent.click(help);
+      tap(help);
+      tap(help);
       const pile = await screen.findByRole('button', { name: /2[.,]?000/ });
       fake.spoken.length = 0;
-      fireEvent.click(pile);
+      tap(pile);
       expect(pile).toHaveAttribute('aria-pressed', 'true');
       expect(spoken()).toEqual([]);
     });

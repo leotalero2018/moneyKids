@@ -9,7 +9,10 @@ export interface Spoken { text: string; lang: string; rate: number }
 export interface FakeSpeech {
   spoken: Spoken[];
   cancelCount: number;
+  resumeCount: number;
   setVoices(v: FakeVoice[]): void;
+  /** Fire the last utterance's error event, as a failing engine would. */
+  fail(error: string): void;
 }
 
 let installed: { prevSynth: unknown; prevUtter: unknown } | null = null;
@@ -21,19 +24,24 @@ export function installFakeSpeech(opts?: { voices?: FakeVoice[] }): FakeSpeech {
   const fake: FakeSpeech = {
     spoken: [],
     cancelCount: 0,
+    resumeCount: 0,
     setVoices(v) { voices = v; target.dispatchEvent(new Event('voiceschanged')); },
+    fail(error) { last?.onerror?.({ error }); },
   };
+  let last: { onerror?: ((e: { error: string }) => void) | null } | null = null;
   const synth = {
     getVoices: () => voices,
-    speak: (u: { text: string; lang: string; rate: number }) => {
+    speak: (u: { text: string; lang: string; rate: number; onerror?: ((e: { error: string }) => void) | null }) => {
+      last = u;
       fake.spoken.push({ text: u.text, lang: u.lang, rate: u.rate });
     },
+    resume: () => { fake.resumeCount++; },
     cancel: () => { fake.cancelCount++; },
     addEventListener: target.addEventListener.bind(target),
     removeEventListener: target.removeEventListener.bind(target),
   };
   class Utterance {
-    text: string; lang = ''; rate = 1; voice: unknown = null;
+    text: string; lang = ''; rate = 1; voice: unknown = null; onerror: ((e: { error: string }) => void) | null = null;
     constructor(text: string) { this.text = text; }
   }
   const w = window as unknown as Record<string, unknown>;

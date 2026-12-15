@@ -26,7 +26,7 @@ export function spokenText(el: Element): string {
  * steps aside and one tap chooses, as everywhere else.
  */
 export function ReadFirstZone({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  const { speak, canSpeak } = useVoice();
+  const { speak, canSpeak, stopSpeaking } = useVoice();
   const armed = useRef<Element | null>(null);
   const { pathname, search } = useLocation();
 
@@ -40,6 +40,9 @@ export function ReadFirstZone({ enabled, children }: { enabled: boolean; childre
 
   function onClickCapture(e: MouseEvent<HTMLDivElement>) {
     if (!enabled || !canSpeak) { disarm(); return; }
+    // keyboard, screen readers and el.click() report no taps (detail 0): they
+    // already know what they activate, so the click goes straight through
+    if (e.detail === 0) return;
     const target = e.target as Element | null;
     const control = target?.closest?.(CONTROL);
     if (!control || !e.currentTarget.contains(control)) return;
@@ -49,7 +52,8 @@ export function ReadFirstZone({ enabled, children }: { enabled: boolean; childre
     if (text === '') return;
 
     if (armed.current === control && control.isConnected) {
-      disarm(); // second tap: let it through
+      disarm(); // second tap: let it through, and stop reading over what comes next
+      stopSpeaking();
       return;
     }
     e.preventDefault();

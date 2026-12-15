@@ -56,3 +56,5 @@
   outline: 4px solid var(--c-accent);
   outline-offset: 3px;
 }
+/* 5-8 chooses with a second tap: stop iOS from reading two quick taps as zoom */
+:root[data-age-mode='5-8'] :is(a, button, [role='button']) { touch-action: manipulation; }

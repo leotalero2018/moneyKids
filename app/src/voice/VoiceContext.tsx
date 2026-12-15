@@ -25,6 +25,8 @@ export interface Voice {
   speak(text: string): void;
   /** False when muted, or the phone has no speech or no voice for the app language. */
   canSpeak: boolean;
+  /** Stop the phone's voice mid-sentence (the pig's clips are not touched). */
+  stopSpeaking(): void;
 }
 
 const MUTE_KEY = 'mk.voice.muted';
@@ -43,6 +45,7 @@ interface SynthLike {
   getVoices(): { lang: string }[];
   speak(u: unknown): void;
   cancel(): void;
+  resume?(): void;
   addEventListener?(type: string, fn: () => void): void;
   removeEventListener?(type: string, fn: () => void): void;
 }
@@ -60,6 +63,15 @@ function bestVoice<V extends { lang: string }>(voices: V[], lang: VoiceLang): V 
   let preferred = '';
   try { preferred = navigator.language.toLowerCase(); } catch { /* none */ }
   return matching.find((v) => v.lang.toLowerCase().replace('_', '-') === preferred) ?? matching[0];
+}
+
+/** Errors that mean this phone cannot speak; 'interrupted'/'canceled' are just us stopping it. */
+const FATAL_SPEECH_ERRORS = new Set([
+  'synthesis-failed', 'synthesis-unavailable', 'audio-hardware', 'network', 'language-unavailable', 'voice-unavailable',
+]);
+
+function cancelSpeech(): void {
+  try { synth()?.cancel(); } catch { /* ignore */ }
 }
 
 function toLang(language: string | undefined): VoiceLang {
@@ -138,6 +150,7 @@ export function createDefaultPlayer(
 const SILENT: Voice & { setCurrentLine(clip: string): () => void } = {
   say: async () => {}, muted: false, setMuted: () => {}, unlock: () => {},
   replayCurrent: () => {}, setCurrentLine: () => () => {}, speak: () => {}, canSpeak: false,
+  stopSpeaking: () => {},
 };
 
 type VoiceInternal = Voice & { setCurrentLine(clip: string): () => void };
@@ -186,11 +199,13 @@ export function VoiceProvider(
     return () => s.removeEventListener?.('voiceschanged', update);
   }, []);
   const voice = bestVoice(voices, lang);
-  const canSpeak = !muted && voice !== undefined;
+  // a voice that is listed but fails (offline data missing, no audio device)
+  // would cost every tap a second one for nothing: stop offering it
+  const [broken, setBroken] = useState(false);
+  const canSpeak = !muted && !broken && voice !== undefined;
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
 
-  const cancelSpeech = () => { try { synth()?.cancel(); } catch { /* ignore */ } };
 
   const speak = useCallback((text: string) => {
     try {
@@ -203,10 +218,14 @@ export function VoiceProvider(
         lang: string; rate: number; voice: unknown;
       } }).SpeechSynthesisUtterance;
       if (!Utterance) return;
-      const u = new Utterance(text);
+      const u = new Utterance(text) as InstanceType<typeof Utterance> & {
+        onerror: ((e: { error?: string }) => void) | null;
+      };
       u.lang = v.lang;
       u.voice = v;
       u.rate = 0.9;
+      u.onerror = (e) => { if (e.error && FATAL_SPEECH_ERRORS.has(e.error)) setBroken(true); };
+      s.resume?.(); // Chrome can leave the engine paused after the tab was hidden
       s.speak(u);
     } catch { /* voice is an extra; a screen must work silently */ }
   }, []);
@@ -267,9 +286,11 @@ export function VoiceProvider(
     return () => { if (currentLine.current === clip) currentLine.current = null; };
   }, []);
 
+  const stopSpeaking = useCallback(() => { cancelSpeech(); }, []);
+
   const value = useMemo<VoiceInternal>(
-    () => ({ say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak }),
-    [say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak]);
+    () => ({ say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking }),
+    [say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking]);
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
 }
 

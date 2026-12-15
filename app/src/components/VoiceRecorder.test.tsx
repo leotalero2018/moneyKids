@@ -143,4 +143,9 @@ describe('VoiceRecorder', () => {
     expect(screen.getByRole('button', { name: /micrófono no está disponible/i })).toBeDisabled();
     expect(say).not.toHaveBeenCalled();
   });
+
+  it('acts at once inside a read-first zone: record and stop are toggles, not choices', () => {
+    render(<VoiceRecorder onRecorded={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /grabar/i }).closest('[data-read-first="off"]')).not.toBeNull();
+  });
 });

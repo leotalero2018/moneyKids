@@ -32,3 +32,16 @@ describe('KidProfiles: adding a kid', () => {
     expect(await screen.findByLabelText(/código/i)).toBeInTheDocument();
   });
 });
+
+describe('KidProfiles: adult steps act at once', () => {
+  it('the PIN step and the code step are outside read-first', async () => {
+    await setPin('4321');
+    renderProfiles();
+    await userEvent.click(screen.getByRole('button', { name: /agregar otro niño/i }));
+    expect(screen.getByRole('button', { name: /^entrar$/i }).closest('[data-read-first="off"]')).not.toBeNull();
+    await userEvent.type(screen.getByLabelText(/escribe el pin/i), '4321');
+    await userEvent.click(screen.getByRole('button', { name: /^entrar$/i }));
+    const code = await screen.findByLabelText(/código/i);
+    expect(code.closest('[data-read-first="off"]')).not.toBeNull();
+  });
+});

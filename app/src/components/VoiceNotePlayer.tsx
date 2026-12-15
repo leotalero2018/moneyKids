@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDownloadURL, ref } from 'firebase/storage';
 import { useFirebase } from '../firebase/FirebaseContext.js';
+import { READ_FIRST_OFF } from '../voice/ReadFirst.js';
 import styles from './VoiceRecorder.module.css';
 
 const heardKey = (k: string) => `mk.heard.${k}`;
@@ -70,6 +71,8 @@ export function VoiceNotePlayer({ path, autoPlayKey }: { path: string; autoPlayK
     <button
       type="button" className={styles.big} aria-label={t('voice.play')}
       disabled={!url} onClick={toggle}
+      // play/pause is a toggle, not a choice: reading it would talk over the note
+      {...READ_FIRST_OFF}
       data-failed={failed ? 'true' : undefined}
     >{failed ? '⚠️' : playing ? '⏸' : '▶'}</button>
   );

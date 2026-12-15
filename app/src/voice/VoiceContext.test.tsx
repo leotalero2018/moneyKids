@@ -362,4 +362,30 @@ describe('speak (the phone voice)', () => {
     await act(async () => { await result.current.say('home_welcome'); });
     expect(fake.cancelCount).toBe(before + 1);
   });
+
+  it('a failed utterance turns speech off', () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.speak('x'));
+    act(() => fake.fail('synthesis-failed'));
+    expect(result.current.canSpeak).toBe(false);
+  });
+
+  it('an interrupted utterance keeps speech on', () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.speak('x'));
+    act(() => fake.fail('interrupted'));
+    expect(result.current.canSpeak).toBe(true);
+  });
+
+  it('speak resumes a paused engine', () => {
+    const fake = installFakeSpeech();
+    const { player } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.speak('x'));
+    expect(fake.resumeCount).toBe(1);
+  });
 });

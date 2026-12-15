@@ -91,7 +91,7 @@ export function KidShell() {
         {/* hands a shared phone back to the parent. On a kid-only phone no
             parent is signed in, so there is nothing to go back to: hidden */}
         {parentHere && (
-          <div className={styles.handBack}>
+          <div className={styles.handBack} {...READ_FIRST_OFF}>
             <ProfileSwitcher direction="to-parent" />
           </div>
         )}

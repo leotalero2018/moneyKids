@@ -45,13 +45,15 @@ function renderZone(children: ReactNode, { enabled = true, path = '/' } = {}) {
 }
 
 const spoken = () => fake.spoken.map((s) => s.text);
+// a finger tap: browsers report detail >= 1; keyboard and screen-reader clicks have 0
+const tap = (el: Element) => fireEvent.click(el, { detail: 1 });
 
 describe('ReadFirstZone', () => {
   it('first tap reads and does not choose', () => {
     const spy = vi.fn();
     renderZone(<button type="button" onClick={spy}>Mis facturas</button>);
     const b = screen.getByRole('button', { name: 'Mis facturas' });
-    fireEvent.click(b);
+    tap(b);
     expect(spy).not.toHaveBeenCalled();
     expect(spoken()).toEqual(['Mis facturas']);
     expect(b).toHaveAttribute('data-armed', 'true');
@@ -61,8 +63,8 @@ describe('ReadFirstZone', () => {
     const spy = vi.fn();
     renderZone(<button type="button" onClick={spy}>Mis facturas</button>);
     const b = screen.getByRole('button');
-    fireEvent.click(b);
-    fireEvent.click(b);
+    tap(b);
+    tap(b);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(b).not.toHaveAttribute('data-armed');
   });
@@ -73,8 +75,8 @@ describe('ReadFirstZone', () => {
       <button type="button" onClick={spy}>A</button>
       <button type="button" onClick={spy}>B</button>
     </>);
-    fireEvent.click(screen.getByText('A'));
-    fireEvent.click(screen.getByText('B'));
+    tap(screen.getByText('A'));
+    tap(screen.getByText('B'));
     expect(screen.getByText('B')).toHaveAttribute('data-armed', 'true');
     expect(screen.getByText('A')).not.toHaveAttribute('data-armed');
     expect(spoken()).toEqual(['A', 'B']);
@@ -83,28 +85,28 @@ describe('ReadFirstZone', () => {
 
   it('link navigates on the second tap', () => {
     renderZone(<Link to="/next">Ir</Link>);
-    fireEvent.click(screen.getByText('Ir'));
+    tap(screen.getByText('Ir'));
     expect(screen.queryByText('NEXT')).toBeNull();
-    fireEvent.click(screen.getByText('Ir'));
+    tap(screen.getByText('Ir'));
     expect(screen.getByText('NEXT')).toBeInTheDocument();
   });
 
   it('aria-label wins over text', () => {
     renderZone(<Link to="/next" aria-label="Lee un libro"><span aria-hidden="true">📚</span>$5.000</Link>);
-    fireEvent.click(screen.getByRole('link'));
+    tap(screen.getByRole('link'));
     expect(spoken()).toEqual(['Lee un libro']);
   });
 
   it('data-speak wins over aria-label', () => {
     renderZone(<Link to="/next" aria-label="Lee" data-speak="Lee. Con un adulto.">x</Link>);
-    fireEvent.click(screen.getByRole('link'));
+    tap(screen.getByRole('link'));
     expect(spoken()).toEqual(['Lee. Con un adulto.']);
   });
 
   it('opt-out acts at once', () => {
     const spy = vi.fn();
     renderZone(<span {...READ_FIRST_OFF}><button type="button" onClick={spy}>Silencio</button></span>);
-    fireEvent.click(screen.getByRole('button'));
+    tap(screen.getByRole('button'));
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spoken()).toEqual([]);
   });
@@ -112,7 +114,7 @@ describe('ReadFirstZone', () => {
   it('disabled when not enabled', () => {
     const spy = vi.fn();
     renderZone(<button type="button" onClick={spy}>A</button>, { enabled: false });
-    fireEvent.click(screen.getByRole('button'));
+    tap(screen.getByRole('button'));
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spoken()).toEqual([]);
   });
@@ -128,11 +130,11 @@ describe('ReadFirstZone', () => {
       <button type="button" onClick={spy}>A</button>
       <button type="button" onClick={spy}>B</button>
     </>);
-    fireEvent.click(screen.getByText('A'));
-    fireEvent.click(screen.getByText('mute'));
-    fireEvent.click(screen.getByText('A'));
+    tap(screen.getByText('A'));
+    tap(screen.getByText('mute'));
+    tap(screen.getByText('A'));
     expect(spy).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText('B'));
+    tap(screen.getByText('B'));
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
@@ -140,7 +142,7 @@ describe('ReadFirstZone', () => {
     const spy = vi.fn();
     renderZone(<button type="button" onClick={spy}><span aria-hidden="true">⬅️</span></button>);
     // the emoji is text content, but aria-hidden: nothing a voice should read
-    fireEvent.click(screen.getByRole('button'));
+    tap(screen.getByRole('button'));
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spoken()).toEqual([]);
   });
@@ -152,9 +154,9 @@ describe('ReadFirstZone', () => {
       return <span {...READ_FIRST_OFF}><button type="button" onClick={() => navigate('/other')}>go</button></span>;
     }
     renderZone(<><Go /><button type="button" onClick={spy}>A</button></>);
-    fireEvent.click(screen.getByText('A'));
-    fireEvent.click(screen.getByText('go'));
-    fireEvent.click(screen.getByText('A'));
+    tap(screen.getByText('A'));
+    tap(screen.getByText('go'));
+    tap(screen.getByText('A'));
     expect(spy).not.toHaveBeenCalled();
     expect(spoken()).toEqual(['A', 'A']);
   });
@@ -169,16 +171,32 @@ describe('ReadFirstZone', () => {
       </>;
     }
     renderZone(<Swap />);
-    fireEvent.click(screen.getByText('A'));
-    act(() => { fireEvent.click(screen.getByText('swap')); });
-    fireEvent.click(screen.getByText('A'));
+    tap(screen.getByText('A'));
+    act(() => { tap(screen.getByText('swap')); });
+    tap(screen.getByText('A'));
     expect(spy).not.toHaveBeenCalled();
     expect(spoken()).toEqual(['A', 'A']);
   });
 
   it('disabled button stays silent', () => {
     renderZone(<button type="button" disabled>A</button>);
-    fireEvent.click(screen.getByRole('button'));
+    tap(screen.getByRole('button'));
     expect(spoken()).toEqual([]);
+  });
+
+  it('keyboard or screen-reader activation chooses at once', () => {
+    const spy = vi.fn();
+    renderZone(<button type="button" onClick={spy}>A</button>);
+    fireEvent.click(screen.getByRole('button'), { detail: 0 });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spoken()).toEqual([]);
+  });
+
+  it('second tap stops the reading', () => {
+    renderZone(<button type="button" onClick={() => {}}>A</button>);
+    tap(screen.getByRole('button'));
+    const before = fake.cancelCount;
+    tap(screen.getByRole('button'));
+    expect(fake.cancelCount).toBe(before + 1);
   });
 });
