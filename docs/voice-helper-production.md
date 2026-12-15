@@ -10,7 +10,7 @@ These steps are run by a person, not by CI. The helper is off by default for eve
 | Model | `gpt-realtime-2.1-mini` |
 | Voice | `marin` |
 | `max_output_tokens` | 250 |
-| Sessions | 6 started per kid per day (day = America/Bogota), 5 minutes each, ends after 60 s of silence |
+| Sessions | 4 started per kid per day (day = America/Bogota), 5 minutes each (20 minutes a day), ends after 60 s of silence |
 | Secret | `OPENAI_API_KEY` (Functions runtime only; never in the app bundle, Firestore or logs) |
 
 No audio is stored. Only the text of each turn is saved (500 characters at most, 200 turns per session).
@@ -40,18 +40,19 @@ No audio is stored. Only the text of each turn is saved (500 characters at most,
      ```
      These are one-time: once the bindings exist, later deploys do not need to add them.
    - **`scripts/check-prod-iam.sh` does NOT check any of this.** Do not read a passing run as proof that the secret or these bindings are in place.
-5. **Kiwi legal review of the consent text** for children under 13 (COPPA and Colombian data protection law). The text is `helper.consent` in `app/src/i18n/es.json` and `en.json`. If the wording changes, bump `HELPER_CONSENT_VERSION` so every parent is asked again.
-6. **Manual check on real phones**, one Android and one iPhone:
+5. **Zero Data Retention for kids under 13. Not done yet.** OpenAI's under-18 API guidance says not to process personal data of children under 13 without ZDR in place. `/v1/realtime` is ZDR-eligible, but only OpenAI can enable it, after approving a request for the Money Kids OpenAI project. Until it is approved, a parent turning the helper on for a kid under 13 sends that kid's voice to OpenAI without ZDR. Parental consent does not replace this.
+6. **Kiwi legal review of the consent text** for children under 13 (COPPA and Colombian data protection law). The text is `helper.consent` in `app/src/i18n/es.json` and `en.json`. If the wording changes, bump `HELPER_CONSENT_VERSION` so every parent is asked again.
+7. **Manual check on real phones**, one Android and one iPhone:
    - talk to the helper and get an answer;
    - interrupt the helper while it is talking;
    - tap "Terminar";
    - the answer is not cut mid-sentence by the 250-token cap;
    - helper audio plays on iOS.
-7. **Cost per minute, for the PR description.** OpenAI's price list for `gpt-realtime-2.1-mini`, recorded at build time:
+8. **Cost per minute, for the PR description.** OpenAI's price list for `gpt-realtime-2.1-mini`, recorded at build time:
    - audio: $10 per 1M input tokens, $20 per 1M output tokens;
    - text: $0.60 per 1M input tokens, $2.40 per 1M output tokens.
 
-   Cost per minute is an estimate only. It depends on how many audio tokens a minute of talking turns into and on how much of the minute the helper speaks, which is capped by `max_output_tokens`. Work it out for a worst case of continuous talk for the full 5 minutes, then multiply by 6 sessions and the number of kids for a daily ceiling. Confirm all prices on OpenAI's price page before relying on them: they change.
+   Cost per minute is an estimate only. It depends on how many audio tokens a minute of talking turns into and on how much of the minute the helper speaks, which is capped by `max_output_tokens`. Work it out for a worst case of continuous talk for the full 5 minutes, then multiply by 4 sessions and the number of kids for a daily ceiling. Confirm all prices on OpenAI's price page before relying on them: they change.
 
 ## Rotating or turning it off
 

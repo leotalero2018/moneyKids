@@ -106,6 +106,17 @@ describe('linkHelperSessions', () => {
     expect(await get('sibling')).toBeNull();
   });
 
+  it('leaves an older conversation about the same activity unlinked', async () => {
+    await seedSession('recent');
+    await seedSession('lastWeek', { startedAt: new Date(Date.now() - 7 * 24 * 3600e3), endsBy: new Date(Date.now() - 7 * 24 * 3600e3 + 300e3) });
+    const invoiceId = await makeInvoice('a1');
+    expect(await linkHelperSessions(kidBundle(), { familyId, kidId: 'k1', activityId: 'a1', invoiceId })).toBe(1);
+    const get = async (s: string) =>
+      (await getDocFromServer(doc(parentFb.db, `families/${familyId}/helperSessions/${s}`))).get('invoiceId');
+    expect(await get('recent')).toBe(invoiceId);
+    expect(await get('lastWeek')).toBeNull();
+  });
+
   it('calling linkHelperSessions twice links each session once', async () => {
     await seedAll();
     const invoiceId = await makeInvoice('a1');

@@ -3,7 +3,7 @@ import {
   where, writeBatch, type DocumentData, type Firestore, type QueryDocumentSnapshot,
   type Timestamp,
 } from 'firebase/firestore';
-import { HELPER_MAX_TURN_CHARS, turnId } from '@money-kids/shared';
+import { HELPER_LINK_WINDOW_HOURS, HELPER_MAX_TURN_CHARS, turnId } from '@money-kids/shared';
 import type { FirebaseBundle } from '../firebase.js';
 
 export interface HelperSession {
@@ -68,11 +68,15 @@ export async function appendTurn(
 
 /**
  * Attaches the kid's not-yet-linked sessions of an activity to the invoice
- * just sent. The kidId filter is required: the rules only let a kid list
- * sessions with it.
+ * just sent: only those started in the last HELPER_LINK_WINDOW_HOURS, so an
+ * old conversation about a repeatable activity never lands on a later
+ * invoice. The rules enforce the same window. The kidId filter is required:
+ * the rules only let a kid list sessions with it. The window is applied here
+ * rather than in the query so no new composite index is needed; a kid's
+ * unlinked sessions for one activity are few.
  */
 export async function linkHelperSessions(fb: FirebaseBundle, args: {
-  familyId: string; kidId: string; activityId: string; invoiceId: string;
+  familyId: string; kidId: string; activityId: string; invoiceId: string; now?: Date;
 }): Promise<number> {
   const snap = await getDocs(query(
     sessions(fb.db, args.familyId),
@@ -80,11 +84,18 @@ export async function linkHelperSessions(fb: FirebaseBundle, args: {
     where('activityId', '==', args.activityId),
     where('invoiceId', '==', null),
   ));
-  if (snap.empty) return 0;
+  // a minute of slack under the rules' window, so a phone clock running a
+  // little fast never asks for a link the rules then refuse
+  const cutoff = (args.now ?? new Date()).getTime() - HELPER_LINK_WINDOW_HOURS * 3600e3 + 60e3;
+  const recent = snap.docs.filter((d) => {
+    const started = (d.get('startedAt') as Timestamp | null)?.toMillis();
+    return started !== undefined && started >= cutoff;
+  });
+  if (recent.length === 0) return 0;
   const batch = writeBatch(fb.db);
-  snap.docs.forEach((d) => batch.update(d.ref, { invoiceId: args.invoiceId }));
+  recent.forEach((d) => batch.update(d.ref, { invoiceId: args.invoiceId }));
   await batch.commit();
-  return snap.size;
+  return recent.length;
 }
 
 export const sessionsQuery = {

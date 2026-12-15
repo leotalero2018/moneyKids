@@ -38,6 +38,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'families/fam1/invoices/invK2'), invoice({ kidId: 'k2' }));
     await setDoc(doc(db, 'families/fam1/helperSessions/s2'), session({ kidId: 'k2' }));
     await setDoc(doc(db, 'families/fam1/helperSessions/sOld'), session({ endsBy: inMinutes(-10) }));
+    await setDoc(doc(db, 'families/fam1/helperSessions/sYesterday'), session({ startedAt: inMinutes(-25 * 60), endsBy: inMinutes(-25 * 60 + 5) }));
     await setDoc(doc(db, 'families/fam1/invoices/inv1'), invoice());
     await setDoc(doc(db, 'families/fam1/invoices/inv2'), invoice());
     await setDoc(doc(db, 'families/fam1/invoices/invSib'), invoice({ kidId: 'k2' }));
@@ -116,6 +117,11 @@ describe('helper sessions', () => {
   it('kid links invoiceId once to own invoice of the same activity', async () => {
     const kdb = kidCtx(env, 'fam1', 'k1').firestore();
     await assertSucceeds(updateDoc(doc(kdb, 'families/fam1/helperSessions/s1'), { invoiceId: 'inv1' }));
+  });
+
+  it('kid cannot link a conversation that started more than 24 hours ago', async () => {
+    const kdb = kidCtx(env, 'fam1', 'k1').firestore();
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/helperSessions/sYesterday'), { invoiceId: 'inv1' }));
   });
 
   it("kid cannot relink, or link a sibling's invoice, or another activity's invoice", async () => {
