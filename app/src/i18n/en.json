@@ -222,7 +222,8 @@
     "install": "On iPhone, add Money Kids to your home screen first: tap Share, then \"Add to Home Screen\". Open it from there and turn on notifications.",
     "unsupported": "This phone does not support notifications.",
     "failed": "That could not be changed. Check your connection and try again.",
-    "wait": "Registering this phone… It can take up to a minute the first time.",
+    "wait": "If the phone asks, tap Allow. It can take up to a minute.",
+    "permissionTimeout": "The browser did not finish asking for permission. If you saw the question, answer it and try again. If it never appeared (it happens with Samsung Internet), open the app in Chrome, install it from there and turn on notifications.",
     "phoneTimeout": "Google did not finish registering this phone. Turn off your VPN or ad blocker if you use one, try another network, restart the phone and try again."
   },
   "pin": {

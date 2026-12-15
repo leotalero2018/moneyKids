@@ -46,6 +46,11 @@ and on one iPhone with the app on its home screen (iOS 16.4 or later):
 
 ## If nothing arrives
 
+- `(permission-timeout)` when turning it on: the browser never answered the
+  permission request. Seen with the app installed from Samsung Internet 31 on a
+  Galaxy S24 Ultra (Android 17): no question appears, even with notifications
+  allowed in Android, and no code can get around it. Install the app from
+  Chrome instead.
 - `(phone-timeout)` when turning it on: the phone asked Google to register and
   got no answer in a minute. Usually the phone: VPN, ad blocker, a work network
   or Google Play Services. `(save-timeout)`: our database did not answer.

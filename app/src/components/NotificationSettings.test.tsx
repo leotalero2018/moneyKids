@@ -89,6 +89,7 @@ describe('the Ajustes card', () => {
   });
 
   it.each([
+    ['permission-timeout', /ábrela en chrome/i],
     ['phone-timeout', /google no terminó de registrar este teléfono/i],
     ['messaging/token-subscribe-failed', /no se pudo cambiar/i],
   ])('a %s failure says what to try, and its code', async (code, text) => {
@@ -101,6 +102,14 @@ describe('the Ajustes card', () => {
     expect(alert).toHaveTextContent(code);
     expect(alert).not.toHaveTextContent('secret detail');
     expect(screen.getByRole('button', TURN_ON)).toBeEnabled();
+  });
+
+  it('shows a failure that came with an empty code', async () => {
+    const fake = fakePush();
+    fake.push.getToken.mockRejectedValueOnce(Object.assign(new Error('x'), { code: '' }));
+    settings(fake);
+    await userEvent.click(await screen.findByRole('button', TURN_ON));
+    expect(await screen.findByRole('alert')).toHaveTextContent('(unknown)');
   });
 
   it('leaves the reason of a failure in the console: it may be our setup, not their internet', async () => {

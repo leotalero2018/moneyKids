@@ -4,7 +4,7 @@ import { useSession } from '../session/SessionContext.js';
 import { notificationState, refresh, turnOff, turnOn, type NotificationState } from './notifications.js';
 import type { PushClient } from './pushClient.js';
 
-const codeOf = (e: unknown): string => String((e as { code?: unknown } | null)?.code ?? 'unknown');
+const codeOf = (e: unknown): string => String((e as { code?: unknown } | null)?.code || 'unknown');
 
 /** This phone's notifications, for a screen. `state` is null until known. */
 export function useNotifications(push: PushClient, { renew = false } = {}) {

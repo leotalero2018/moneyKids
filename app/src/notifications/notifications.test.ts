@@ -1,11 +1,11 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { collection, deleteDoc, doc, disableNetwork, enableNetwork, getDocsFromServer, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { kv } from '../lib/storage.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { fakePush } from '../test/fakePush.js';
 import {
-  dismissPrompt, notificationState, promptDismissed, refresh, turnOff, turnOn, type Owner,
+  LIMITS, dismissPrompt, notificationState, promptDismissed, refresh, turnOff, turnOn, type Owner,
 } from './notifications.js';
 
 const familyId = 'famN';
@@ -70,10 +70,19 @@ describe('turnOn', () => {
     expect(await phones()).toHaveLength(0);
   });
 
+  it('gives up when the browser never asks: Samsung Internet\'s installed app does this', async () => {
+    const { push } = fakePush();
+    push.requestPermission.mockReturnValueOnce(new Promise(() => {}));
+    await expect(turnOn(db, push, owner, { ...LIMITS, askMs: 50 }))
+      .rejects.toMatchObject({ code: 'permission-timeout' });
+    expect(push.getToken).not.toHaveBeenCalled();
+    expect(await turnOn(db, push, owner)).toBe('on');
+  });
+
   it('gives up, saying which step, when the phone never answers', async () => {
     const { push } = fakePush();
     push.getToken.mockReturnValueOnce(new Promise(() => {}));
-    await expect(turnOn(db, push, owner, { registerMs: 50, saveMs: 5000 }))
+    await expect(turnOn(db, push, owner, { ...LIMITS, registerMs: 50 }))
       .rejects.toMatchObject({ code: 'phone-timeout' });
     expect(await notificationState(push, owner.uid)).toBe('off');
     expect(await phones()).toHaveLength(0);
@@ -82,9 +91,14 @@ describe('turnOn', () => {
 
   it('gives up when saving never finishes', async () => {
     const { push } = fakePush();
-    await expect(turnOn(db, push, owner, { registerMs: 5000, saveMs: 0 }))
+    // no wait at all: the server cannot answer before the next turn of the loop
+    await expect(turnOn(db, push, owner, { ...LIMITS, saveMs: 0 }))
       .rejects.toMatchObject({ code: 'save-timeout' });
     expect(await notificationState(push, owner.uid)).toBe('off');
+    // that save still lands; trying again reuses it
+    await vi.waitFor(async () => expect(await phones()).toHaveLength(1), { timeout: 10_000 });
+    expect(await turnOn(db, push, owner)).toBe('on');
+    expect(await phones()).toHaveLength(1);
   });
 
   it('stays off when the phone gives no token', async () => {
@@ -167,6 +181,14 @@ describe('turnOff', () => {
     await turnOff(db, push, owner);
     expect(await phones()).toHaveLength(0);
     expect(push.deleteToken).toHaveBeenCalledOnce();
+    expect(await notificationState(push, owner.uid)).toBe('off');
+  });
+
+  it('does not wait forever for the phone to drop its token', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.deleteToken.mockReturnValueOnce(new Promise(() => {}));
+    await turnOff(db, push, owner, { ...LIMITS, dropMs: 50 });
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
 

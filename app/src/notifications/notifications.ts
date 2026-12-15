@@ -54,14 +54,17 @@ async function remove(db: Firestore, owner: Owner): Promise<void> {
 }
 
 /**
- * Registering goes through Google Play Services on Android: 10 seconds on a
- * healthy phone, and on some it never answers, with no error.
+ * No step here is sure to end, or to fail.
+ * ask: Samsung Internet's installed app never shows the question nor answers
+ *   (v31, seen on a real phone with notifications allowed in Android).
+ * register, drop: they go through Google Play Services; registering took 10
+ *   seconds on a healthy Android.
  */
-const LIMITS = { registerMs: 60_000, saveMs: 20_000 };
+export const LIMITS = { askMs: 30_000, registerMs: 60_000, saveMs: 20_000, dropMs: 10_000 };
 
 /** The step that never finished. `code` is shown, so a parent can tell us which. */
 export class NotificationsTimeoutError extends Error {
-  constructor(readonly code: 'phone-timeout' | 'save-timeout') { super(code); }
+  constructor(readonly code: 'permission-timeout' | 'phone-timeout' | 'save-timeout') { super(code); }
 }
 
 function within<T>(work: Promise<T>, ms: number, code: NotificationsTimeoutError['code']): Promise<T> {
@@ -76,19 +79,22 @@ function within<T>(work: Promise<T>, ms: number, code: NotificationsTimeoutError
 export async function turnOn(
   db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
 ): Promise<NotificationState> {
-  if ((await push.requestPermission()) !== 'granted') return notificationState(push, owner.uid);
-  // asking has no limit: the parent may take their time to answer
+  // a parent who answers later than this just taps again: it is remembered
+  const answer = await within(push.requestPermission(), limits.askMs, 'permission-timeout');
+  if (answer !== 'granted') return notificationState(push, owner.uid);
   const token = await within(push.getToken(), limits.registerMs, 'phone-timeout');
   await within(save(db, owner, token), limits.saveMs, 'save-timeout');
   kv().setItem(ON_KEY, owner.uid);
   return notificationState(push, owner.uid);
 }
 
-export async function turnOff(db: Firestore, push: PushClient, owner: Owner): Promise<void> {
+export async function turnOff(
+  db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
+): Promise<void> {
   // the record first: it is what makes the server send
   await remove(db, owner);
   kv().removeItem(ON_KEY);
-  await push.deleteToken().catch(() => undefined);
+  await within(push.deleteToken(), limits.dropMs, 'phone-timeout').catch(() => undefined);
 }
 
 /**
