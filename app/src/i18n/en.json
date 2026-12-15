@@ -266,7 +266,16 @@
     "chest": "You opened another chest!",
     "chestLevel": "You leveled up!",
     "wear": "Wear it",
-    "close": "Keep going"
+    "close": "Keep going",
+    "choose": "Choose your path",
+    "finish": "Finish: {{title}}",
+    "unfinished": {
+      "draft": "Not sent yet",
+      "returned": "Sent back to you",
+      "countered": "A new price for you"
+    },
+    "other": "I did something else",
+    "more": "See more"
   },
   "kidNav": {
     "home": "Home",

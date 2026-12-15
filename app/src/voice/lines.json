@@ -559,6 +559,10 @@
     "es": "¡Vas muy bien! Sigue por el camino.",
     "en": "You are doing great! Keep going on the trail."
   },
+  "map_choose": {
+    "es": "¿Qué camino quieres tomar?",
+    "en": "Which path do you want to take?"
+  },
   "map_chest_near": {
     "es": "¡Ya casi llegas al cofre!",
     "en": "You are almost at the chest!"

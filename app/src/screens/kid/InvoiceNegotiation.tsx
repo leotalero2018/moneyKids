@@ -25,6 +25,7 @@ import { ActivityIcon } from '../../components/ActivityIcon.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
 import { STATUS_ICON, invoiceTitle, type ActivityRef } from '../../lib/kidInvoiceView.js';
 import { PILLARS } from '../../lib/catalog.js';
+import { JUST_SENT, useFromMap } from '../../map/fromMap.js';
 import styles from './NewInvoice.module.css';
 
 const UNSENT = ['draft', 'returned', 'countered'];
@@ -48,6 +49,8 @@ export function InvoiceNegotiation() {
   const [deleting, setDeleting] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const navigate = useNavigate();
+  const fromMap = useFromMap();
+  const back = fromMap ? '/kid/map' : '/kid/invoices';
   // an invoice already celebrated on this device is just shown, not celebrated again
   const [celebrated, setCelebrated] = useState(
     () => !!(familyId && kidId && invoiceId && wasCelebrated(familyId, kidId, invoiceId)),
@@ -122,11 +125,14 @@ export function InvoiceNegotiation() {
   // what the kid typed; an emptied box keeps the stored words rather than
   // sending a blank description
   const explanation = text.trim() || data.description;
+  // the same rule as the new-invoice screen: at 5-8 the photo or the voice note
+  // is the evidence, so without one there is nothing for a parent to review
+  const canSend = !young || (data.photoPaths?.length ?? 0) > 0 || !!data.voicePath;
 
   return (
     <div className={styles.screen}>
-      <Link to="/kid/invoices" className={styles.backLink}>
-        <span aria-hidden="true">⬅️</span> {t('kidNav.invoices')}
+      <Link to={back} className={styles.backLink}>
+        <span aria-hidden="true">⬅️</span> {t(fromMap ? 'kidNav.map' : 'kidNav.invoices')}
       </Link>
       <h1>{t('kidNegotiation.title')}</h1>
       {error && <ErrorBanner message={error} />}
@@ -217,8 +223,9 @@ export function InvoiceNegotiation() {
             id="neg-text" value={text} maxLength={1000} placeholder={t('kidNew.whatHint')}
             onChange={(e) => setText(e.target.value)}
           />
+          {!canSend && <p role="status">{t('kidNew.needPhoto')}</p>}
           <Button
-            variant="secondary" disabled={busy || voiceBusy}
+            variant="secondary" disabled={busy || voiceBusy || !canSend}
             onClick={() => run(async () => {
               // save the better explanation first, then resend at the SAME
               // price: the point of countering back is the argument, not a
@@ -232,6 +239,7 @@ export function InvoiceNegotiation() {
                 invoice: { ...data, description: explanation },
               });
               void say('sent');
+              if (fromMap) navigate(back, { state: JUST_SENT, replace: true });
             })}
           >
             {/* a draft has never been sent, so "again" would be wrong */}
@@ -253,7 +261,7 @@ export function InvoiceNegotiation() {
                 setDeleting(false);
                 throw err;
               }
-              navigate('/kid/invoices', { replace: true });
+              navigate(back, { replace: true });
             })}
           >
             {t('kidNegotiation.deleteYes')}

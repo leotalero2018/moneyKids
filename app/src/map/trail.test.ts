@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Pillar } from '../lib/catalog.js';
-import { buildTrail, milestonesBetween, stepsToMilestone, stopPosition, type TrailInvoice } from './trail.js';
+import { buildTrail, milestonesBetween, stepsToMilestone, stopPosition, trailHeight, type TrailInvoice } from './trail.js';
 
 const at = (ms: number) => ({ toMillis: () => ms });
 const approved = (id: string, category: Pillar | null, ms: number): TrailInvoice =>
@@ -75,5 +75,14 @@ describe('stopPosition', () => {
       expect(p.y).toBeGreaterThan(0);
       if (i > 0) expect(p.y).toBe(points[i - 1]!.y - 88);
     });
+  });
+});
+
+describe('room for the fork', () => {
+  it('opens between stop forkAfter and the next one only', () => {
+    expect(stopPosition(3, 10, 3).y - stopPosition(4, 10, 3).y).toBe(88 + 280);
+    expect(stopPosition(4, 10, 3).y - stopPosition(5, 10, 3).y).toBe(88);
+    expect(stopPosition(2, 10, 3).y - stopPosition(3, 10, 3).y).toBe(88);
+    expect(trailHeight(10, 3)).toBe(1160);
   });
 });
