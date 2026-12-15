@@ -25,6 +25,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'families/fam1/invoices/ret1'), { kidId: 'k1', status: 'returned', requestedAmount: 100, description: '', photoPaths: [] });
     await setDoc(doc(db, 'families/fam1/invoices/cnt1'), { kidId: 'k1', status: 'countered', requestedAmount: 100, description: '', photoPaths: [] });
     await setDoc(doc(db, 'families/fam1/invoices/inv3'), { kidId: 'k2', status: 'draft', requestedAmount: 100, description: '', photoPaths: [] });
+    await setDoc(doc(db, 'families/fam1/invoices/snt1'), { kidId: 'k1', status: 'sent', requestedAmount: 100, description: '', photoPaths: [] });
   });
 });
 
@@ -99,5 +100,28 @@ describe('voice note storage', () => {
     const storage = kidCtx(env, 'fam1', 'k1').storage();
     await assertFails(uploadBytes(ref(storage, audioPath('inv1', 'x.pdf')), new Uint8Array(10), { contentType: 'application/pdf' }));
     await assertFails(uploadBytes(ref(storage, audioPath('inv2', 'v.webm')), new Uint8Array(10), { contentType: 'audio/webm' }));
+  });
+});
+
+describe('deleting a kid invoice', () => {
+  // the app deletes an invoice's files while it is a draft, taking a sent
+  // invoice back first: a sent invoice's files are locked for the kid
+  it('owner kid deletes their photo and voice note on a draft', async () => {
+    const storage = kidCtx(env, 'fam1', 'k1').storage();
+    const photo = path('k1', 'inv1');
+    const voice = 'families/fam1/kids/k1/invoices/inv1/voice.webm';
+    await uploadBytes(ref(storage, photo), png, { contentType: 'image/png' });
+    await uploadBytes(ref(storage, voice), new Uint8Array(10), { contentType: 'audio/webm' });
+    await assertSucceeds(deleteObject(ref(storage, photo)));
+    await assertSucceeds(deleteObject(ref(storage, voice)));
+  });
+
+  it('owner kid cannot delete files of a sent invoice, nor a sibling of a draft', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await uploadBytes(ref(ctx.storage(), path('k1', 'snt1')), png, { contentType: 'image/png' });
+      await uploadBytes(ref(ctx.storage(), path('k1', 'inv1')), png, { contentType: 'image/png' });
+    });
+    await assertFails(deleteObject(ref(kidCtx(env, 'fam1', 'k1').storage(), path('k1', 'snt1'))));
+    await assertFails(deleteObject(ref(kidCtx(env, 'fam1', 'k2').storage(), path('k1', 'inv1'))));
   });
 });

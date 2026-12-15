@@ -7,11 +7,14 @@ import { useDoc } from '../../hooks/useDoc.js';
 import { uploadInvoicePhoto, removeInvoicePhoto, MAX_PHOTOS } from '../../lib/photos.js';
 import { Button } from '../../components/Button.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
+import { READ_FIRST_OFF } from '../../voice/ReadFirst.js';
 import styles from './NewInvoice.module.css';
 
-export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
+export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange, onBusyChange }: {
   familyId: string; kidId: string; invoiceId: string;
   onCountChange?: (count: number) => void;
+  /** an upload or removal in flight: the invoice must not be deleted under it */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useTranslation();
   const fb = useFirebase();
@@ -20,6 +23,8 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useBusy();
   const [urls, setUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
   const paths = invoice.data?.photoPaths ?? [];
   const key = paths.join('|');
@@ -84,8 +89,9 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
           e.target.value = '';
         }}
       />
-      {/* as big and round as the microphone: both are ways to show what you did */}
-      <div className={styles.photoAdd}>
+      {/* as big and round as the microphone: both are ways to show what you did.
+          Like the microphone it acts on the first tap: its words are under it */}
+      <div className={styles.photoAdd} {...READ_FIRST_OFF}>
         <button
           type="button" className={styles.bigPhoto} aria-label={t('kidNew.addPhoto')}
           disabled={busy || paths.length >= MAX_PHOTOS} onClick={() => input.current?.click()}

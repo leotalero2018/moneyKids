@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { doc, getDocFromServer, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { parentFb, kidBundle } from '../../firebase.js';
 import { callables } from '../../lib/callables.js';
@@ -19,7 +19,12 @@ vi.mock('../../lib/voiceNotes.js', async (orig) => {
 
 vi.mock('firebase/storage', async (orig) => {
   const actual = await orig<typeof import('firebase/storage')>();
-  return { ...actual, getDownloadURL: vi.fn(async () => 'http://localhost/reply.webm') };
+  return {
+    ...actual,
+    getDownloadURL: vi.fn(async () => 'http://localhost/reply.webm'),
+    // Storage cannot run under jsdom; a delete of an invoice's files succeeds
+    deleteObject: vi.fn(async () => undefined),
+  };
 });
 
 const familyId = 'famNeg';
@@ -282,6 +287,114 @@ describe('InvoiceNegotiation', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: /escuchar/i })).toBeEnabled());
       expect(play).not.toHaveBeenCalled();
       expect(localStorage.getItem(`mk.heard.inv1:${path}`)).toBeNull();
+    });
+  });
+
+  describe('taking back an invoice sent by mistake', () => {
+    const ev = (from: string, to: string) => ({
+      from, to, actorUid: 'x', at: new Date(), note: '', kidId: 'k1',
+      ...(to === 'sent' ? { requestedAmount: 5000 } : {}),
+    });
+
+    async function seedSent(history: [string, string][]): Promise<void> {
+      const code = await seedFamily();
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, category: 'learn', description: 'Leí un libro', photoPaths: [],
+        status: 'sent', requestedAmount: 5000, eventCount: history.length, createdAt: new Date(),
+      });
+      for (const [i, [from, to]] of history.entries()) {
+        await seedDoc(`families/${familyId}/invoices/inv1/events/e${i + 1}`, ev(from, to));
+      }
+      await signInTestKid(code);
+    }
+
+    function renderWithList() {
+      return render(
+        <MemoryRouter initialEntries={['/kid/invoice/inv1']}>
+          <KidSessionProvider>
+            <Routes>
+              <Route path="/kid/invoice/:invoiceId" element={<InvoiceNegotiation />} />
+              <Route path="/kid/invoices" element={<p>lista de facturas</p>} />
+            </Routes>
+          </KidSessionProvider>
+        </MemoryRouter>,
+      );
+    }
+
+    it('Editar brings it back to a draft the kid can change, with photos and voice', async () => {
+      await seedSent([['draft', 'sent']]);
+      renderNegotiation();
+      expect(await screen.findByText(/sin querer/i)).toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('button', { name: /editar/i }));
+      await waitFor(async () => {
+        const snap = await getDocFromServer(doc(kidBundle().db, `families/${familyId}/invoices/inv1`));
+        expect(snap.get('status')).toBe('draft');
+      });
+      expect(await screen.findByRole('button', { name: /enviar a mamá o papá/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /agregar foto/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /editar/i })).toBeNull();
+    });
+
+    it('Borrar asks once, then deletes it and goes back to the list', async () => {
+      await seedSent([['draft', 'sent']]);
+      renderWithList();
+      await userEvent.click(await screen.findByRole('button', { name: /^.*borrar$/i }));
+      expect(screen.getByText(/¿borrar esta factura\?/i)).toBeInTheDocument();
+      // "No" keeps everything as it was
+      await userEvent.click(screen.getByRole('button', { name: /^no$/i }));
+      expect(screen.queryByText(/¿borrar esta factura\?/i)).toBeNull();
+
+      await userEvent.click(screen.getByRole('button', { name: /^.*borrar$/i }));
+      await userEvent.click(screen.getByRole('button', { name: /sí, borrar/i }));
+      expect(await screen.findByText('lista de facturas')).toBeInTheDocument();
+      const left = await getDocsFromServer(collection(parentFb.db, `families/${familyId}/invoices`));
+      expect(left.docs.map((d) => d.id)).not.toContain('inv1');
+    });
+
+    it('never shows the error screen while the delete is on its way', async () => {
+      await seedSent([['draft', 'sent']]);
+      renderWithList();
+      await userEvent.click(await screen.findByRole('button', { name: /^.*borrar$/i }));
+      await userEvent.click(screen.getByRole('button', { name: /sí, borrar/i }));
+      // the local delete lands before the server confirms it: no "algo salió mal"
+      await waitFor(() => expect(screen.queryByText(/algo salió mal/i)).toBeNull());
+      expect(await screen.findByText('lista de facturas')).toBeInTheDocument();
+    });
+
+    it('a plain draft can be deleted too', async () => {
+      const code = await seedFamily();
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+        status: 'draft', requestedAmount: 5000, eventCount: 0, createdAt: new Date(),
+      });
+      await signInTestKid(code);
+      renderWithList();
+      await userEvent.click(await screen.findByRole('button', { name: /^.*borrar$/i }));
+      await userEvent.click(screen.getByRole('button', { name: /sí, borrar/i }));
+      expect(await screen.findByText('lista de facturas')).toBeInTheDocument();
+    });
+
+    it('offers neither once the parent has answered it', async () => {
+      await seedSent([['draft', 'sent'], ['sent', 'returned'], ['returned', 'sent']]);
+      renderNegotiation();
+      expect(await screen.findByText('Leí un libro')).toBeInTheDocument();
+      // give the latest-event read a moment to land
+      await new Promise((r) => setTimeout(r, 500));
+      expect(screen.queryByRole('button', { name: /editar/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /borrar/i })).toBeNull();
+    });
+
+    it('a returned invoice now lets the kid add photos too', async () => {
+      const code = await seedFamily();
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+        status: 'returned', requestedAmount: 5000, eventCount: 2, createdAt: new Date(),
+      });
+      await signInTestKid(code);
+      renderNegotiation();
+      expect(await screen.findByRole('button', { name: /agregar foto/i })).toBeInTheDocument();
+      // deleting is for invoices the parent never answered
+      expect(screen.queryByRole('button', { name: /borrar/i })).toBeNull();
     });
   });
 });

@@ -2,15 +2,16 @@ import { HelperButton } from '../../helper/HelperButton.js';
 import { useEffect, useState } from 'react';
 import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { formatMinor } from '@money-kids/shared';
 import { useFirebase } from '../../firebase/FirebaseContext.js';
 import { useDoc } from '../../hooks/useDoc.js';
 import { useKidSession } from '../../kid/KidSessionContext.js';
 import { callables } from '../../lib/callables.js';
-import { sendInvoice, updateDraft } from '../../lib/kidInvoice.js';
+import { deleteInvoice, sendInvoice, takeBackInvoice, updateDraft } from '../../lib/kidInvoice.js';
 import { useNarration, useVoice } from '../../voice/VoiceContext.js';
 import { InvoiceVoice } from './InvoiceVoice.js';
+import { InvoicePhotos } from './InvoicePhotos.js';
 import { Pig } from '../../components/Pig.js';
 import { VoiceNotePlayer } from '../../components/VoiceNotePlayer.js';
 import { Button } from '../../components/Button.js';
@@ -41,6 +42,12 @@ export function InvoiceNegotiation() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useBusy();
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // set before a delete starts: the local delete lands before the server
+  // confirms it, and a missing invoice must read as "on its way", not an error
+  const [deleting, setDeleting] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const navigate = useNavigate();
   // an invoice already celebrated on this device is just shown, not celebrated again
   const [celebrated, setCelebrated] = useState(
     () => !!(familyId && kidId && invoiceId && wasCelebrated(familyId, kidId, invoiceId)),
@@ -48,6 +55,16 @@ export function InvoiceNegotiation() {
 
   const data = invoice.data;
   const loadedId = data?.id;
+  // a sent invoice can be taken back only while the parent has never answered
+  // it: its latest event is the kid's own send straight from draft (the rules
+  // check the same thing)
+  const latestEvent = useDoc<{ from: string }>(
+    familyId && data?.status === 'sent' && data.eventCount > 0
+      ? `families/${familyId}/invoices/${data.id}/events/e${data.eventCount}`
+      : null,
+  );
+  const canTakeBack = data?.status === 'sent' && latestEvent.data?.from === 'draft';
+  const canDelete = canTakeBack || data?.status === 'draft';
   const activity = useDoc<ActivityRef>(
     familyId && data?.activityId ? `families/${familyId}/activities/${data.activityId}` : null,
   );
@@ -94,7 +111,7 @@ export function InvoiceNegotiation() {
     }
   }
 
-  if (status !== 'ready' || !familyId || !family || invoice.loading) {
+  if (status !== 'ready' || !familyId || !family || invoice.loading || (deleting && !invoice.data)) {
     return <div className={styles.screen}><Spinner /></div>;
   }
   if (invoice.error || !data) return <div className={styles.screen}><ErrorBanner /></div>;
@@ -155,6 +172,18 @@ export function InvoiceNegotiation() {
 
       {open && data.activityId && <HelperButton activityId={data.activityId} />}
 
+      {canTakeBack && (
+        <>
+          <p>{t('kidNegotiation.takeBackHint')}</p>
+          <Button
+            variant="secondary" disabled={busy}
+            onClick={() => run(() => takeBackInvoice(fb, { familyId, invoice: data }))}
+          >
+            <span aria-hidden="true">✏️</span> {t('kidNegotiation.takeBack')}
+          </Button>
+        </>
+      )}
+
       {/* draft and returned both need edit-and-send; only countered offers
           an amount to accept */}
       {UNSENT.includes(data.status) && (
@@ -174,6 +203,10 @@ export function InvoiceNegotiation() {
               })}
             </Button>
           )}
+
+          <InvoicePhotos
+            familyId={familyId} kidId={data.kidId} invoiceId={data.id} onBusyChange={setPhotoBusy}
+          />
 
           <InvoiceVoice
             familyId={familyId} kidId={data.kidId} invoiceId={data.id} onBusyChange={setVoiceBusy}
@@ -206,6 +239,34 @@ export function InvoiceNegotiation() {
           </Button>
         </>
       )}
+
+      {canDelete && (confirmingDelete ? (
+        <div role="alertdialog" aria-label={t('kidNegotiation.deleteConfirm')}>
+          <p>{t('kidNegotiation.deleteConfirm')}</p>
+          <Button
+            variant="danger" disabled={busy || voiceBusy || photoBusy}
+            onClick={() => run(async () => {
+              setDeleting(true);
+              try {
+                await deleteInvoice(fb, { familyId, invoice: data });
+              } catch (err) {
+                setDeleting(false);
+                throw err;
+              }
+              navigate('/kid/invoices', { replace: true });
+            })}
+          >
+            {t('kidNegotiation.deleteYes')}
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => setConfirmingDelete(false)}>
+            {t('kidNegotiation.deleteNo')}
+          </Button>
+        </div>
+      ) : (
+        <Button variant="danger" disabled={busy || voiceBusy || photoBusy} onClick={() => setConfirmingDelete(true)}>
+          <span aria-hidden="true">🗑️</span> {t('kidNegotiation.delete')}
+        </Button>
+      ))}
     </div>
   );
 }

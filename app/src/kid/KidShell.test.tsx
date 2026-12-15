@@ -92,8 +92,8 @@ describe('KidShell', () => {
   describe('5-8: every option reads itself before it is chosen', () => {
     let fake: FakeSpeech;
     // mute is remembered across visits: the mute test must not leave the next one silent
-    beforeEach(() => { localStorage.removeItem('mk.voice.muted'); fake = installFakeSpeech({ voices: [{ lang: 'es-CO', name: 'es' }] }); });
-    afterEach(() => { uninstallFakeSpeech(); localStorage.removeItem('mk.voice.muted'); });
+    beforeEach(() => { globalThis.localStorage?.removeItem('mk.voice.muted'); fake = installFakeSpeech({ voices: [{ lang: 'es-CO', name: 'es' }] }); });
+    afterEach(() => { uninstallFakeSpeech(); globalThis.localStorage?.removeItem('mk.voice.muted'); });
     const spoken = () => fake.spoken.map((x) => x.text);
     const tap = (el: Element) => fireEvent.click(el, { detail: 1 });
 

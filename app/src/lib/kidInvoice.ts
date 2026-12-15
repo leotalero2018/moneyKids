@@ -1,7 +1,8 @@
 import {
-  collection, deleteDoc, doc, serverTimestamp, setDoc, updateDoc, writeBatch,
+  collection, deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { KID_EDITABLE, canTransition, type InvoiceStatus } from '@money-kids/shared';
+import { deleteObject, ref } from 'firebase/storage';
 import type { FirebaseBundle } from '../firebase.js';
 import type { InvoiceDoc } from './invoiceActions.js';
 import { linkHelperSessions } from './helperSessions.js';
@@ -121,6 +122,76 @@ export async function deleteDraft(
   fb: FirebaseBundle, familyId: string, invoiceId: string,
 ): Promise<void> {
   await deleteDoc(doc(fb.db, `families/${familyId}/invoices/${invoiceId}`));
+}
+
+/**
+ * Take back an invoice sent by mistake: `sent -> draft`, batched with its
+ * event, exactly like a send. The rules allow it only while the parent has
+ * never answered (the latest event is the kid's own send from draft), so a
+ * refusal there rejects this promise and nothing changes.
+ */
+export async function takeBackInvoice(fb: FirebaseBundle, args: {
+  familyId: string;
+  invoice: InvoiceDoc;
+}): Promise<void> {
+  const uid = fb.auth.currentUser?.uid;
+  if (!uid) throw new Error('no kid session');
+  if (!canTransition(args.invoice.status as InvoiceStatus, 'draft', 'kid')) {
+    throw new Error(`only a sent invoice can be taken back, not ${args.invoice.status}`);
+  }
+  const nextCount = args.invoice.eventCount + 1;
+  const batch = writeBatch(fb.db);
+  batch.update(doc(fb.db, `families/${args.familyId}/invoices/${args.invoice.id}`), {
+    status: 'draft', eventCount: nextCount,
+  });
+  batch.set(
+    doc(fb.db, `families/${args.familyId}/invoices/${args.invoice.id}/events/e${nextCount}`),
+    {
+      from: 'sent', to: 'draft', actorUid: uid,
+      at: serverTimestamp(), note: '', kidId: args.invoice.kidId,
+    },
+  );
+  await batch.commit();
+}
+
+/**
+ * Delete an invoice the kid no longer wants: a draft, or a sent one the parent
+ * has not answered (taken back first). Order matters: Storage authorizes a
+ * delete by reading the invoice, so its photos and voice note go while it
+ * still exists as a draft; then the invoice and its whole history leave in one
+ * batch (the rules allow deleting events only together with their draft).
+ * A file that is already gone does not stop the delete; any other Storage
+ * failure does, leaving a draft with its files listed so Borrar can be retried
+ * (never documents gone with the kid's photos still stored).
+ *
+ * The invoice is read fresh from the server first: a screen's snapshot can be
+ * behind another device's send and take-back, and its eventCount decides which
+ * events are deleted.
+ */
+export async function deleteInvoice(fb: FirebaseBundle, args: {
+  familyId: string;
+  invoice: InvoiceDoc;
+}): Promise<void> {
+  const base = `families/${args.familyId}/invoices/${args.invoice.id}`;
+  const snap = await getDocFromServer(doc(fb.db, base));
+  if (!snap.exists()) return; // already gone: nothing left to delete
+  const invoice = { ...(snap.data() as InvoiceDoc), id: snap.id };
+  let eventCount = invoice.eventCount;
+  if (invoice.status === 'sent') {
+    await takeBackInvoice(fb, { familyId: args.familyId, invoice });
+    eventCount += 1;
+  } else if (invoice.status !== 'draft') {
+    throw new Error(`an invoice in ${invoice.status} cannot be deleted`);
+  }
+  const files = [...(invoice.photoPaths ?? []), ...(invoice.voicePath ? [invoice.voicePath] : [])];
+  await Promise.all(files.map((path) => deleteObject(ref(fb.storage, path)).catch((err: unknown) => {
+    if ((err as { code?: string }).code !== 'storage/object-not-found') throw err;
+  })));
+
+  const batch = writeBatch(fb.db);
+  for (let i = 1; i <= eventCount; i++) batch.delete(doc(fb.db, `${base}/events/e${i}`));
+  batch.delete(doc(fb.db, base));
+  await batch.commit();
 }
 
 /**

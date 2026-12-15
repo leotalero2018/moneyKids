@@ -297,6 +297,16 @@ service cloud.firestore {
           && voicePathOk()
           && transitionHasEvent();
 
+        // kid takes back an invoice sent by mistake (event required). Only
+        // while the parent has never answered it: the latest event must be the
+        // kid's own send straight from draft. Nothing else changes in the write.
+        allow update: if isOwnerKid()
+          && inv().status == 'sent'
+          && newInv().status == 'draft'
+          && newInv().diff(inv()).affectedKeys().hasOnly(['status', 'eventCount'])
+          && get(/databases/$(database)/documents/families/$(familyId)/invoices/$(invoiceId)/events/$('e' + string(inv().eventCount))).data.from == 'draft'
+          && transitionHasEvent();
+
         // parent returns (event required)
         allow update: if isFamilyParent()
           && inv().status == 'sent'
@@ -369,7 +379,14 @@ service cloud.firestore {
             && (request.resource.data.to == 'sent'
                   ? request.resource.data.requestedAmount == invAfter().requestedAmount
                   : !request.resource.data.keys().hasAny(['requestedAmount']));
-          allow update, delete: if false;
+          allow update: if false;
+          // events are immutable while their invoice lives. The one exception:
+          // the owner kid deletes a DRAFT together with its history, in the same
+          // batch, so a taken-back invoice leaves no orphaned events behind
+          allow delete: if isFamilyKid()
+            && invBefore().kidId == authKidId()
+            && invBefore().status == 'draft'
+            && !existsAfter(/databases/$(database)/documents/families/$(familyId)/invoices/$(invoiceId));
         }
       }
 
