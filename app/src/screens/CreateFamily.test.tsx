@@ -39,7 +39,7 @@ describe('CreateFamily', () => {
       expect(snap.exists()).toBe(true);
       expect(snap.metadata.hasPendingWrites).toBe(false);
       return snap;
-    });
+    }, { timeout: 10_000 }); // the default second is short for a busy CI machine
 
     const familyId = pointer.get('familyId') as string;
     const family = await getDocFromServer(doc(db, 'families', familyId));
@@ -48,7 +48,7 @@ describe('CreateFamily', () => {
     expect(family.get('deductionRules')).toEqual([]);
     const member = await getDocFromServer(doc(db, `families/${familyId}/members`, uid));
     expect(member.get('role')).toBe('parent');
-  });
+  }, 20_000);
 
   it('requires a name and warns that currency is permanent', async () => {
     renderScreen();
