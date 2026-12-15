@@ -23,7 +23,10 @@ const timers = new Set<ReturnType<typeof setTimeout>>();
 /**
  * Only the app-wide loader times out. A tapped Button and a screen's own
  * `busy` flag (useBusy) stay on until the work settles, so no money button
- * re-enables while its callable is in flight.
+ * re-enables while its callable is in flight. The release is NOT what stops a
+ * double submit across screens: the server does — approveInvoice checks the
+ * invoice status inside its transaction, and recordPayout is idempotent per
+ * requestId.
  */
 export function beginAction(): () => void {
   pending += 1;
@@ -85,7 +88,7 @@ export function useBusy(): [boolean, (busy: boolean) => void] {
   return [busy, setBusy];
 }
 
-/** Tests only: forgets every action in flight. */
+/** @internal Tests only: forgets every action in flight. Never call from a screen. */
 export function resetActions() {
   generation += 1;
   timers.forEach(clearTimeout);

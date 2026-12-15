@@ -28,6 +28,25 @@ describe('ActionLoader', () => {
       act(() => { vi.advanceTimersByTime(SHOW_DELAY_MS); });
       expect(screen.queryByTestId('action-loader')).toBeNull();
     } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
+
+  it('releases only the action that timed out, not one that began later', () => {
+    vi.useFakeTimers();
+    try {
+      render(<ActionLoader />);
+      act(() => { void trackAction(new Promise(() => {})); });
+      act(() => { vi.advanceTimersByTime(MAX_ACTION_MS - 1000); });
+      let later!: () => void;
+      act(() => { later = beginAction(); });
+      act(() => { vi.advanceTimersByTime(1000 + SHOW_DELAY_MS); });
+      expect(screen.getByTestId('action-loader')).toBeInTheDocument(); // the later one still runs
+      act(() => later());
+      expect(screen.queryByTestId('action-loader')).toBeNull();
+    } finally {
+      vi.clearAllTimers();
       vi.useRealTimers();
     }
   });
@@ -42,6 +61,7 @@ describe('ActionLoader', () => {
       act(() => { vi.advanceTimersByTime(MAX_ACTION_MS); });
       expect(screen.queryByTestId('action-loader')).toBeNull();
     } finally {
+      vi.clearAllTimers();
       vi.useRealTimers();
     }
   });
@@ -113,6 +133,7 @@ describe('Button loading', () => {
       await act(async () => { d.resolve(); await d.promise; });
       expect(btn).not.toBeDisabled();
     } finally {
+      vi.clearAllTimers();
       vi.useRealTimers();
     }
   });
