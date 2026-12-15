@@ -10,16 +10,30 @@ const listeners = new Set<() => void>();
 
 function emit() { listeners.forEach((l) => l()); }
 
+/**
+ * The loader lets go after this long even if the action has not settled: an
+ * offline Firestore write resolves only on server ack, which may be minutes
+ * away, and the local write has already repainted the screen by then.
+ */
+export const MAX_ACTION_MS = 15_000;
+
+let generation = 0;
+
 export function beginAction(): () => void {
   pending += 1;
   emit();
+  const gen = generation;
   let done = false;
-  return () => {
-    if (done) return; // ending twice must not hide another action's loader
+  const end = () => {
+    // ending twice, or after a reset, must not hide another action's loader
+    if (done || gen !== generation) return;
     done = true;
-    pending -= 1;
+    clearTimeout(timer);
+    pending = Math.max(0, pending - 1);
     emit();
   };
+  const timer = setTimeout(end, MAX_ACTION_MS);
+  return end;
 }
 
 /** Shows the loader until `work` settles; passes its result or error through. */
@@ -32,6 +46,7 @@ export function useActionPending(): boolean {
   return useSyncExternalStore(
     (l) => { listeners.add(l); return () => { listeners.delete(l); }; },
     () => pending > 0,
+    () => false,
   );
 }
 
@@ -42,14 +57,19 @@ export function useActionPending(): boolean {
 export function useBusy(): [boolean, (busy: boolean) => void] {
   const [busy, setBusyState] = useState(false);
   const end = useRef<(() => void) | null>(null);
+  const mounted = useRef(true);
   const setBusy = useCallback((next: boolean) => {
-    if (next && !end.current) end.current = beginAction();
+    // an await that lands after unmount would start an action nothing ends
+    if (next && !end.current && mounted.current) end.current = beginAction();
     if (!next && end.current) { end.current(); end.current = null; }
     setBusyState(next);
   }, []);
-  useEffect(() => () => { end.current?.(); end.current = null; }, []);
+  useEffect(() => {
+    mounted.current = true; // StrictMode unmounts and remounts once in dev
+    return () => { mounted.current = false; end.current?.(); end.current = null; };
+  }, []);
   return [busy, setBusy];
 }
 
-/** Tests only. */
-export function resetActions() { pending = 0; emit(); }
+/** Tests only: forgets every action in flight. */
+export function resetActions() { generation += 1; pending = 0; emit(); }
