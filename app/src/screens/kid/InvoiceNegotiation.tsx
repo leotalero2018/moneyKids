@@ -25,6 +25,7 @@ import { ActivityIcon } from '../../components/ActivityIcon.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
 import { STATUS_ICON, invoiceTitle, type ActivityRef } from '../../lib/kidInvoiceView.js';
 import { PILLARS } from '../../lib/catalog.js';
+import { JUST_SENT, useFromMap } from '../../map/fromMap.js';
 import styles from './NewInvoice.module.css';
 
 const UNSENT = ['draft', 'returned', 'countered'];
@@ -48,6 +49,8 @@ export function InvoiceNegotiation() {
   const [deleting, setDeleting] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const navigate = useNavigate();
+  const fromMap = useFromMap();
+  const back = fromMap ? '/kid/map' : '/kid/invoices';
   // an invoice already celebrated on this device is just shown, not celebrated again
   const [celebrated, setCelebrated] = useState(
     () => !!(familyId && kidId && invoiceId && wasCelebrated(familyId, kidId, invoiceId)),
@@ -125,8 +128,8 @@ export function InvoiceNegotiation() {
 
   return (
     <div className={styles.screen}>
-      <Link to="/kid/invoices" className={styles.backLink}>
-        <span aria-hidden="true">⬅️</span> {t('kidNav.invoices')}
+      <Link to={back} className={styles.backLink}>
+        <span aria-hidden="true">⬅️</span> {t(fromMap ? 'kidNav.map' : 'kidNav.invoices')}
       </Link>
       <h1>{t('kidNegotiation.title')}</h1>
       {error && <ErrorBanner message={error} />}
@@ -232,6 +235,7 @@ export function InvoiceNegotiation() {
                 invoice: { ...data, description: explanation },
               });
               void say('sent');
+              if (fromMap) navigate(back, { state: JUST_SENT });
             })}
           >
             {/* a draft has never been sent, so "again" would be wrong */}
@@ -253,7 +257,7 @@ export function InvoiceNegotiation() {
                 setDeleting(false);
                 throw err;
               }
-              navigate('/kid/invoices', { replace: true });
+              navigate(back, { replace: true });
             })}
           >
             {t('kidNegotiation.deleteYes')}

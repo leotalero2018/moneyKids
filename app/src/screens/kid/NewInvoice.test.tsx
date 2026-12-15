@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import {
   collection, doc, getDocsFromServer, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
@@ -452,3 +452,49 @@ describe('InvoicePhotos', () => {
   });
 });
 
+describe('started from the map', () => {
+  function Where() {
+    const { pathname, state } = useLocation();
+    return <p data-testid="where">{`${pathname} ${JSON.stringify(state)}`}</p>;
+  }
+  const renderFromMap = (search: string) => render(
+    <MemoryRouter initialEntries={[`/kid/new${search}`]}>
+      <KidSessionProvider>
+        <Routes>
+          <Route path="/kid/new" element={<NewInvoice />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </KidSessionProvider>
+    </MemoryRouter>,
+  );
+
+  it('sending goes back to the map, saying something was just sent', async () => {
+    await signInTestKid(await seedKid(2016));
+    renderFromMap('?activity=act1&from=map');
+    await screen.findByTestId('activity-head');
+    await userEvent.type(screen.getByLabelText(/qué hiciste/i), 'Leí un cuento');
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await waitForServerDraft();
+    await userEvent.click(await screen.findByRole('button', { name: /enviar/i }));
+    expect(await screen.findByTestId('where', {}, { timeout: 5000 })).toHaveTextContent('/kid/map {"justSent":true}');
+  });
+
+  it('started anywhere else, sending still goes to the list', async () => {
+    await signInTestKid(await seedKid(2016));
+    renderFromMap('?activity=act1');
+    await screen.findByTestId('activity-head');
+    await userEvent.type(screen.getByLabelText(/qué hiciste/i), 'Leí un cuento');
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await waitForServerDraft();
+    await userEvent.click(await screen.findByRole('button', { name: /enviar/i }));
+    expect(await screen.findByTestId('where', {}, { timeout: 5000 })).toHaveTextContent('/kid/invoices null');
+  });
+
+  it('5-8: an activity picked under a pillar keeps the way back', async () => {
+    await signInTestKid(await seedKid(2020));
+    renderFromMap('?from=map');
+    await userEvent.click(await screen.findByRole('button', { name: /aprender/i }));
+    expect(await screen.findByRole('link', { name: 'Lee un libro' }))
+      .toHaveAttribute('href', '/kid/new?activity=act1&from=map');
+  });
+});
