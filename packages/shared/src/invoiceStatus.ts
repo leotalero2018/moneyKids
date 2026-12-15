@@ -26,6 +26,9 @@ const TRANSITION_MAP = {
   'returned->sent': ['kid'],
   'countered->approved': ['server'],
   'countered->sent': ['kid'],
+  // a kid takes back an invoice sent by mistake; the rules allow it only
+  // while the parent has never answered it (latest event is a send from draft)
+  'sent->draft': ['kid'],
 } as const satisfies Partial<Record<`${InvoiceStatus}->${InvoiceStatus}`, readonly Actor[]>>;
 
 /**
