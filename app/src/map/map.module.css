@@ -1,0 +1,87 @@
+.screen { padding: var(--s-4); }
+.screen h1 { margin: 0; }
+/* stays in sight while the trail scrolls under it */
+.top {
+  position: sticky; top: var(--s-2); z-index: 10; margin-bottom: var(--s-4);
+  display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius); background: var(--c-surface); box-shadow: var(--shadow);
+}
+.left { margin: 0; font-weight: 700; color: var(--c-ink-soft); }
+
+.trail { position: relative; width: 100%; max-width: 26rem; margin: 0 auto; }
+.path { position: absolute; inset: 0; width: 100%; height: 100%; }
+.path path {
+  fill: none; stroke: var(--c-line); stroke-width: 22; stroke-linecap: round; vector-effect: non-scaling-stroke;
+}
+.stops { list-style: none; margin: 0; padding: 0; }
+
+.stop {
+  position: absolute; transform: translate(-50%, -50%); width: 3.5rem; height: 3.5rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; font-weight: 800; line-height: 1;
+}
+.next { background: var(--c-surface); border: 3px dashed var(--c-ink-soft); color: var(--c-ink-soft); }
+.waiting { background: var(--c-surface); border: 3px solid var(--c-pink); }
+/* white on the light theme's pillar colours, dark ink on the teens' lighter ones */
+.done { background: var(--c-ink-soft); color: var(--c-accent-ink); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18); }
+.pillar_learn { background: var(--c-learn); }
+.pillar_courage { background: var(--c-courage); }
+.pillar_ideas { background: var(--c-ideas); }
+.pillar_help { background: var(--c-help); }
+.milestone { width: 4.25rem; height: 4.25rem; font-size: 2.25rem; }
+.milestone.next { border-style: solid; border-color: var(--c-coin); }
+
+/* the avatar covers the stop it stands on, so that stop's sign moves to the
+   avatar's corner; a plain "?" there would say nothing */
+.current .icon {
+  position: absolute; right: -1.1rem; bottom: -0.9rem; z-index: 3; font-size: 1.5rem;
+  padding: 0.25rem; border-radius: 999px; background: var(--c-surface);
+}
+.current.next:not(.milestone) .icon { display: none; }
+.waiting::before {
+  content: ''; position: absolute; inset: -1.1rem; border-radius: 50%;
+  background: var(--c-pink); opacity: 0.45;
+}
+
+.avatar {
+  position: absolute; z-index: 2; width: 4.5rem; height: 4.5rem; margin: -2.25rem 0 0 -2.25rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 3rem; line-height: 1;
+  background: var(--c-surface); box-shadow: 0 0 0 3px var(--c-accent);
+}
+.jump { display: block; }
+
+/* 12-16: plain flat stops, with the level written under each milestone */
+.teen .done { box-shadow: none; }
+.teen .stop { width: 2.75rem; height: 2.75rem; font-size: 1.1rem; }
+.teen .path path { stroke-width: 8; }
+.teen .avatar { width: 3.75rem; height: 3.75rem; margin: -1.875rem 0 0 -1.875rem; font-size: 2.25rem; }
+.teen .next:not(.current) .icon { display: none; }
+.teen .current.milestone.next .icon { display: none; }
+.level {
+  position: absolute; top: calc(100% + 0.35rem); left: 50%; transform: translateX(-50%); z-index: 3;
+  padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--c-surface); color: var(--c-ink);
+  font-size: var(--f-small); font-weight: 700; white-space: nowrap;
+}
+.teen .current .level { top: calc(100% + 0.75rem); }
+
+.party { max-height: calc(100dvh - 2rem); overflow-y: auto; width: min(26rem, calc(100vw - 2rem)); }
+.party:focus { outline: none; }
+.party > * { flex: none; }
+.earned {
+  list-style: none; margin: var(--s-2) 0; padding: var(--s-2) 0; width: 100%;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s-4);
+}
+.earned li { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); font-weight: 700; }
+.friend {
+  width: 4.5rem; height: 4.5rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 3rem; line-height: 1; background: var(--c-bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .avatar { transition: left 450ms ease-in-out, top 450ms ease-in-out; }
+  .jump { animation: jump 450ms ease-out, bob 1.6s ease-in-out 450ms infinite alternate; }
+  .waiting::before { animation: glow 1.4s ease-in-out infinite alternate; }
+}
+@keyframes jump { 40% { transform: translateY(-1.75rem) scale(1.1); } }
+@keyframes bob { to { transform: translateY(-0.3rem); } }
+@keyframes glow { from { opacity: 0.2; } to { opacity: 0.6; } }

@@ -232,8 +232,27 @@
     "trouble": "We couldn’t get you in. Ask a grown-up for help.",
     "offline": "No internet. Try again when you’re connected."
   },
+  "map": {
+    "title": "My trail",
+    "left_one": "{{count}} step to the chest",
+    "left_other": "{{count}} steps to the chest",
+    "leftLevel_one": "{{count}} step to level {{level}}",
+    "leftLevel_other": "{{count}} steps to level {{level}}",
+    "level": "Level {{level}}",
+    "step": "Step {{n}}",
+    "stepDone": "Step {{n}}, done",
+    "waiting": "Waiting for a grown-up",
+    "first": "Look at everything you already earned!",
+    "welcome": "This is your trail! Every approved activity is a step.",
+    "unlocked": "You have a new friend!",
+    "chest": "You opened another chest!",
+    "chestLevel": "You leveled up!",
+    "wear": "Wear it",
+    "close": "Keep going"
+  },
   "kidNav": {
     "home": "Home",
+    "map": "Map",
     "new": "New invoice",
     "invoices": "My invoices"
   },
