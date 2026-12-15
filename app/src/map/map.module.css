@@ -8,7 +8,8 @@
 }
 .left { margin: 0; font-weight: 700; color: var(--c-ink-soft); }
 
-.trail { position: relative; width: 100%; max-width: 26rem; margin: 0 auto; }
+/* isolated: the avatar's z-index must not lift it over the tab bar */
+.trail { position: relative; isolation: isolate; width: 100%; max-width: 26rem; margin: 0 auto; }
 .path { position: absolute; inset: 0; width: 100%; height: 100%; }
 .path path {
   fill: none; stroke: var(--c-line); stroke-width: 22; stroke-linecap: round; vector-effect: non-scaling-stroke;

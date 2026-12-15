@@ -23,6 +23,8 @@ const KEY = `mk.map.${familyId}.k1`;
 const CLIPS = ['map_hop', 'map_chest_near', 'map_unlock', 'map_first'];
 
 let store: Map<string, string>;
+let scrollTo: ReturnType<typeof vi.fn>;
+let unmount: () => void;
 let play: ReturnType<typeof vi.fn<(urls: string[]) => Promise<void>>>;
 
 beforeAll(async () => { await initI18n('es'); });
@@ -36,6 +38,8 @@ beforeEach(async () => {
     setItem: (k: string, v: string) => { store.set(k, v); },
     removeItem: (k: string) => { store.delete(k); },
   });
+  scrollTo = vi.fn();
+  vi.stubGlobal('scrollTo', scrollTo);
   const realFetch = globalThis.fetch;
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (
     String(input).endsWith('/voice/manifest.json')
@@ -79,13 +83,13 @@ async function openMap({ steps, shown, avatar, mode = '8-12', invoices = [] }: S
   const { data } = await callables(parentFb).createJoinCode({ familyId, kidId: 'k1' });
   await signInTestKid(data.code);
   const player: VoicePlayer = { play, stop: vi.fn() };
-  render(
+  ({ unmount } = render(
     <MemoryRouter>
       <VoiceProvider player={player} manifestUrl="/voice/manifest.json">
         <KidSessionProvider><KidMap /></KidSessionProvider>
       </VoiceProvider>
     </MemoryRouter>,
-  );
+  ));
   await screen.findByRole('heading', { name: 'Mi camino' });
 }
 
@@ -138,7 +142,7 @@ describe('KidMap', () => {
   it('first opening with 3 steps is a short welcome', async () => {
     await openMap({ steps: 3 });
     const party = screen.getByRole('dialog', { name: /Este es tu camino/ });
-    expect(within(party).getAllByRole('button')).toHaveLength(1);
+    expect(within(party).queryByRole('button', { name: /Ponérmelo/ })).toBeNull();
   });
 
   it('a new step hops onto the next stop and opens the chest', async () => {
@@ -165,13 +169,15 @@ describe('KidMap', () => {
     vi.mocked(updateDoc).mockRejectedValueOnce(new Error('denied'));
     await openMap({ steps: 5 });
     await userEvent.click(screen.getByRole('button', { name: 'Ponérmelo: Robot' }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    // in the card that stays in sight, not above a trail scrolled far down
+    const card = screen.getByRole('heading', { name: 'Mi camino' }).parentElement!;
+    expect(await within(card).findByRole('alert')).toBeInTheDocument();
   });
 
   it('a chest past the last avatar celebrates without one', async () => {
     await openMap({ steps: 65, shown: 64 });
     const party = await screen.findByRole('dialog', { name: '¡Abriste otro cofre!' }, { timeout: 3000 });
-    expect(within(party).getAllByRole('button')).toHaveLength(1);
+    expect(within(party).queryByRole('button', { name: /Ponérmelo/ })).toBeNull();
   });
 
   it('5-8: the pig says by itself that the chest is near', async () => {
@@ -182,6 +188,31 @@ describe('KidMap', () => {
   it('5-8: the pig says the party line', async () => {
     await openMap({ steps: 12, mode: '5-8' });
     await waitFor(() => expect(played()).toEqual(['/voice/es/map_first.wav']));
+  });
+
+  it('5-8: reaching a chest, the pig says only that, uninterrupted', async () => {
+    await openMap({ steps: 5, shown: 4, mode: '5-8' });
+    await screen.findByRole('dialog', {}, { timeout: 3000 });
+    await waitFor(() => expect(played()).toEqual(['/voice/es/map_unlock.wav']));
+  });
+
+  it('5-8: past the last avatar the pig does not announce a new friend', async () => {
+    await openMap({ steps: 65, shown: 64, mode: '5-8' });
+    await screen.findByRole('dialog', {}, { timeout: 3000 });
+    await waitFor(() => expect(played()).toEqual(['/voice/es/map_hop.wav']));
+  });
+
+  it('8-12: tapping the party pig says the party line', async () => {
+    await openMap({ steps: 12 });
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerdito: repítelo' }));
+    await waitFor(() => expect(played()).toEqual(['/voice/es/map_first.wav']));
+  });
+
+  it('leaving the map takes the next screen back to its top', async () => {
+    await openMap({ steps: 7, shown: 7 });
+    expect(scrollTo).not.toHaveBeenCalled();
+    unmount();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
   it('8-12: silent until the pig is tapped', async () => {

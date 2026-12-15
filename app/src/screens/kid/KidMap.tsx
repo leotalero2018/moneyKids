@@ -8,7 +8,7 @@ import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { Pig } from '../../components/Pig.js';
 import { Spinner } from '../../components/Spinner.js';
 import { useNarration } from '../../voice/VoiceContext.js';
-import { STEPS_PER_MILESTONE, type SpecialAvatarId } from '../../lib/avatars.js';
+import { milestoneAvatar, type SpecialAvatarId } from '../../lib/avatars.js';
 import { levelAt, TrailView } from '../../map/TrailView.js';
 import { MapParty } from '../../map/MapParty.js';
 import { buildTrail, stepsToMilestone, type TrailInvoice } from '../../map/trail.js';
@@ -30,7 +30,7 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
   const teen = ageMode === '12-16';
   const steps = kid.mapSteps ?? 0;
   const reducedMotion = useReducedMotion();
-  const { at, party, dismiss } = useMapJourney({ familyId, kidId, steps, reducedMotion });
+  const { at, hopping, party, dismiss } = useMapJourney({ familyId, kidId, steps, reducedMotion });
   const [error, setError] = useState(false);
 
   // the same query as Home, so no new index. Not waited for: it only adds the
@@ -52,7 +52,7 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
   return (
     <div className={styles.screen}>
       <div className={styles.top}>
-        {!teen && <MapPig party={party} left={left} auto={ageMode === '5-8'} />}
+        {!teen && <MapPig party={party} left={left} auto={ageMode === '5-8' && !hopping} />}
         <div>
           <h1>{t('map.title')}</h1>
           <p className={styles.left}>
@@ -60,9 +60,9 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
               ? t('map.leftLevel', { count: left, level: levelAt(at + left) })
               : t('map.left', { count: left })}
           </p>
+          {error && <ErrorBanner />}
         </div>
       </div>
-      {error && <ErrorBanner />}
       <TrailView stops={stops} at={at} avatar={kid.avatar} teen={teen} reducedMotion={reducedMotion} />
       {party && <MapParty party={party} teen={teen} onWear={wear} onClose={dismiss} />}
     </div>
@@ -72,13 +72,18 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
 /** Near enough to the next chest for the pig to mention it. */
 const NEAR = 2;
 
-/** Its own component so that teens, who have no pig, register no line to say. */
+/**
+ * Its own component so that teens, who have no pig, register no line to say.
+ * `auto` stays off while the avatar hops, so the pig speaks once, on arrival,
+ * instead of cutting itself off at every stop.
+ */
 function MapPig({ party, left, auto }: { party: Party | null; left: number; auto: boolean }) {
   const { t } = useTranslation();
-  // a welcome with nothing unlocked yet must not say "look what you earned"
-  const clip = party && party.milestones.length > 0
+  // only with someone to show: a welcome has nothing earned yet, and the chests
+  // after the last avatar hold no new friend
+  const clip = party?.milestones.some((m) => milestoneAvatar(m) !== null)
     ? (party.kind === 'first' ? 'map_first' : 'map_unlock')
-    : !party && left <= NEAR && left < STEPS_PER_MILESTONE ? 'map_chest_near' : 'map_hop';
+    : !party && left <= NEAR ? 'map_chest_near' : 'map_hop';
   const say = useNarration(clip, { auto });
   return <Pig size={64} label={t('voice.pigReplay')} onTap={say} />;
 }

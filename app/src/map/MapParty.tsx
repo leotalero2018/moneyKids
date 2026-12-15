@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/Button.js';
 import { Pig } from '../components/Pig.js';
+import { useVoice } from '../voice/VoiceContext.js';
 import celebrate from '../components/Celebrate.module.css';
 import { milestoneAvatar, SPECIAL_AVATARS, type SpecialAvatarId } from '../lib/avatars.js';
 import type { Party } from './useMapJourney.js';
@@ -14,6 +15,8 @@ export function MapParty({ party, teen, onWear, onClose }: {
   party: Party; teen: boolean; onWear(id: SpecialAvatarId): void; onClose(): void;
 }) {
   const { t } = useTranslation();
+  // the map has already registered this party's line
+  const { replayCurrent } = useVoice();
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => { card.current?.focus(); }, []);
 
@@ -33,7 +36,7 @@ export function MapParty({ party, teen, onWear, onClose }: {
         ref={card} role="dialog" aria-modal="true" aria-label={t(title)} tabIndex={-1}
         className={`${celebrate.card} ${styles.party}`}
       >
-        {!teen && <Pig mood="cheering" size={96} label={t('celebrate.pig')} />}
+        {!teen && <Pig mood="cheering" size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />}
         <p className={celebrate.title}>{t(title)}</p>
         {avatars.length > 0 && (
           <ul className={styles.earned}>

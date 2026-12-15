@@ -30,6 +30,9 @@ export function TrailView({ stops, at, avatar, teen, reducedMotion }: {
     here.current?.scrollIntoView?.({ block: 'center', behavior });
   }, [at, total, reducedMotion]);
 
+  // the window was scrolled to the avatar: the next screen starts at its top
+  useEffect(() => () => window.scrollTo(0, 0), []);
+
   // the avatar covers the stop it stands on, so it carries that stop's sign
   const under = stops[at];
   const sign = [

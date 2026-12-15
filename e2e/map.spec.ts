@@ -45,6 +45,18 @@ test('an approved activity moves the kid one stop along the map', async ({ page 
   await expect(avatar).toHaveAttribute('data-at', '1');
   await expect(page.getByText('Faltan 5 pasos para el cofre')).toBeVisible();
 
+  // scrolling the avatar behind the tab bar must not cover the tabs
+  const onTop = await page.evaluate(() => {
+    const nav = document.querySelector('nav')!.getBoundingClientRect();
+    const el = document.querySelector('[data-testid="map-avatar"]')!;
+    const before = el.getBoundingClientRect();
+    window.scrollBy(0, before.top + before.height / 2 - (nav.top + nav.height / 2));
+    const now = el.getBoundingClientRect();
+    const y = now.top + now.height / 2;
+    return { overlaps: y > nav.top, tab: !!document.elementFromPoint(now.left + now.width / 2, y)?.closest('nav') };
+  });
+  expect(onTop).toEqual({ overlaps: true, tab: true });
+
   // --- kid: sends an invoice, and the next stop waits for a parent ---
   await page.goto('/kid/new');
   await page.getByRole('button', { name: /ayudar/i }).click();
