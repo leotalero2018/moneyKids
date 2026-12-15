@@ -53,6 +53,9 @@ jobs:
       - name: Build the app
         run: npm run build:app
 
+      - name: Check the service worker loads the notification script
+        run: node scripts/check-sw.mjs
+
       # build:deploy is the strict variant the predeploy hook uses, so drift
       # between deploy.lock.json and the installed tree fails CI instead of
       # warning. This covers the two top-level externals only: the staged

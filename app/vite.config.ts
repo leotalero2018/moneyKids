@@ -1,6 +1,13 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// in the worker's own text, so a change to push-sw.js alone still updates
+// installed phones; not every browser compares imported scripts
+const pushSwVersion = createHash('sha256')
+  .update(readFileSync(new URL('./public/push-sw.js', import.meta.url))).digest('hex').slice(0, 12);
 
 export default defineConfig({
   plugins: [
@@ -32,7 +39,9 @@ export default defineConfig({
         // plus the pig's voice clips and their manifest, so it talks offline.
         // Only voice/manifest.json among the JSON files; .hashes.json is dev-only.
         globPatterns: ['**/*.{js,css,html,png,svg,woff2,mp3,wav}', 'voice/manifest.json'],
-        globIgnores: ['**/.hashes.json'],
+        // push-sw.js is loaded by the worker itself, not cached as a page asset
+        globIgnores: ['**/.hashes.json', 'push-sw.js'],
+        importScripts: [`push-sw.js?v=${pushSwVersion}`],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/__/],
       },

@@ -38,6 +38,10 @@ jobs:
           VITE_FB_AUTH_DOMAIN: ${{ secrets.VITE_FB_AUTH_DOMAIN }}
           VITE_FB_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           VITE_FB_STORAGE_BUCKET: ${{ secrets.VITE_FB_STORAGE_BUCKET }}
+          # notifications: with any of these missing the feature is simply off
+          VITE_FB_APP_ID: ${{ secrets.VITE_FB_APP_ID }}
+          VITE_FB_MESSAGING_SENDER_ID: ${{ secrets.VITE_FB_MESSAGING_SENDER_ID }}
+          VITE_FB_VAPID_KEY: ${{ secrets.VITE_FB_VAPID_KEY }}
         run: |
           # .env.production.local wins over the committed .env, so the build
           # never inherits the emulator settings used in development
@@ -46,8 +50,14 @@ jobs:
           VITE_FB_AUTH_DOMAIN=${VITE_FB_AUTH_DOMAIN}
           VITE_FB_PROJECT_ID=${VITE_FB_PROJECT_ID}
           VITE_FB_STORAGE_BUCKET=${VITE_FB_STORAGE_BUCKET}
+          VITE_FB_APP_ID=${VITE_FB_APP_ID}
+          VITE_FB_MESSAGING_SENDER_ID=${VITE_FB_MESSAGING_SENDER_ID}
+          VITE_FB_VAPID_KEY=${VITE_FB_VAPID_KEY}
           EOF
           npm run build:app
+
+      - name: Check the service worker loads the notification script
+        run: node scripts/check-sw.mjs
 
       - name: Build the functions bundle
         run: npm run build -w @money-kids/functions
@@ -71,10 +81,10 @@ jobs:
             --non-interactive \
             --force
 
-      # Three IAM grants the app needs are not created by any deploy: public
-      # invoke on the callables, token signing for kid sign-in, and Storage
-      # rules reading Firestore. Each went missing once and broke production
-      # silently. Check them after every deploy, and fail loudly with the fix.
+      # Four things the app needs are not created by any deploy: public invoke
+      # on the callables, token signing for kid sign-in, Storage rules reading
+      # Firestore, and sending notifications (a grant and three APIs). The first three each went missing
+      # once and broke production silently. Check them after every deploy, and fail loudly with the fix.
       - name: Check production IAM grants
         env:
           PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}

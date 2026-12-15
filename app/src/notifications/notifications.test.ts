@@ -1,0 +1,193 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { collection, deleteDoc, doc, disableNetwork, enableNetwork, getDocsFromServer, writeBatch } from 'firebase/firestore';
+import { auth, db } from '../firebase.js';
+import { kv } from '../lib/storage.js';
+import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
+import { fakePush } from '../test/fakePush.js';
+import {
+  dismissPrompt, notificationState, promptDismissed, refresh, turnOff, turnOn, type Owner,
+} from './notifications.js';
+
+const familyId = 'famN';
+let owner: Owner;
+const phones = async () => (await getDocsFromServer(
+  collection(db, `families/${familyId}/members/${owner.uid}/devices`))).docs;
+
+beforeEach(async () => {
+  for (const key of ['device', 'on', 'dismissed']) kv().removeItem(`mk.notify.${key}`);
+  await clearFirestoreData();
+  await signInTestParent('notifyparent');
+  const uid = auth.currentUser!.uid;
+  owner = { familyId, uid };
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'families', familyId), {
+    name: 'T', language: 'es', currency: 'COP', createdBy: uid, deductionRules: [],
+  });
+  batch.set(doc(db, `families/${familyId}/members`, uid), { role: 'parent', displayName: 'Leo' });
+  await batch.commit();
+});
+
+describe('notificationState', () => {
+  it.each([
+    ['unsupported', { configured: false, needsInstall: true }],
+    ['needs-install', { needsInstall: true, supported: false }],
+    ['unsupported', { supported: false }],
+    ['blocked', { permission: 'denied' }],
+    ['off', { permission: 'granted' }],
+    ['off', {}],
+  ] as const)('%s for %o', async (state, phone) => {
+    expect(await notificationState(fakePush(phone).push, owner.uid)).toBe(state);
+  });
+
+  it('is on only for the parent who turned it on', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    expect(await notificationState(push, owner.uid)).toBe('on');
+    expect(await notificationState(push, 'another-parent')).toBe('off');
+  });
+});
+
+describe('turnOn', () => {
+  it('registers this phone', async () => {
+    const { push } = fakePush();
+    expect(await turnOn(db, push, owner)).toBe('on');
+    const docs = await phones();
+    expect(docs.map((d) => d.get('token'))).toEqual(['tok1']);
+    expect(docs[0]!.id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  });
+
+  it('asks before anything else: Safari forgets the tap after a wait', async () => {
+    const { push } = fakePush();
+    const done = turnOn(db, push, owner);
+    expect(push.requestPermission).toHaveBeenCalledOnce();
+    await done;
+  });
+
+  it.each([['denied', 'blocked'], ['default', 'off']] as const)('a %s answer registers nothing', async (answer, state) => {
+    const { push } = fakePush({ answer });
+    expect(await turnOn(db, push, owner)).toBe(state);
+    expect(push.getToken).not.toHaveBeenCalled();
+    expect(await phones()).toHaveLength(0);
+  });
+
+  it('stays off when the phone gives no token', async () => {
+    const { push } = fakePush();
+    push.getToken.mockRejectedValueOnce(new Error('offline'));
+    await expect(turnOn(db, push, owner)).rejects.toThrow('offline');
+    expect(await notificationState(push, owner.uid)).toBe('off');
+  });
+
+  it('on, off and on again is still one phone', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    const id = (await phones())[0]!.id;
+    await turnOff(db, push, owner);
+    await turnOn(db, push, owner);
+    expect((await phones()).map((d) => d.id)).toEqual([id]);
+  });
+});
+
+describe('refresh', () => {
+  it('replaces a changed token in place', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    const before = (await phones())[0]!;
+    phone.token = 'tok2';
+    await refresh(db, push, owner);
+    const docs = await phones();
+    expect(docs.map((d) => [d.id, d.get('token')])).toEqual([[before.id, 'tok2']]);
+    expect(docs[0]!.get('createdAt')).toEqual(before.get('createdAt'));
+  });
+
+  it('registers again a phone the server dropped', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    await deleteDoc((await phones())[0]!.ref);
+    await refresh(db, push, owner);
+    expect(await phones()).toHaveLength(1);
+  });
+
+  it('does nothing when off', async () => {
+    const { push } = fakePush({ permission: 'granted' });
+    await refresh(db, push, owner);
+    expect(push.getToken).not.toHaveBeenCalled();
+  });
+
+  it('removes the phone once its permission was taken away', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    phone.permission = 'denied';
+    await refresh(db, push, owner);
+    expect(await phones()).toHaveLength(0);
+    expect(await notificationState(push, owner.uid)).toBe('blocked');
+  });
+
+  it('never fails the app, and stays on to try next time', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.getToken.mockRejectedValueOnce(new Error('offline'));
+    await expect(refresh(db, push, owner)).resolves.toBeUndefined();
+    expect(await notificationState(push, owner.uid)).toBe('on');
+  });
+
+  it('does not bring back a phone turned off meanwhile', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    let release!: (token: string) => void;
+    push.getToken.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    const refreshing = refresh(db, push, owner);
+    await turnOff(db, push, owner);
+    release('late');
+    await refreshing;
+    expect(await phones()).toHaveLength(0);
+  });
+});
+
+describe('turnOff', () => {
+  it('removes the phone, then its token', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    await turnOff(db, push, owner);
+    expect(await phones()).toHaveLength(0);
+    expect(push.deleteToken).toHaveBeenCalledOnce();
+    expect(await notificationState(push, owner.uid)).toBe('off');
+  });
+
+  it('stays on when the phone could not be removed', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    // another family's path: the rules refuse the delete
+    await expect(turnOff(db, push, { ...owner, familyId: 'someone-else' })).rejects.toThrow();
+    expect(push.deleteToken).not.toHaveBeenCalled();
+    expect(await notificationState(push, owner.uid)).toBe('on');
+  });
+
+  it('says so when there is no internet, instead of waiting for it', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    await disableNetwork(db);
+    try {
+      await expect(turnOff(db, push, owner)).rejects.toThrow();
+    } finally {
+      await enableNetwork(db);
+    }
+    expect(await notificationState(push, owner.uid)).toBe('on');
+    expect(await phones()).toHaveLength(1);
+  }, 8000);
+
+  it('is off even if the token outlives it', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.deleteToken.mockRejectedValueOnce(new Error('offline'));
+    await turnOff(db, push, owner);
+    expect(await notificationState(push, owner.uid)).toBe('off');
+  });
+});
+
+describe('the inbox card', () => {
+  it('stays dismissed', () => {
+    expect(promptDismissed()).toBe(false);
+    dismissPrompt();
+    expect(promptDismissed()).toBe(true);
+  });
+});

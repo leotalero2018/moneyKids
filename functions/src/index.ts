@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { getMessaging } from 'firebase-admin/messaging';
 import { onCall } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
@@ -13,6 +14,8 @@ import { createParentInviteCore, acceptParentInviteCore } from './parentInvites.
 import { startHelperSessionCore } from './helperSession.js';
 import { flagFromTurnCore } from './helperFlag.js';
 import { mintClientSecret } from './openaiRealtime.js';
+import { notifyInvoiceSentCore, type SendPush } from './notifyInvoiceSent.js';
+import { fcmSender } from './pushSender.js';
 
 initializeApp();
 
@@ -66,4 +69,21 @@ export const onHelperTurn = onDocumentCreated(
       who: String(turn.who ?? ''),
       text: String(turn.text ?? ''),
     });
+  });
+
+// retry: a phone that could not be told is tried again, for up to an hour
+export const onInvoiceEvent = onDocumentCreated(
+  { document: 'families/{familyId}/invoices/{invoiceId}/events/{eventId}', retry: true },
+  async (e) => {
+    // the app and e2e suites run against the emulator and must never reach FCM
+    const send: SendPush = process.env.FUNCTIONS_EMULATOR === 'true'
+      ? async () => 'sent'
+      : fcmSender(getMessaging());
+    await notifyInvoiceSentCore(getFirestore(), send, {
+      familyId: e.params.familyId,
+      invoiceId: e.params.invoiceId,
+      eventId: e.params.eventId,
+      to: String(e.data?.get('to') ?? ''),
+      at: new Date(e.time),
+    }, () => new Date());
   });

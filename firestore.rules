@@ -57,6 +57,26 @@ service cloud.firestore {
         allow update: if isFamilyParent() && memberId == request.auth.uid
           && request.resource.data.role == 'parent';
         allow delete: if false;
+
+        // a parent's phones for push notifications. The member doc is readable
+        // by kids and by the other parent, so tokens live here instead: whoever
+        // can write one decides where a kid's name and amounts are sent
+        match /devices/{deviceId} {
+          function isOwnDevice() { return isFamilyParent() && memberId == request.auth.uid; }
+          function deviceOk() {
+            let d = request.resource.data;
+            return d.keys().hasOnly(['token', 'createdAt', 'updatedAt'])
+              && d.keys().hasAll(['token', 'createdAt', 'updatedAt'])
+              && boundedText(d.token, 4096) && d.token.size() > 0
+              && d.updatedAt == request.time;
+          }
+          allow read, delete: if isOwnDevice();
+          allow create: if isOwnDevice() && deviceOk()
+            && deviceId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+            && request.resource.data.createdAt == request.time;
+          allow update: if isOwnDevice() && deviceOk()
+            && request.resource.data.createdAt == resource.data.createdAt;
+        }
       }
 
       match /kids/{kidId} {
@@ -432,6 +452,11 @@ service cloud.firestore {
         && request.resource.data.familyId is string
         && existsAfter(/databases/$(database)/documents/families/$(request.resource.data.familyId)/members/$(uid));
       allow update, delete: if false;
+    }
+
+    // which phone was told about which send: written by onInvoiceEvent only
+    match /notificationDeliveries/{deliveryId} {
+      allow read, write: if false;
     }
 
     match /{document=**} {

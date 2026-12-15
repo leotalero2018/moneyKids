@@ -13,6 +13,10 @@ const config = {
   authDomain: import.meta.env.VITE_FB_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FB_PROJECT_ID,
   storageBucket: import.meta.env.VITE_FB_STORAGE_BUCKET,
+  // only push notifications need these two; without them the feature is off
+  ...(import.meta.env.VITE_FB_APP_ID && { appId: import.meta.env.VITE_FB_APP_ID }),
+  ...(import.meta.env.VITE_FB_MESSAGING_SENDER_ID
+    && { messagingSenderId: import.meta.env.VITE_FB_MESSAGING_SENDER_ID }),
 };
 
 export interface FirebaseBundle {
