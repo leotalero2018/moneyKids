@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { HELPER_DAILY_SESSIONS } from '@money-kids/shared';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -166,9 +167,9 @@ describe('HelperButton and sheet', () => {
     expect(screen.getByText('¡Muy bien! Cuando termines, toca ¡Lo hice!')).toBeInTheDocument();
   });
 
-  it("the 7th start shows 'Ya usaste el asistente hoy'", async () => {
+  it("the start after the daily limit shows 'Ya usaste el asistente hoy'", async () => {
     await signInTestKid(await seedKid(true));
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < HELPER_DAILY_SESSIONS; i++) {
       await callables(kidBundle()).startHelperSession({ familyId, activityId: 'act1', lang: 'es' });
     }
     await openSheet();
