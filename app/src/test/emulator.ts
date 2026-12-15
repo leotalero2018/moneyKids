@@ -49,10 +49,15 @@ export async function clearFirestoreData(): Promise<void> {
   // BOTH instances: an unacknowledged write on either is replayed after the
   // wipe and turns up in the next test
   await Promise.all([flush(parentFb.db), flush(kidBundle().db)]);
-  const res = await fetch(
+  const wipe = () => fetch(
     `http://127.0.0.1:8480/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
     { method: 'DELETE' },
   );
+  let res = await wipe();
+  // the emulator fails a wipe when it tries to tell a listener whose connection
+  // just closed (a test that went offline, a screen just unmounted), and drops
+  // that listener as it fails, so the next wipe goes through
+  for (let retry = 0; !res.ok && retry < 2; retry++) res = await wipe();
   if (!res.ok) throw new Error(`clearFirestoreData failed: ${res.status} ${await res.text()}`);
 }
 

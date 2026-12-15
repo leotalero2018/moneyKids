@@ -210,6 +210,19 @@
     "tooMuch": "Deductions cannot add up to more than 100%.",
     "namesRequired": "Enter the name in Spanish and in English."
   },
+  "notify": {
+    "title": "Notifications",
+    "promptTitle": "Know when an invoice arrives",
+    "turnOn": "Turn on notifications",
+    "notNow": "Not now",
+    "on": "On for this phone",
+    "turnOff": "Turn off",
+    "help": "We tell you every time your kid sends you an invoice. It shows their name, the activity and the amount, on the lock screen too.",
+    "blocked": "This phone is blocking Money Kids notifications. Allow them in the phone's settings, then open the app again.",
+    "install": "On iPhone, add Money Kids to your home screen first: tap Share, then \"Add to Home Screen\". Open it from there and turn on notifications.",
+    "unsupported": "This phone does not support notifications.",
+    "failed": "That could not be changed. Check your connection and try again."
+  },
   "pin": {
     "title": "Adult PIN",
     "help": "Keeps a kid from wandering into the adult view by accident. It is not a security password.",

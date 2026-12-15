@@ -8,6 +8,7 @@ import { Card } from '../components/Card.js';
 import { Money } from '../components/Money.js';
 import { Spinner } from '../components/Spinner.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
+import { NotificationPrompt } from '../components/NotificationPrompt.js';
 import type { InvoiceDoc } from '../lib/invoiceActions.js';
 import { avatarEmoji } from '../lib/avatars.js';
 import { displayName } from '../lib/kidName.js';
@@ -57,6 +58,7 @@ export function Inbox() {
   return (
     <div className={kidsStyles.screen}>
       <h1>{t('inbox.title')}</h1>
+      <NotificationPrompt />
       {invoices.docs.length === 0 && (
         <>
           <p>{t('inbox.empty')}</p>

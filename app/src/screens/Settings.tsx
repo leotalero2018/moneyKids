@@ -19,6 +19,7 @@ import { DeductionSettings } from './DeductionSettings.js';
 import { clearPin, hasPin, setPin } from '../lib/pin.js';
 import { ProfileSwitcher } from '../components/ProfileSwitcher.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
+import { NotificationSettings } from '../components/NotificationSettings.js';
 import { callableErrorKey } from '../lib/callableErrors.js';
 import { saveLanguage, type Language } from '../i18n/index.js';
 import styles from './Kids.module.css';
@@ -179,6 +180,8 @@ export function Settings() {
           </>
         )}
       </Card>
+
+      <NotificationSettings />
 
       <Card label={t('settings.language')}>
         <h2>{t('settings.language')}</h2>

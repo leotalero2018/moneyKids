@@ -210,6 +210,19 @@
     "tooMuch": "La suma de las deducciones no puede pasar de 100%.",
     "namesRequired": "Escribe el nombre en español y en inglés."
   },
+  "notify": {
+    "title": "Notificaciones",
+    "promptTitle": "Entérate cuando te envíen una factura",
+    "turnOn": "Activar notificaciones",
+    "notNow": "Ahora no",
+    "on": "Activadas en este teléfono",
+    "turnOff": "Desactivar",
+    "help": "Te avisamos cada vez que tu hijo te envía una factura. El aviso muestra su nombre, la actividad y el valor, también con la pantalla bloqueada.",
+    "blocked": "Este teléfono tiene bloqueadas las notificaciones de Money Kids. Permítelas en los ajustes del teléfono y vuelve a abrir la app.",
+    "install": "En iPhone, primero agrega Money Kids a la pantalla de inicio: toca Compartir y luego \"Agregar a inicio\". Ábrela desde ahí y activa las notificaciones.",
+    "unsupported": "Este teléfono no admite notificaciones.",
+    "failed": "No se pudo cambiar. Revisa tu internet e intenta otra vez."
+  },
   "pin": {
     "title": "PIN de adulto",
     "help": "Sirve para que el niño no entre por accidente a la vista de adulto. No es una contraseña de seguridad.",
