@@ -387,7 +387,19 @@
       "prince": "Prince",
       "astronaut": "Astronaut",
       "rocket": "Rocket",
-      "star": "Star"
+      "star": "Star",
+      "robot": "Robot",
+      "peacock": "Peacock",
+      "whale": "Whale",
+      "alien": "Alien",
+      "flamingo": "Flamingo",
+      "genie": "Genie",
+      "eagle": "Eagle",
+      "hedgehog": "Hedgehog",
+      "ghost": "Ghost",
+      "parrot": "Parrot",
+      "elf": "Elf",
+      "crown": "Crown"
     }
   },
   "progress": {

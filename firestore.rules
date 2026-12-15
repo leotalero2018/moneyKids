@@ -82,17 +82,29 @@ service cloud.firestore {
                   && request.resource.data.helperConsent.at == request.time
                   && request.resource.data.helperConsent.textVersion is int));
         }
+        // steps each special avatar needs (app/src/lib/avatars.ts, kept in step
+        // by avatars.test.ts)
+        function specialAvatarSteps() {
+          return {'robot': 5, 'peacock': 10, 'whale': 15, 'alien': 20, 'flamingo': 25, 'genie': 30,
+                  'eagle': 35, 'hedgehog': 40, 'ghost': 45, 'parrot': 50, 'elf': 55, 'crown': 60};
+        }
         function avatarOk() {
           // optional; null clears it. A fixed list (app/src/lib/avatars.ts,
           // kept in step by avatars.test.ts) so nothing else can be stored
           return !request.resource.data.keys().hasAny(['avatar'])
             || request.resource.data.avatar == null
-            || request.resource.data.avatar in ['trex', 'dino', 'dragon', 'unicorn', 'lion', 'tiger', 'panda', 'koala', 'fox', 'cat', 'dog', 'bunny', 'frog', 'monkey', 'penguin', 'owl', 'octopus', 'butterfly', 'shark', 'turtle', 'hero', 'fairy', 'mermaid', 'wizard', 'ninja', 'princess', 'prince', 'astronaut', 'rocket', 'star'];
+            || request.resource.data.avatar in ['trex', 'dino', 'dragon', 'unicorn', 'lion', 'tiger', 'panda', 'koala', 'fox', 'cat', 'dog', 'bunny', 'frog', 'monkey', 'penguin', 'owl', 'octopus', 'butterfly', 'shark', 'turtle', 'hero', 'fairy', 'mermaid', 'wizard', 'ninja', 'princess', 'prince', 'astronaut', 'rocket', 'star']
+            // earned on the map. On create there is no stored kid, so this
+            // branch denies: nobody starts with one
+            || (request.resource.data.avatar in specialAvatarSteps()
+                && resource.data.get('mapSteps', 0) >= specialAvatarSteps()[request.resource.data.avatar]);
         }
         allow get, list: if isFamilyParent() || (isFamilyKid() && kidId == authKidId());
         allow create: if isFamilyParent()
           && request.resource.data.spendableBalance == 0
           && request.resource.data.savingsBalance == 0
+          // only the server counts steps (approveInTransaction)
+          && request.resource.data.get('mapSteps', 0) == 0
           && ageModeOverrideOk()
           && avatarOk()
           // the helper is off by default and the consent record is written by
@@ -100,7 +112,7 @@ service cloud.firestore {
           && !request.resource.data.keys().hasAny(['helperEnabled', 'helperConsent']);
         allow update: if (isFamilyParent()
             && !request.resource.data.diff(resource.data).affectedKeys()
-                 .hasAny(['spendableBalance', 'savingsBalance'])
+                 .hasAny(['spendableBalance', 'savingsBalance', 'mapSteps'])
             && ageModeOverrideOk()
             && avatarOk()
             && helperOk())
