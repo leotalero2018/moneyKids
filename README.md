@@ -163,6 +163,10 @@ lockfile consistency) and fails rather than deploying something subtly wrong.
 
 Going live with the "🐷 Ayúdame" voice helper needs a few steps outside CI (secret, IAM, spend limit, legal review, device check): see [`docs/voice-helper-production.md`](docs/voice-helper-production.md).
 
+## Parent notifications
+
+Parents get a push notification when a kid sends an invoice. It needs three public keys (`VITE_FB_APP_ID`, `VITE_FB_MESSAGING_SENDER_ID`, `VITE_FB_VAPID_KEY`) and stays off without them: see [`docs/parent-notifications-production.md`](docs/parent-notifications-production.md).
+
 ## Pig voice
 
 The pig's lines live in `app/src/voice/lines.json` (Spanish and English). The

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the three IAM grants production needs but that no deploy creates.
-# Each one, when missing, broke the live app with no error in the code:
+# Checks the four IAM grants production needs but that no deploy creates.
+# Each one, when missing, breaks the live app with no error in the code:
 #
 #   1. every callable function lets anyone invoke it (allUsers run.invoker);
 #      the functions check the Firebase sign-in themselves. Missing: the app
@@ -11,6 +11,8 @@
 #   3. the Storage service agent may read Firestore from rules
 #      (firebaserules.firestoreServiceAgent). Missing: every photo and voice
 #      upload is denied.
+#   4. the functions' runtime service account may send push messages, and the
+#      messaging API is on. Missing: parents are never notified.
 #
 # Usage: scripts/check-prod-iam.sh <project-id> [region]
 # Exits non-zero if a grant is missing or cannot be checked. A check the
@@ -73,6 +75,31 @@ if jq -e --arg m "$storage_agent" \
   ok "Storage rules can read Firestore"
 else
   fail "Storage rules cannot read Firestore: photo and voice uploads will be denied. Fix: gcloud projects add-iam-policy-binding $PROJECT --member=$storage_agent --role=roles/firebaserules.firestoreServiceAgent --condition=None"
+fi
+
+# 4. the functions can send notifications
+if [ -n "$runtime_sa" ]; then
+  can_send=""
+  for role in $(jq -r --arg m "serviceAccount:$runtime_sa" \
+      '.bindings[]? | select(any(.members[]; .==$m)) | .role' <<<"$project_policy"); do
+    case "$role" in
+      projects/*) perms=$("$GCLOUD" iam roles describe "${role##*/}" --project "$PROJECT" --format='value(includedPermissions)' 2>/dev/null) ;;
+      *) perms=$("$GCLOUD" iam roles describe "$role" --format='value(includedPermissions)' 2>/dev/null) ;;
+    esac || { can_send="${can_send:-unknown}"; continue; }
+    case ";$perms;" in *";cloudmessaging.messages.create;"*) can_send=yes; break ;; esac
+  done
+  case "$can_send" in
+    yes) ok "$runtime_sa can send notifications" ;;
+    unknown) warn "could not read every role of $runtime_sa, so sending notifications was not checked" ;;
+    *) fail "$runtime_sa cannot send notifications. Fix: gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$runtime_sa --role=roles/firebasecloudmessaging.admin --condition=None" ;;
+  esac
+fi
+if enabled=$("$GCLOUD" services list --enabled --project "$PROJECT" \
+    --filter='config.name=fcm.googleapis.com' --format='value(config.name)' 2>/dev/null); then
+  if [ -n "$enabled" ]; then ok "the messaging API is on"
+  else fail "the messaging API is off: no notification can be sent. Fix: gcloud services enable fcm.googleapis.com --project $PROJECT"; fi
+else
+  warn "could not list enabled APIs (the deployer needs serviceusage.services.list), so the messaging API was not checked"
 fi
 
 exit "$failed"
