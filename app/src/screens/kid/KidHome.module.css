@@ -56,4 +56,4 @@
 /* 5-8: activities one per row, so each has room for its words */
 .options { display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-5); }
 /* 5-8: the character button grows to fit its words under the picture */
-.avatarWords { width: auto; height: auto; min-width: 4rem; padding: var(--s-2) var(--s-3); border-radius: var(--radius); }
+.avatarWords { color: var(--c-ink); width: auto; height: auto; min-width: 4rem; padding: var(--s-2) var(--s-3); border-radius: var(--radius); }

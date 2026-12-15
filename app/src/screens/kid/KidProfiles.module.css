@@ -19,3 +19,5 @@
   background: none; border: none; cursor: pointer;
 }
 .avatarPic { font-size: 3.5rem; line-height: 1; }
+/* the back control's 5-8 caption takes the text colour */
+.back { color: var(--c-ink); }

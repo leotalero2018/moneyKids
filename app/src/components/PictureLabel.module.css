@@ -1,2 +1,2 @@
 .stack { display: inline-flex; flex-direction: column; align-items: center; gap: var(--s-1); line-height: 1; }
-.words { font-size: var(--f-small); font-weight: 700; line-height: 1.15; text-align: center; color: var(--c-ink); }
+.words { font-size: var(--f-small); font-weight: 700; line-height: 1.15; text-align: center; color: inherit; }
