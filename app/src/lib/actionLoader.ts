@@ -18,21 +18,29 @@ function emit() { listeners.forEach((l) => l()); }
 export const MAX_ACTION_MS = 15_000;
 
 let generation = 0;
+const timers = new Set<ReturnType<typeof setTimeout>>();
 
+/**
+ * Only the app-wide loader times out. A screen's own `busy` flag (useBusy)
+ * stays on until the work settles, so the payout and approval buttons that
+ * read it never re-enable while their callable is in flight.
+ */
 export function beginAction(): () => void {
   pending += 1;
   emit();
   const gen = generation;
   let done = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const end = () => {
     // ending twice, or after a reset, must not hide another action's loader
     if (done || gen !== generation) return;
     done = true;
-    clearTimeout(timer);
-    pending = Math.max(0, pending - 1);
+    if (timer !== undefined) { clearTimeout(timer); timers.delete(timer); }
+    pending -= 1;
     emit();
   };
-  const timer = setTimeout(end, MAX_ACTION_MS);
+  timer = setTimeout(end, MAX_ACTION_MS);
+  timers.add(timer);
   return end;
 }
 
@@ -58,18 +66,30 @@ export function useBusy(): [boolean, (busy: boolean) => void] {
   const [busy, setBusyState] = useState(false);
   const end = useRef<(() => void) | null>(null);
   const mounted = useRef(true);
+  const busyRef = useRef(false);
   const setBusy = useCallback((next: boolean) => {
     // an await that lands after unmount would start an action nothing ends
-    if (next && !end.current && mounted.current) end.current = beginAction();
+    if (!mounted.current) return;
+    busyRef.current = next;
+    if (next && !end.current) end.current = beginAction();
     if (!next && end.current) { end.current(); end.current = null; }
     setBusyState(next);
   }, []);
   useEffect(() => {
-    mounted.current = true; // StrictMode unmounts and remounts once in dev
+    mounted.current = true;
+    // StrictMode unmounts and remounts once in dev: a busy flag that survived
+    // the remount takes its loader back
+    if (busyRef.current && !end.current) end.current = beginAction();
     return () => { mounted.current = false; end.current?.(); end.current = null; };
   }, []);
   return [busy, setBusy];
 }
 
 /** Tests only: forgets every action in flight. */
-export function resetActions() { generation += 1; pending = 0; emit(); }
+export function resetActions() {
+  generation += 1;
+  timers.forEach(clearTimeout);
+  timers.clear();
+  pending = 0;
+  emit();
+}

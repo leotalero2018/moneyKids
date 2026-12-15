@@ -17,6 +17,8 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 export function Button({ variant = 'primary', onClick, disabled, className, children, ...rest }: Props) {
   const [running, setRunning] = useState(false);
   const mounted = useRef(true);
+  // a late settle from an earlier, timed-out tap must not end a newer one
+  const run = useRef(0);
   useEffect(() => {
     mounted.current = true; // StrictMode unmounts and remounts once in dev
     return () => { mounted.current = false; };
@@ -26,8 +28,11 @@ export function Button({ variant = 'primary', onClick, disabled, className, chil
     const result = onClick?.(e);
     if (!isThenable(result)) return;
     setRunning(true);
-    // never latch: an offline write may not settle for minutes (see MAX_ACTION_MS)
-    const release = () => { if (mounted.current) setRunning(false); };
+    const id = ++run.current;
+    // never latch: a direct Firestore write settles only on server ack, which
+    // offline may be minutes away. Screens that move money keep their own
+    // `busy` flag on until settle, so this timeout never re-enables those.
+    const release = () => { if (mounted.current && run.current === id) setRunning(false); };
     const timer = setTimeout(release, MAX_ACTION_MS);
     void trackAction(Promise.resolve(result)).catch(() => {}).finally(() => {
       clearTimeout(timer);

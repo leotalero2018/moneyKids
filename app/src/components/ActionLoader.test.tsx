@@ -97,6 +97,28 @@ describe('Button loading', () => {
     expect(btn).not.toHaveAttribute('aria-busy');
   });
 
+  it('a late settle from a timed-out tap does not end a newer tap', async () => {
+    vi.useFakeTimers();
+    try {
+      const first = deferred();
+      const second = deferred();
+      const runs = [first.promise, second.promise];
+      render(<Button onClick={() => runs.shift()}>Guardar</Button>);
+      const btn = screen.getByRole('button', { name: 'Guardar' });
+      act(() => { btn.click(); });
+      act(() => { vi.advanceTimersByTime(MAX_ACTION_MS); });
+      expect(btn).not.toBeDisabled();
+      act(() => { btn.click(); });
+      expect(btn).toHaveAttribute('aria-busy', 'true');
+      await act(async () => { first.resolve(); await first.promise; });
+      expect(btn).toHaveAttribute('aria-busy', 'true');
+      await act(async () => { second.resolve(); await second.promise; });
+      expect(btn).not.toHaveAttribute('aria-busy');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps a caller className alongside its own', () => {
     render(<Button className="extra">Hola</Button>);
     expect(screen.getByRole('button', { name: 'Hola' }).className).toMatch(/extra/);
