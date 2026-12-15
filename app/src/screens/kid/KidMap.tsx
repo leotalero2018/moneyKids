@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { collection, doc, query, updateDoc, where } from 'firebase/firestore';
 import { useFirebase } from '../../firebase/FirebaseContext.js';
 import { useCollection } from '../../hooks/useCollection.js';
@@ -9,9 +10,12 @@ import { Pig } from '../../components/Pig.js';
 import { Spinner } from '../../components/Spinner.js';
 import { useNarration } from '../../voice/VoiceContext.js';
 import { milestoneAvatar, type SpecialAvatarId } from '../../lib/avatars.js';
+import type { OfferedActivity } from '../../lib/offered.js';
+import { MapPaths } from '../../map/MapPaths.js';
+import { choosePaths, type PathInvoice } from '../../map/paths.js';
 import { levelAt, TrailView } from '../../map/TrailView.js';
 import { MapParty } from '../../map/MapParty.js';
-import { buildTrail, stepsToMilestone, type TrailInvoice } from '../../map/trail.js';
+import { buildTrail, stepsToMilestone, stopPosition, type TrailInvoice } from '../../map/trail.js';
 import { useMapJourney, type Party } from '../../map/useMapJourney.js';
 import { useReducedMotion } from '../../map/useReducedMotion.js';
 import styles from '../../map/map.module.css';
@@ -33,13 +37,23 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
   const { at, hopping, party, dismiss } = useMapJourney({ familyId, kidId, steps, reducedMotion });
   const [error, setError] = useState(false);
 
-  // the same query as Home, so no new index. Not waited for: it only adds the
-  // colours and the waiting stop
-  const invoices = useCollection<TrailInvoice>(
+  // the same queries as Home, so no new index. The trail does not wait for
+  // them (it only gets its colours and the waiting stop); the fork does
+  const invoices = useCollection<TrailInvoice & PathInvoice>(
     query(collection(db, `families/${familyId}/invoices`), where('kidId', '==', kidId)),
   );
+  const activities = useCollection<OfferedActivity>(
+    query(collection(db, `families/${familyId}/activities`), where('active', '==', true)),
+  );
+  const loaded = !invoices.loading && !activities.loading;
+  const paths = useMemo(() => choosePaths(activities.docs, invoices.docs), [activities.docs, invoices.docs]);
+  // the gap is there from the start, so nothing jumps when the paths appear
+  const forkAfter = steps + 1;
+  const forking = loaded && !hopping && !party;
   const stops = useMemo(() => buildTrail(steps, invoices.docs), [steps, invoices.docs]);
   const left = stepsToMilestone(at);
+  // the "sent" clip is still playing: the pig must not talk over it
+  const justSent = (useLocation().state as { justSent?: boolean } | null)?.justSent === true;
 
   function wear(avatar: SpecialAvatarId) {
     setError(false);
@@ -52,7 +66,12 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
   return (
     <div className={styles.screen}>
       <div className={styles.top}>
-        {!teen && <MapPig party={party} left={left} auto={ageMode === '5-8' && !hopping} />}
+        {!teen && (
+          <MapPig
+            party={party} left={left} choosing={forking && paths.length > 1}
+            auto={ageMode === '5-8' && !hopping && (party !== null || (loaded && !justSent))}
+          />
+        )}
         <div>
           <h1>{t('map.title')}</h1>
           <p className={styles.left}>
@@ -63,7 +82,16 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
           {error && <ErrorBanner />}
         </div>
       </div>
-      <TrailView stops={stops} at={at} avatar={kid.avatar} teen={teen} reducedMotion={reducedMotion} />
+      <TrailView
+        stops={stops} at={at} avatar={kid.avatar} teen={teen} reducedMotion={reducedMotion} forkAfter={forkAfter}
+      >
+        {forking && (
+          <MapPaths
+            paths={paths}
+            fromX={stopPosition(forkAfter, stops.length).x} toX={stopPosition(forkAfter + 1, stops.length).x}
+          />
+        )}
+      </TrailView>
       {party && <MapParty party={party} teen={teen} onWear={wear} onClose={dismiss} />}
     </div>
   );
@@ -74,16 +102,18 @@ const NEAR = 2;
 
 /**
  * Its own component so that teens, who have no pig, register no line to say.
- * `auto` stays off while the avatar hops, so the pig speaks once, on arrival,
- * instead of cutting itself off at every stop.
+ * `auto` stays off while the avatar hops and while the paths load, so the pig
+ * speaks once instead of cutting itself off.
  */
-function MapPig({ party, left, auto }: { party: Party | null; left: number; auto: boolean }) {
+function MapPig({ party, left, choosing, auto }: {
+  party: Party | null; left: number; choosing: boolean; auto: boolean;
+}) {
   const { t } = useTranslation();
   // only with someone to show: a welcome has nothing earned yet, and the chests
   // after the last avatar hold no new friend
   const clip = party?.milestones.some((m) => milestoneAvatar(m) !== null)
     ? (party.kind === 'first' ? 'map_first' : 'map_unlock')
-    : !party && left <= NEAR ? 'map_chest_near' : 'map_hop';
+    : !party && left <= NEAR ? 'map_chest_near' : choosing ? 'map_choose' : 'map_hop';
   const say = useNarration(clip, { auto });
   return <Pig size={64} label={t('voice.pigReplay')} onTap={say} />;
 }

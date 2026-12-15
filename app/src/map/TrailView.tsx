@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { avatarEmoji, isSpecialAvatar, milestoneAvatar, STEPS_PER_MILESTONE } from '../lib/avatars.js';
-import { stopPosition, trailHeight, TRAIL_WIDTH, type Stop } from './trail.js';
+import { FORK_SPAN, stopPosition, trailHeight, TRAIL_WIDTH, type Stop } from './trail.js';
 import styles from './map.module.css';
 
 /** The level a milestone stop stands for: the 5th stop is level 2. */
@@ -9,26 +9,29 @@ export const levelAt = (stop: number) => stop / STEPS_PER_MILESTONE + 1;
 
 /**
  * The winding path. `at` is how many steps to draw as done right now: while
- * the avatar is hopping it is behind the kid's real steps.
+ * the avatar is hopping it is behind the kid's real steps. `children` is drawn
+ * in the gap the trail leaves above stop `forkAfter`.
  */
-export function TrailView({ stops, at, avatar, teen, reducedMotion }: {
+export function TrailView({ stops, at, avatar, teen, reducedMotion, forkAfter, children }: {
   stops: Stop[]; at: number; avatar: string | null | undefined; teen: boolean; reducedMotion: boolean;
+  forkAfter: number; children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const here = useRef<HTMLSpanElement>(null);
   const first = useRef(true);
   const total = stops.length;
   const place = (n: number) => {
-    const { x, y } = stopPosition(n, total);
+    const { x, y } = stopPosition(n, total, forkAfter);
     return { left: `${(x / TRAIL_WIDTH) * 100}%`, top: y };
   };
 
-  // keep the kid's place in view: at once when the map opens, gently after
+  // keep the kid's place in view, low on the screen so the fork above it shows:
+  // at once when the map opens, gently after
   useEffect(() => {
     const behavior = first.current || reducedMotion ? 'auto' : 'smooth';
     first.current = false;
-    here.current?.scrollIntoView?.({ block: 'center', behavior });
-  }, [at, total, reducedMotion]);
+    here.current?.scrollIntoView?.({ block: 'end', behavior });
+  }, [at, total, forkAfter, reducedMotion]);
 
   // the window was scrolled to the avatar: the next screen starts at its top
   useEffect(() => () => window.scrollTo(0, 0), []);
@@ -40,20 +43,24 @@ export function TrailView({ stops, at, avatar, teen, reducedMotion }: {
     under?.milestone && !teen && '🎁',
   ].filter(Boolean).join('');
 
-  const points = stops.map((s) => stopPosition(s.n, total));
-  // each piece leaves and arrives going straight up, which makes the path wind
+  const points = stops.map((s) => stopPosition(s.n, total, forkAfter));
+  // each piece leaves and arrives going straight up, which makes the path wind;
+  // the fork's own lines cross the gap
   const path = points.reduce((d, p, i) => {
-    if (i === 0) return `M${p.x} ${p.y}`;
+    if (i === 0 || i === forkAfter) return `${d}M${p.x} ${p.y}`;
     const q = points[i - 1]!;
     const mid = (p.y + q.y) / 2;
     return `${d} C${q.x} ${mid} ${p.x} ${mid} ${p.x} ${p.y}`;
   }, '');
 
   return (
-    <div className={teen ? `${styles.trail} ${styles.teen}` : styles.trail} style={{ height: trailHeight(total) }}>
-      <svg className={styles.path} viewBox={`0 0 ${TRAIL_WIDTH} ${trailHeight(total)}`} preserveAspectRatio="none" aria-hidden="true">
+    <div className={teen ? `${styles.trail} ${styles.teen}` : styles.trail} style={{ height: trailHeight(total, forkAfter) }}>
+      <svg className={styles.path} viewBox={`0 0 ${TRAIL_WIDTH} ${trailHeight(total, forkAfter)}`} preserveAspectRatio="none" aria-hidden="true">
         <path d={path} />
       </svg>
+      <div className={styles.fork} style={{ top: stopPosition(forkAfter + 1, total, forkAfter).y, height: FORK_SPAN }}>
+        {children}
+      </div>
       <ol className={styles.stops}>
         {stops.map((s) => {
           const kind = s.kind === 'done' && s.n > at ? 'next' : s.kind;
