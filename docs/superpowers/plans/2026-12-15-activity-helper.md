@@ -16,7 +16,7 @@
 - The OpenAI key lives only in the Functions runtime as secret `OPENAI_API_KEY` (`defineSecret`). It is never in the app bundle, Firestore or logs.
 - The instructions sent to OpenAI hold only the activity's title, description and pillar, the age mode and the language. They never include the kid's name or any other kid field.
 - The helper is off by default. It needs `helperEnabled === true` and `helperConsent.textVersion === HELPER_CONSENT_VERSION` on the kid doc, and only a parent can write either.
-- Limits: 6 started sessions per kid per day (day = America/Bogota), 5 minutes per session, and the session ends after 60 s of silence.
+- Limits: 4 started sessions per kid per day (20 minutes; day = America/Bogota), 5 minutes per session, and the session ends after 60 s of silence.
 - No audio is stored. Turn text is at most 500 characters, with at most 200 turns per session (ids `t000`–`t199`).
 - `flagged` and `flagReasons` are written only by the server, and a flag is never unset.
 - Copy is fixed by the spec: "Asistente de voz", "🐷 Ayúdame", "Terminar", "¡Muy bien! Cuando termines, toca ¡Lo hice!", "Ya usaste el asistente hoy", "Lo que preguntó al asistente", "Conversaciones con el asistente", "con factura" / "sin factura", "🐷 usó el asistente", and the consent text from the spec's "Parent switch" section. English equivalents go in `en.json`.
@@ -30,7 +30,7 @@
 2. **A kid sending an invoice for an activity they used the helper on twice, across a returned and resend cycle.** Both sessions link once and the second send links nothing new. Test in Task 6: `linkHelperSessions` called twice links each session once.
 3. **The parent deletes or renames the activity after a conversation.** Progreso and the invoice still show the conversation under the title saved at start (`activityTitle`). Test in Task 10.
 4. **A 5–8 kid who never speaks.** The silence timer ends the session after 60 s, with no turns and "sin texto" for the parent. Test in Task 8 with fake timers.
-5. **Microphone permission denied.** A friendly message appears and nothing hangs. The session still counts, which is accepted because the budget of 6 leaves room. Test in Task 8: `connectHelper` rejects with `NotAllowedError`, and the sheet shows `helper.micDenied`.
+5. **Microphone permission denied.** A friendly message appears and nothing hangs. The session still counts, which is accepted: the 4 a day include failed starts. Test in Task 8: `connectHelper` rejects with `NotAllowedError`, and the sheet shows `helper.micDenied`.
 
 ---
 
@@ -44,7 +44,8 @@
 - Produces:
   - `HELPER_CONSENT_VERSION = 1`
   - `HELPER_SESSION_SECONDS = 300`
-  - `HELPER_DAILY_SESSIONS = 6`
+  - `HELPER_DAILY_SESSIONS = 4`
+  - `HELPER_LINK_WINDOW_HOURS = 24`
   - `HELPER_SILENCE_SECONDS = 60`
   - `HELPER_MAX_TURNS = 200`
   - `HELPER_MAX_TURN_CHARS = 500`
@@ -189,7 +190,7 @@
   - `refuses an inactive activity`
   - `creates the session doc with endsBy = now + 300 s and activityTitle in the requested language`
   - `the instructions passed to mint contain the activity title and not the kid name 'Mia'`
-  - `the 7th session on the same Bogota day is refused with daily-limit; the next Bogota day is allowed`
+  - `the 5th session on the same Bogota day is refused with daily-limit; the next Bogota day is allowed`
   - `mint failure throws unavailable and keeps the session`
 - [ ] **Step 2: Run them to see them fail.** Run `npm run build -w @money-kids/functions; firebase emulators:exec --only firestore,auth --project money-kids-test "npx vitest run --root functions src/helperSession.test.ts"`. Expected: FAIL.
 - [ ] **Step 3: Implement the core and wire it in `index.ts` and `callables.ts`.**
@@ -229,7 +230,7 @@
   - `interface HelperSession { id; kidId; activityId; activityTitle; startedAt: Date; endsBy: Date; invoiceId: string|null; flagged: boolean; flagReasons: string[]; seenByParentAt: Date|null }`
   - `interface HelperTurn { id: string; who: 'kid'|'helper'|'flag'; text: string; at: Date|null }`
   - `appendTurn(fb, familyId, sessionId, index: number, who, text): Promise<void>`: `setDoc` at `turnId(index)` with `at: serverTimestamp()`, and trims text to 500
-  - `linkHelperSessions(fb, { familyId, kidId, activityId, invoiceId }): Promise<number>`: queries the kid's sessions with `activityId == a` and `invoiceId == null`, then updates each with `invoiceId`
+  - `linkHelperSessions(fb, { familyId, kidId, activityId, invoiceId }): Promise<number>`: queries the kid's sessions with `activityId == a`, `invoiceId == null` and `startedAt` in the last `HELPER_LINK_WINDOW_HOURS`, then updates each with `invoiceId`
   - `sessionsQuery.forInvoice(db, familyId, invoiceId)`
   - `sessionsQuery.forKidWeek(db, familyId, kidId, weekStart: Date, weekEnd: Date)`: orders by `startedAt` desc
   - `sessionsQuery.unseenFlags(db, familyId, kidId)`: `flagged == true`, `seenByParentAt == null`
@@ -311,7 +312,7 @@
   - `Terminar ends the session and shows the closing line`
   - `60 s with no events ends the session`; uses `vi.useFakeTimers`
   - `300 s ends a live session even while talking`
-  - `the 7th start shows 'Ya usaste el asistente hoy'`
+  - `the start after the daily limit shows 'Ya usaste el asistente hoy'`
   - `mic denied shows the friendly message`
   - `a connection error ends cleanly, keeping turns`
   - `a tell_an_adult event writes a flag turn and acknowledges the tool`

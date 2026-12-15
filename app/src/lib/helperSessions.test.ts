@@ -126,6 +126,20 @@ describe('linkHelperSessions', () => {
     expect(await get('lastWeek')).toBeNull();
   });
 
+  it('a repeated activity: each invoice gets only the conversations since the one before', async () => {
+    const args = { familyId, kidId: 'k1', activityId: 'a1' };
+    const linked = async (s: string) =>
+      (await getDocFromServer(doc(parentFb.db, `families/${familyId}/helperSessions/${s}`))).get('invoiceId');
+    await seedSession('first');
+    const inv1 = await makeInvoice('a1');
+    expect(await linkHelperSessions(kidBundle(), { ...args, invoiceId: inv1 })).toBe(1);
+    await seedSession('second');
+    const inv2 = await makeInvoice('a1');
+    expect(await linkHelperSessions(kidBundle(), { ...args, invoiceId: inv2 })).toBe(1);
+    expect(await linked('first')).toBe(inv1);
+    expect(await linked('second')).toBe(inv2);
+  });
+
   it('calling linkHelperSessions twice links each session once', async () => {
     await seedAll();
     const invoiceId = await makeInvoice('a1');
