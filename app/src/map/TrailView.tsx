@@ -30,6 +30,13 @@ export function TrailView({ stops, at, avatar, teen, reducedMotion }: {
     here.current?.scrollIntoView?.({ block: 'center', behavior });
   }, [at, total, reducedMotion]);
 
+  // the avatar covers the stop it stands on, so it carries that stop's sign
+  const under = stops[at];
+  const sign = [
+    under?.kind === 'waiting' && '⏳',
+    under?.milestone && !teen && '🎁',
+  ].filter(Boolean).join('');
+
   const points = stops.map((s) => stopPosition(s.n, total));
   // each piece leaves and arrives going straight up, which makes the path wind
   const path = points.reduce((d, p, i) => {
@@ -54,7 +61,7 @@ export function TrailView({ stops, at, avatar, teen, reducedMotion }: {
           const chest = s.milestone && !teen
             ? (done && avatarEmoji(milestoneAvatar(s.n / STEPS_PER_MILESTONE))) || '🎁'
             : null;
-          const icon = kind === 'waiting' ? '⏳' : chest ?? (done ? '✓' : '?');
+          const icon = chest ?? (done ? '✓' : '?');
           return (
             <li
               key={s.n} style={place(s.n)} data-stop={s.n} data-kind={kind}
@@ -66,9 +73,7 @@ export function TrailView({ stops, at, avatar, teen, reducedMotion }: {
                 s.milestone && styles.milestone, current && styles.current,
               ].filter(Boolean).join(' ')}
             >
-              <span aria-hidden="true" className={styles.icon}>
-                {icon}{kind === 'waiting' && chest}
-              </span>
+              {!current && <span aria-hidden="true" className={styles.icon}>{icon}</span>}
               {level && <span className={styles.level}>{level}</span>}
               <span className="visually-hidden">
                 {t(done ? 'map.stepDone' : 'map.step', { n: s.n })}
@@ -84,6 +89,7 @@ export function TrailView({ stops, at, avatar, teen, reducedMotion }: {
       >
         {/* a new key restarts the jump on every hop */}
         <span key={at} className={styles.jump}>{avatarEmoji(avatar) ?? '✨'}</span>
+        {sign && <span className={styles.sign}>{sign}</span>}
       </span>
     </div>
   );

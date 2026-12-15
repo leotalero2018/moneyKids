@@ -112,6 +112,8 @@ describe('KidMap', () => {
     await waitFor(() => expect(stop(8)).toHaveAttribute('data-kind', 'waiting'));
     expect(stop(8)).toHaveTextContent('Esperando a un adulto');
     expect(stops('waiting')).toHaveLength(1);
+    // the avatar covers that stop, so it carries the sign
+    expect(avatar()).toHaveTextContent('⏳');
   });
 
   it('a kid doc without mapSteps and without an avatar: a fresh trail and a sparkle', async () => {

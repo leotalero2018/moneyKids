@@ -31,13 +31,6 @@
 .milestone { width: 4.25rem; height: 4.25rem; font-size: 2.25rem; }
 .milestone.next { border-style: solid; border-color: var(--c-coin); }
 
-/* the avatar covers the stop it stands on, so that stop's sign moves to the
-   avatar's corner; a plain "?" there would say nothing */
-.current .icon {
-  position: absolute; right: -1.1rem; bottom: -0.9rem; z-index: 3; font-size: 1.5rem;
-  padding: 0.25rem; border-radius: 999px; background: var(--c-surface);
-}
-.current.next:not(.milestone) .icon { display: none; }
 .waiting::before {
   content: ''; position: absolute; inset: -1.1rem; border-radius: 50%;
   background: var(--c-pink); opacity: 0.45;
@@ -49,14 +42,17 @@
   background: var(--c-surface); box-shadow: 0 0 0 3px var(--c-accent);
 }
 .jump { display: block; }
+.sign {
+  position: absolute; right: -0.9rem; bottom: -0.7rem; padding: 0.3rem; border-radius: 999px;
+  font-size: 1.4rem; background: var(--c-surface); box-shadow: var(--shadow);
+}
 
 /* 12-16: plain flat stops, with the level written under each milestone */
 .teen .done { box-shadow: none; }
 .teen .stop { width: 2.75rem; height: 2.75rem; font-size: 1.1rem; }
 .teen .path path { stroke-width: 8; }
 .teen .avatar { width: 3.75rem; height: 3.75rem; margin: -1.875rem 0 0 -1.875rem; font-size: 2.25rem; }
-.teen .next:not(.current) .icon { display: none; }
-.teen .current.milestone.next .icon { display: none; }
+.teen .next .icon { display: none; }
 .level {
   position: absolute; top: calc(100% + 0.35rem); left: 50%; transform: translateX(-50%); z-index: 3;
   padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--c-surface); color: var(--c-ink);
@@ -64,11 +60,13 @@
 }
 .teen .current .level { top: calc(100% + 0.75rem); }
 
-.party { max-height: calc(100dvh - 2rem); overflow-y: auto; width: min(26rem, calc(100vw - 2rem)); }
+.party { max-height: calc(100dvh - 2rem); width: min(26rem, calc(100vw - 2rem)); }
 .party:focus { outline: none; }
 .party > * { flex: none; }
+/* many prizes scroll inside the card, so the way out never leaves the screen */
+.party > .earned { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .earned {
-  list-style: none; margin: var(--s-2) 0; padding: var(--s-2) 0; width: 100%;
+  list-style: none; margin: var(--s-2) 0; padding: var(--s-2); width: 100%;
   display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s-4);
 }
 .earned li { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); font-weight: 700; }
