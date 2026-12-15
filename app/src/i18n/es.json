@@ -409,5 +409,34 @@
   "guide": {
     "link": "Cómo funciona",
     "emptyHint": "¿Primera vez? Mira cómo funciona"
+  },
+  "helper": {
+    "button": "🐷 Ayúdame",
+    "title": "Asistente de voz",
+    "finish": "Terminar",
+    "close": "Cerrar",
+    "closing": "¡Muy bien! Cuando termines, toca ¡Lo hice!",
+    "connecting": "Conectando con el cerdito…",
+    "listening": "Te escucho…",
+    "talking": "El cerdito habla…",
+    "errors": {
+      "daily-limit": "Ya usaste el asistente hoy",
+      "helper-off": "El asistente está apagado. Pídele a un adulto que lo encienda.",
+      "mic-denied": "No pude usar el micrófono. Pídele a un adulto que te deje usarlo y vuelve a intentar.",
+      "unavailable": "El asistente no está disponible ahora. Inténtalo de nuevo más tarde."
+    },
+    "consent": "Tu hijo habla con un asistente de inteligencia artificial (OpenAI) que lo guía en la actividad. Su voz se envía a OpenAI; guardamos solo el texto, que verás en cada factura.",
+    "activate": "Activar",
+    "cancel": "Cancelar",
+    "flagUnseen": "Conversación con el asistente por revisar",
+    "flagRedirect": "Le sugirió hablar con un adulto",
+    "askedTitle": "Lo que preguntó al asistente",
+    "conversations": "Conversaciones con el asistente",
+    "noConversations": "Sin conversaciones esta semana",
+    "withInvoice": "con factura",
+    "withoutInvoice": "sin factura",
+    "usedHelper": "🐷 usó el asistente",
+    "noText": "🐷 {{minutes}} min, sin texto",
+    "minutes": "{{count}} min"
   }
 }

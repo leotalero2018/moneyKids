@@ -4,6 +4,7 @@ import {
 import { KID_EDITABLE, canTransition, type InvoiceStatus } from '@money-kids/shared';
 import type { FirebaseBundle } from '../firebase.js';
 import type { InvoiceDoc } from './invoiceActions.js';
+import { linkHelperSessions } from './helperSessions.js';
 
 const MAX_DESCRIPTION = 1000;
 const MAX_NOTE = 500;
@@ -158,4 +159,18 @@ export async function sendInvoice(fb: FirebaseBundle, args: {
     },
   );
   await batch.commit();
+
+  // The send already succeeded; attaching helper conversations to it is a
+  // convenience for the parent, so a failure here is logged and swallowed.
+  // Log the invoice id only: no kid or session ids, never transcript text.
+  if (args.invoice.activityId) {
+    try {
+      await linkHelperSessions(fb, {
+        familyId: args.familyId, kidId: args.invoice.kidId,
+        activityId: args.invoice.activityId, invoiceId: args.invoice.id,
+      });
+    } catch {
+      console.warn(`could not link helper sessions to invoice ${args.invoice.id}`);
+    }
+  }
 }

@@ -21,6 +21,7 @@ import { ErrorBanner } from '../components/ErrorBanner.js';
 import { Money } from '../components/Money.js';
 import { Spinner } from '../components/Spinner.js';
 import { MoneyInput } from '../components/MoneyInput.js';
+import { HelperInvoiceCard } from '../helper/HelperConversations.js';
 import { avatarEmoji } from '../lib/avatars.js';
 import { displayName } from '../lib/kidName.js';
 import styles from './InvoiceDetail.module.css';
@@ -200,6 +201,8 @@ export function InvoiceDetail() {
           </section>
         )}
       </Card>
+
+      <HelperInvoiceCard familyId={familyId!} invoiceId={data.id} />
 
       {uploading && <p role="status">{t('review.voiceReplyUploading')}</p>}
 

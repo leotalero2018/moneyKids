@@ -16,6 +16,7 @@ import { Spinner } from '../components/Spinner.js';
 import styles from './Kids.module.css';
 
 import { avatarEmoji } from '../lib/avatars.js';
+import { HelperFlagBadge, HelperSwitch } from '../helper/HelperSwitch.js';
 
 interface Kid {
   avatar?: string | null;
@@ -26,6 +27,8 @@ interface Kid {
   deductionsEnabled: boolean;
   spendableBalance: number;
   savingsBalance: number;
+  helperEnabled?: boolean;
+  helperConsent?: { byUid: string; textVersion: number } | null;
 }
 
 export function Kids() {
@@ -123,7 +126,7 @@ export function Kids() {
       {kids.loading && <Spinner />}
       {kids.docs.map((kid) => (
         <Card key={kid.id} label={kid.name}>
-          <h2>{avatarEmoji(kid.avatar) && <span aria-hidden="true">{avatarEmoji(kid.avatar)} </span>}{kid.name}</h2>
+          <h2>{avatarEmoji(kid.avatar) && <span aria-hidden="true">{avatarEmoji(kid.avatar)} </span>}{kid.name}{' '}<HelperFlagBadge familyId={familyId!} kidId={kid.id} /></h2>
           <p>
             {t('money.spendable')}: <Money amount={kid.spendableBalance} />
             {' · '}
@@ -138,6 +141,7 @@ export function Kids() {
             />
             {t('kids.deductions')}
           </label>
+          <HelperSwitch familyId={familyId!} kid={kid} />
           <label htmlFor={`mode-${kid.id}`}>{t('kids.ageMode')}</label>
           <select
             id={`mode-${kid.id}`}

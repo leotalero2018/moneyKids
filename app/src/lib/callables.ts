@@ -29,6 +29,10 @@ export interface Callables {
   createParentInvite: HttpsCallable<{ familyId: string }, { code: string }>;
   acceptParentInvite: HttpsCallable<{ code: string }, { familyId: string }>;
   mintKidToken: HttpsCallable<{ code: string }, { token: string }>;
+  startHelperSession: HttpsCallable<
+    { familyId: string; activityId: string; lang: 'es' | 'en' },
+    { sessionId: string; clientSecret: string; expiresAt: number }
+  >;
 }
 
 // memoized per bundle: httpsCallable allocates, and a component may call this
@@ -48,6 +52,7 @@ export function callables(fb: FirebaseBundle): Callables {
     createParentInvite: httpsCallable(fb.fns, 'createParentInvite'),
     acceptParentInvite: httpsCallable(fb.fns, 'acceptParentInvite'),
     mintKidToken: httpsCallable(fb.fns, 'mintKidToken'),
+    startHelperSession: httpsCallable(fb.fns, 'startHelperSession'),
   };
   cache.set(fb, made);
   return made;

@@ -1,0 +1,37 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  margin-bottom: var(--s-3);
+  font-size: var(--f-body);
+  color: inherit;
+}
+.row input[type="checkbox"] { width: 1.4rem; height: 1.4rem; }
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-4);
+  background: rgba(0, 0, 0, 0.4);
+}
+.dialog {
+  max-width: 24rem;
+  padding: var(--s-4);
+  border-radius: var(--radius);
+  background: var(--c-surface, #fff);
+  color: var(--c-ink, inherit);
+}
+.actions { display: flex; gap: var(--s-2); justify-content: flex-end; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  font-size: 1.4rem;
+  text-decoration: none;
+}

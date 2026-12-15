@@ -409,5 +409,34 @@
   "guide": {
     "link": "How it works",
     "emptyHint": "First time? See how it works"
+  },
+  "helper": {
+    "button": "🐷 Help me",
+    "title": "Voice helper",
+    "finish": "Finish",
+    "close": "Close",
+    "closing": "Well done! When you're finished, tap I did it!",
+    "connecting": "Calling the piggy…",
+    "listening": "I'm listening…",
+    "talking": "The piggy is talking…",
+    "errors": {
+      "daily-limit": "You already used the helper today",
+      "helper-off": "The helper is switched off. Ask a grown-up to turn it on.",
+      "mic-denied": "I couldn't use the microphone. Ask a grown-up to let you use it, then try again.",
+      "unavailable": "The helper isn't available right now. Please try again later."
+    },
+    "consent": "Your child talks to an artificial intelligence assistant (OpenAI) that guides them through the activity. Their voice is sent to OpenAI; we keep only the text, which you will see on each invoice.",
+    "activate": "Turn on",
+    "cancel": "Cancel",
+    "flagUnseen": "Helper conversation to review",
+    "flagRedirect": "Suggested talking to a grown-up",
+    "askedTitle": "What they asked the helper",
+    "conversations": "Helper conversations",
+    "noConversations": "No conversations this week",
+    "withInvoice": "with invoice",
+    "withoutInvoice": "no invoice",
+    "usedHelper": "🐷 used the helper",
+    "noText": "🐷 {{minutes}} min, no text",
+    "minutes": "{{count}} min"
   }
 }

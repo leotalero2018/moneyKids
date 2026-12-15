@@ -23,6 +23,7 @@ import { useCollection } from '../../hooks/useCollection.js';
 import { PillarIcon } from '../../components/PillarIcon.js';
 import { Spinner } from '../../components/Spinner.js';
 import { InvoicePhotos } from './InvoicePhotos.js';
+import { HelperButton } from '../../helper/HelperButton.js';
 import { InvoiceVoice } from './InvoiceVoice.js';
 import { PILLARS, type Pillar } from '../../lib/catalog.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
@@ -269,6 +270,7 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
                 <CoinPile amount={activity.price} currency={family.currency} unit={piles.small} />
               </p>
             )}
+            <HelperButton activityId={activityId} />
             <Button disabled={busy} onClick={() => commit(activity.price, activity.title, activity.category)}>
               {t('kidNew.didIt')}
             </Button>
@@ -376,6 +378,7 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
       ) : (
         <>
           <p role="status">{t('kidNew.saved')}</p>
+          {activityId && <HelperButton activityId={activityId} />}
           <InvoicePhotos
             familyId={familyId} kidId={kidId} invoiceId={invoiceId}
             onCountChange={setPhotoCount}

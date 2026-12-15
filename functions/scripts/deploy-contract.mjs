@@ -3,7 +3,8 @@
 // edit, and it is imported by stage.mjs (build-time checks) and smoke.mjs
 // (post-build load check) rather than shipped inside the deployed artifact.
 
-// Exactly these callables must exist in the bundle.
+// Exactly these functions (callables, plus the onHelperTurn Firestore trigger)
+// must exist in the bundle.
 //
 // Pinned here rather than derived from src/index.ts, because deriving both
 // sides from the same file means deleting an export shrinks the expected set
@@ -16,9 +17,11 @@ export const EXPECTED_CALLABLES = [
   'createJoinCode',
   'createParentInvite',
   'mintKidToken',
+  'onHelperTurn',
   'recordPayout',
   'revokeKidAccess',
   'setDeductionRules',
+  'startHelperSession',
 ];
 
 // Anything NOT listed here must be inlined into the bundle. Adding an entry
