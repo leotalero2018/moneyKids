@@ -95,7 +95,7 @@ test('parent enables helper, kid talks, parent reads it on the invoice and in Pr
   await page.getByRole('button', { name: /guardar/i }).click();
   await expect(page.getByText(/ahora puedes agregar fotos/i)).toBeVisible();
 
-  await page.getByRole('button', { name: /🐷 Ayúdame/ }).click();
+  await page.getByRole('button', { name: /^Ayúdame$/ }).click();
   const sheet = page.getByRole('dialog', { name: /asistente de voz/i });
   await expect(sheet.getByText('¿cómo empiezo?')).toBeVisible();
   await expect(sheet.getByText('Primero elige un libro')).toBeVisible();

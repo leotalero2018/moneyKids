@@ -453,7 +453,7 @@
     "emptyHint": "¿Primera vez? Mira cómo funciona"
   },
   "helper": {
-    "button": "🐷 Ayúdame",
+    "button": "Ayúdame",
     "title": "Asistente de voz",
     "finish": "Terminar",
     "close": "Cerrar",
@@ -477,8 +477,8 @@
     "noConversations": "Sin conversaciones esta semana",
     "withInvoice": "con factura",
     "withoutInvoice": "sin factura",
-    "usedHelper": "🐷 usó el asistente",
-    "noText": "🐷 {{minutes}} min, sin texto",
+    "usedHelper": "usó el asistente",
+    "noText": "{{minutes}} min, sin texto",
     "unverified": "Este texto lo envía el teléfono del niño: puede faltar algo o no ser exacto. Úsalo como guía, no como prueba.",
     "minutes": "{{count}} min"
   }

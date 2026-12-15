@@ -137,16 +137,16 @@ describe('helper conversations', () => {
     await invoice('inv1');
     await session('s1', 5, { invoiceId: 'inv1' });
     renderInvoice();
-    expect(await screen.findByText('🐷 5 min, sin texto')).toBeInTheDocument();
+    expect(await screen.findByText('5 min, sin texto')).toBeInTheDocument();
   });
 
-  it('a task with a linked session shows 🐷 usó el asistente', async () => {
+  it('a task with a linked session shows usó el asistente', async () => {
     await invoice('inv1');
     await invoice('inv2');
     await session('s1', 5, { invoiceId: 'inv1' });
     renderProgress();
     const task = await screen.findByTestId('task-inv1');
-    await waitFor(() => expect(task).toHaveTextContent('🐷 usó el asistente'));
+    await waitFor(() => expect(task).toHaveTextContent('usó el asistente'));
     expect(screen.getByTestId('task-inv2')).not.toHaveTextContent('usó el asistente');
   });
 
