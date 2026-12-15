@@ -102,6 +102,17 @@ describe('KidInvoices', () => {
     expect(screen.getAllByRole('listitem')[0]).toBe(draft);
   });
 
+  it('shows the parent\'s reason on an approved invoice', async () => {
+    await seedHistory(2016);
+    await seedDoc(`families/${familyId}/invoices/good1`, {
+      kidId: 'k1', activityId: null, description: 'Ayudé en la cocina', photoPaths: [],
+      status: 'approved', requestedAmount: 3000, approvedAmount: 3000, netAmount: 3000, deductions: [],
+      approvalNote: '¡Picaste todo muy bien!', eventCount: 2, createdAt: new Date('2026-09-06'),
+    });
+    renderHistory();
+    expect(await screen.findByTestId('praise-good1')).toHaveTextContent('¡Picaste todo muy bien!');
+  });
+
   it('explains an approval for less than was asked', async () => {
     await seedHistory(2016);
     await seedDoc(`families/${familyId}/invoices/cut1`, {

@@ -174,7 +174,8 @@
       "returned": "You returned it with a comment",
       "countered": "You offered another amount",
       "approved": "Approved"
-    }
+    },
+    "noteHint": "Goes with your reply, approvals too: tell them what they did well."
   },
   "payouts": {
     "title": "Payouts",

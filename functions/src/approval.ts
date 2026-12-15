@@ -29,7 +29,7 @@ export async function approveInTransaction(
   db: Firestore,
   familyId: string,
   invoiceId: string,
-  opts: { gross: number; actorUid: string; expectedStatus: 'sent' | 'countered' },
+  opts: { gross: number; actorUid: string; expectedStatus: 'sent' | 'countered'; note?: string | null },
 ): Promise<{ approvedAmount: number; netAmount: number }> {
   return db.runTransaction(async (tx) => {
     const famRef = db.doc(`families/${familyId}`);
@@ -92,10 +92,14 @@ export async function approveInTransaction(
       deductions: breakdown.lines,
       netAmount: breakdown.netAmount,
       eventCount: nextEventCount,
+      // when and why: the parent's weekly report counts and explains by these
+      approvedAt: FieldValue.serverTimestamp(),
+      approvalNote: opts.note ?? null,
     });
     tx.create(invRef.collection('events').doc(`e${nextEventCount}`), {
       from, to: 'approved', actorUid: opts.actorUid,
       at: FieldValue.serverTimestamp(), kidId: data.kidId,
+      ...(opts.note ? { note: opts.note } : {}),
     });
     if (breakdown.netAmount > 0) {
       tx.create(famRef.collection('ledger').doc(`credit_${invoiceId}`), {
@@ -120,12 +124,13 @@ export async function approveInTransaction(
 export async function approveInvoiceCore(
   db: Firestore,
   auth: CallerAuth | undefined,
-  data: { familyId: string; invoiceId: string },
+  data: { familyId: string; invoiceId: string; note?: unknown },
 ): Promise<{ approvedAmount: number; netAmount: number }> {
   checked(() => {
     validateId(data.familyId, 'familyId');
     validateId(data.invoiceId, 'invoiceId');
   });
+  const note = approvalNote(data.note);
   await assertParentCaller(db, data.familyId, auth);
   const inv = await db.doc(`families/${data.familyId}/invoices/${data.invoiceId}`).get();
   if (!inv.exists) throw new HttpsError('not-found', 'invoice not found');
@@ -133,5 +138,15 @@ export async function approveInvoiceCore(
     gross: inv.get('requestedAmount'),
     actorUid: auth!.uid,
     expectedStatus: SERVER_APPROVAL_ENTRY_POINTS.approveInvoice,
+    note,
   });
+}
+
+/** Optional, trimmed, at most 500 characters (as return and counter notes); blank is none. */
+export function approvalNote(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'string') throw new HttpsError('invalid-argument', 'note must be a string');
+  const note = raw.trim();
+  if (note.length > 500) throw new HttpsError('invalid-argument', 'note must be at most 500 characters');
+  return note === '' ? null : note;
 }

@@ -111,6 +111,11 @@ export function KidInvoices() {
                 <p className={styles.amount}><Money amount={invoice.requestedAmount} /></p>
               )}
 
+              {invoice.status === 'approved' && invoice.approvalNote && (
+                <p className={styles.why} data-testid={`praise-${invoice.id}`}>
+                  <span aria-hidden="true">💬 </span>“{invoice.approvalNote}”
+                </p>
+              )}
               {invoice.status === 'approved' && invoice.deductions && (
                 <div data-testid={`paystub-${invoice.id}`} className={styles.stub}>
                   <p>{t('kidInvoices.gross')}: <Money amount={invoice.approvedAmount ?? 0} /></p>

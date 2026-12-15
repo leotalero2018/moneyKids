@@ -174,7 +174,8 @@
       "returned": "La devolviste con un comentario",
       "countered": "Ofreciste otro monto",
       "approved": "Aprobada"
-    }
+    },
+    "noteHint": "Va con tu respuesta, también al aprobar: cuéntale qué hizo bien."
   },
   "payouts": {
     "title": "Pagos",

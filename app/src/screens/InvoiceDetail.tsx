@@ -231,6 +231,7 @@ export function InvoiceDetail() {
           <h2>{t('review.reply')}</h2>
           <div className={styles.field}>
             <label htmlFor="review-note">{t('review.note')}</label>
+            <small className={styles.muted}>{t('review.noteHint')}</small>
             <textarea
               id="review-note" value={note} maxLength={500}
               onChange={(e) => setNote(e.target.value)}
@@ -256,7 +257,7 @@ export function InvoiceDetail() {
               onClick={() => run(() => {
                 // a reply only goes with return or counter
                 setReply(null);
-                return callables(fb).approveInvoice({ familyId, invoiceId: data.id });
+                return callables(fb).approveInvoice({ familyId, invoiceId: data.id, note });
               })}
             >
               {t('review.approve')}
