@@ -163,6 +163,20 @@ lockfile consistency) and fails rather than deploying something subtly wrong.
 
 Going live with the "🐷 Ayúdame" voice helper needs a few steps outside CI (secret, IAM, spend limit, legal review, device check): see [`docs/voice-helper-production.md`](docs/voice-helper-production.md).
 
+## Backfill map steps
+
+The adventure map places a kid by `mapSteps` on their kid document, which each
+approval increases by one. For approvals from before the map existed, run this
+once after the server change is deployed (dry run first; it needs
+`gcloud auth application-default login`):
+
+```bash
+node scripts/backfill-map-steps.mjs --project <id>           # shows what would change
+node scripts/backfill-map-steps.mjs --project <id> --apply   # writes it
+```
+
+It sets the true count rather than adding, so running it again is safe.
+
 ## Pig voice
 
 The pig's lines live in `app/src/voice/lines.json` (Spanish and English). The
