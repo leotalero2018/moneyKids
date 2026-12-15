@@ -261,7 +261,16 @@
     "chest": "¡Abriste otro cofre!",
     "chestLevel": "¡Subiste de nivel!",
     "wear": "Ponérmelo",
-    "close": "Seguir"
+    "close": "Seguir",
+    "choose": "Elige tu camino",
+    "finish": "Termina: {{title}}",
+    "unfinished": {
+      "draft": "Falta enviarla",
+      "returned": "Te la devolvieron",
+      "countered": "Te ofrecen otro precio"
+    },
+    "other": "Hice otra cosa",
+    "more": "Ver más"
   },
   "kidNav": {
     "home": "Inicio",
