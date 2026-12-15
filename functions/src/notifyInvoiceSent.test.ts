@@ -145,6 +145,20 @@ describe('delivery', () => {
     expect(tokens(again)).toEqual(['t1']);
   });
 
+  it('finishes the other phones before reporting one that broke', async () => {
+    const told: string[] = [];
+    const send = vi.fn<Send>(async (token) => {
+      // the record vanishes, so saving t1's result fails while t2 is on its way
+      if (token === 't1') await record('e1', 'd1').delete();
+      else await new Promise((r) => { setTimeout(r, 300); });
+      told.push(token);
+      return 'sent';
+    });
+    await expect(run(send)).rejects.toBeInstanceOf(NotificationsUnfinishedError);
+    expect(told).toEqual(['t1', 't2']);
+    expect((await record('e1', 'd2').get()).get('state')).toBe('sent');
+  });
+
   it('leaves a phone another run is sending to, and comes back for it', async () => {
     await record('e1', 'd1').set({ state: 'sending', attempts: 1, leaseUntil: Timestamp.fromDate(at(1)) });
     const send = sender();
@@ -199,6 +213,19 @@ describe('phones', () => {
     expect(tokens(send)).toEqual(['n10', 'n11', 'n12', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 't2']);
     expect((await device('p1', 'n2').get()).exists).toBe(false);
     expect((await device('p1', 'n3').get()).exists).toBe(true);
+  });
+
+  // one phone, one device id: the first parent's token died when the second
+  // turned notifications off and on again
+  it.each([['p1', 'p2'], ['p2', 'p1']])('uses the newest token of a phone %s and %s share', async (first, second) => {
+    await device('p1', 'd1').delete();
+    await device('p2', 'd2').delete();
+    await device(first, 'd1').set(phone('dead', 0));
+    await device(second, 'd1').set(phone('live', 5));
+    const send = sender({ dead: 'gone' });
+    await run(send);
+    expect(tokens(send)).toEqual(['live']);
+    expect((await record('e1', 'd1').get()).get('state')).toBe('sent');
   });
 
   it('notifies one phone once when two parents use it', async () => {

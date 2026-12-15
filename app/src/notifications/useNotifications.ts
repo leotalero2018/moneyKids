@@ -15,14 +15,17 @@ export function useNotifications(push: PushClient, { renew = false } = {}) {
   useEffect(() => {
     if (!uid || !familyId) return;
     let live = true;
+    const show = async () => { const s = await notificationState(push, uid); if (live) setState(s); };
     void (async () => {
-      const show = async () => { const s = await notificationState(push, uid); if (live) setState(s); };
       await show();
       if (!renew) return;
       await refresh(db, push, { familyId, uid });
       await show(); // a permission taken away turns it off
     })();
-    return () => { live = false; };
+    // back from the phone's settings, where permission may have changed
+    const onReturn = () => { if (document.visibilityState === 'visible') void show(); };
+    document.addEventListener('visibilitychange', onReturn);
+    return () => { live = false; document.removeEventListener('visibilitychange', onReturn); };
   }, [db, push, familyId, uid, renew]);
 
   const enable = useCallback(async () => {
@@ -31,7 +34,10 @@ export function useNotifications(push: PushClient, { renew = false } = {}) {
     try {
       // first, with no wait before it: the phone must see this as the tap
       setState(await turnOn(db, push, { familyId, uid }));
-    } catch {
+    } catch (e) {
+      // the screen blames the internet, the usual cause; a wrong key or an API
+      // that is off in our project fails here too, and only this says so
+      console.warn('could not turn on notifications', (e as { code?: string } | null)?.code ?? 'unknown');
       setFailed(true);
     }
   }, [db, push, familyId, uid]);

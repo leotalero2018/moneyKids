@@ -31,20 +31,30 @@ function shorten(text: string): string {
   return chars.length > MAX_TITLE ? `${chars.slice(0, MAX_TITLE - 1).join('')}…` : chars.join('');
 }
 
-/** Every parent's phones, newest first and capped; one entry per token. */
+/**
+ * Every parent's phones, capped per parent. Two parents can share one phone, so
+ * each phone (and each token) appears once, with its newest registration: an
+ * older one may hold a dead token, and must not take the live one's place.
+ */
 async function phonesOf(db: Firestore, familyId: string): Promise<Phone[]> {
   const members = await db.collection(`families/${familyId}/members`).get();
-  const byToken = new Map<string, Phone>();
+  const all: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   for (const member of members.docs) {
     const devices = await member.ref.collection('devices').orderBy('updatedAt', 'desc').get();
     // the rules cannot count documents, so the cap is kept here
     await Promise.all(devices.docs.slice(MAX_PHONES).map((d) => d.ref.delete()));
-    for (const d of devices.docs.slice(0, MAX_PHONES)) {
-      const token = String(d.get('token'));
-      if (!byToken.has(token)) byToken.set(token, { ref: d.ref, token });
-    }
+    all.push(...devices.docs.slice(0, MAX_PHONES));
   }
-  return [...byToken.values()];
+  all.sort((a, b) => (b.get('updatedAt') as Timestamp).toMillis() - (a.get('updatedAt') as Timestamp).toMillis());
+  const seen = new Set<string>();
+  const phones: Phone[] = [];
+  for (const d of all) {
+    const token = String(d.get('token'));
+    if (seen.has(`id:${d.id}`) || seen.has(`token:${token}`)) continue;
+    seen.add(`id:${d.id}`).add(`token:${token}`);
+    phones.push({ ref: d.ref, token });
+  }
+  return phones;
 }
 
 async function messageFor(
@@ -66,6 +76,26 @@ async function messageFor(
     invoiceId: event.invoiceId,
     tag: `${event.invoiceId}-${event.eventId}`,
   };
+}
+
+/** Claims one phone, sends, and saves how it went. */
+async function tell(
+  db: Firestore, send: SendPush, phone: Phone, event: InvoiceEvent, message: PushMessage, now: () => Date,
+): Promise<SendResult | 'finished'> {
+  const record = db.doc(
+    `notificationDeliveries/${event.familyId}_${event.invoiceId}_${event.eventId}_${phone.ref.id}`,
+  );
+  const claimed = await claim(db, record, now());
+  if (claimed === 'finished') return 'finished';
+  if (claimed === 'busy') return 'retry';
+  const result = await send(phone.token, message).catch((): SendResult => 'retry');
+  if (result === 'gone') await forget(db, phone);
+  await record.update({
+    state: result === 'retry' ? 'sending' : result,
+    leaseUntil: null,
+    updatedAt: Timestamp.fromDate(now()),
+  });
+  return result;
 }
 
 type Claim = 'claimed' | 'finished' | 'busy';
@@ -119,22 +149,16 @@ export async function notifyInvoiceSentCore(
   if (phones.length === 0) return done;
   const message = await messageFor(db, event, invoice);
 
-  const results = await Promise.all(phones.map(async (phone): Promise<SendResult | 'finished'> => {
-    const record = db.doc(
-      `notificationDeliveries/${event.familyId}_${event.invoiceId}_${event.eventId}_${phone.ref.id}`,
-    );
-    const claimed = await claim(db, record, now());
-    if (claimed === 'finished') return 'finished';
-    if (claimed === 'busy') return 'retry';
-    const result = await send(phone.token, message).catch((): SendResult => 'retry');
-    if (result === 'gone') await forget(db, phone);
-    await record.update({
-      state: result === 'retry' ? 'sending' : result,
-      leaseUntil: null,
-      updatedAt: Timestamp.fromDate(now()),
-    });
-    return result;
-  }));
+  // one phone's trouble must not end the run: the instance may stop once this
+  // returns, with other phones' pushes accepted but not saved as sent
+  const results = await Promise.all(phones.map((phone) => (
+    tell(db, send, phone, event, message, now).catch((e: unknown) => {
+      console.warn('could not record a notification, will retry', {
+        tag: message.tag, code: String((e as { code?: unknown } | null)?.code ?? 'unknown'),
+      });
+      return 'retry' as const;
+    })
+  )));
 
   done.sent = results.filter((r) => r === 'sent').length;
   done.gone = results.filter((r) => r === 'gone').length;

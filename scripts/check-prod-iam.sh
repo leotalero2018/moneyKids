@@ -12,7 +12,7 @@
 #      (firebaserules.firestoreServiceAgent). Missing: every photo and voice
 #      upload is denied.
 #   4. the functions' runtime service account may send push messages, and the
-#      messaging API is on. Missing: parents are never notified.
+#      three notification APIs are on. Missing: parents are never notified.
 #
 # Usage: scripts/check-prod-iam.sh <project-id> [region]
 # Exits non-zero if a grant is missing or cannot be checked. A check the
@@ -94,12 +94,14 @@ if [ -n "$runtime_sa" ]; then
     *) fail "$runtime_sa cannot send notifications. Fix: gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$runtime_sa --role=roles/firebasecloudmessaging.admin --condition=None" ;;
   esac
 fi
-if enabled=$("$GCLOUD" services list --enabled --project "$PROJECT" \
-    --filter='config.name=fcm.googleapis.com' --format='value(config.name)' 2>/dev/null); then
-  if [ -n "$enabled" ]; then ok "the messaging API is on"
-  else fail "the messaging API is off: no notification can be sent. Fix: gcloud services enable fcm.googleapis.com --project $PROJECT"; fi
+# the first sends; the other two are what a parent's phone calls to register
+if enabled=$("$GCLOUD" services list --enabled --project "$PROJECT" --format='value(config.name)' 2>/dev/null); then
+  for api in fcm firebaseinstallations fcmregistrations; do
+    if grep -qx "$api.googleapis.com" <<<"$enabled"; then ok "$api API is on"
+    else fail "$api API is off: notifications cannot work. Fix: gcloud services enable $api.googleapis.com --project $PROJECT"; fi
+  done
 else
-  warn "could not list enabled APIs (the deployer needs serviceusage.services.list), so the messaging API was not checked"
+  warn "could not list enabled APIs (the deployer needs serviceusage.services.list), so the notification APIs were not checked"
 fi
 
 exit "$failed"

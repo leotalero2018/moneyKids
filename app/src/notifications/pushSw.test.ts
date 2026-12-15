@@ -4,7 +4,7 @@ import source from '../../public/push-sw.js?raw';
 type Listener = (event: Record<string, unknown>) => void;
 interface FakeWindow {
   url: string; focused: boolean;
-  focus: () => Promise<void>; navigate: (url: string) => Promise<void>;
+  focus: () => Promise<void>; navigate: (url: string) => Promise<FakeWindow | null>;
 }
 
 /** Runs the real worker script with a fake worker scope around it. */
@@ -35,12 +35,22 @@ function worker(windows: FakeWindow[] = []) {
   };
 }
 
-function openApp(navigate: FakeWindow['navigate'] = async () => undefined) {
+/**
+ * Like a real browser: navigating loads a new page, which is a NEW client, and
+ * the old one can no longer be focused.
+ */
+function openApp(navigate?: FakeWindow['navigate']) {
+  let gone = false;
+  const after: FakeWindow = {
+    url: 'https://app.test/invoice/inv1', focused: false,
+    focus: vi.fn(async () => undefined), navigate: vi.fn(async () => null),
+  };
   const win: FakeWindow = {
     url: 'https://app.test/kid', focused: false,
-    focus: vi.fn(async () => undefined), navigate: vi.fn(navigate),
+    focus: vi.fn(async () => { if (gone) throw new TypeError('the client is gone'); }),
+    navigate: vi.fn(navigate ?? (async () => { gone = true; return after; })),
   };
-  return win;
+  return { win, after };
 }
 
 const json = (value: unknown) => ({ json: () => value });
@@ -57,7 +67,7 @@ describe('push', () => {
   });
 
   it('shows it with the app open too', async () => {
-    const sw = worker([openApp()]);
+    const sw = worker([openApp().win]);
     await sw.push(json({ data: message }));
     expect(sw.showNotification).toHaveBeenCalledWith(...shown);
   });
@@ -80,11 +90,11 @@ describe('push', () => {
 
 describe('tap', () => {
   it('takes the open app to the invoice', async () => {
-    const win = openApp();
+    const { win, after } = openApp();
     const sw = worker([win]);
     const close = await sw.tap('inv1');
     expect(close).toHaveBeenCalled();
-    expect(win.focus).toHaveBeenCalled();
+    expect(after.focus).toHaveBeenCalled();
     expect(win.navigate).toHaveBeenCalledWith('/invoice/inv1');
     expect(sw.openWindow).not.toHaveBeenCalled();
   });
@@ -96,7 +106,7 @@ describe('tap', () => {
   });
 
   it('opens a window when the open one cannot be moved', async () => {
-    const sw = worker([openApp(async () => { throw new TypeError('not controlled'); })]);
+    const sw = worker([openApp(async () => { throw new TypeError('not controlled'); }).win]);
     await sw.tap('inv1');
     expect(sw.openWindow).toHaveBeenCalledWith('/invoice/inv1');
   });

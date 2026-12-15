@@ -36,6 +36,8 @@ and on one iPhone with the app on its home screen (iOS 16.4 or later):
 - [ ] App closed: a kid sends an invoice; the notification shows the right name,
       activity and amount, once.
 - [ ] Tapping it opens that invoice.
+- [ ] App in the background (not closed): the tap brings it forward on that
+      invoice, with no second window.
 - [ ] App open: it still shows.
 - [ ] The parent returns the invoice and the kid resends it: it alerts again.
 - [ ] PIN set and the phone in the kid's view: the tap asks for the PIN, then
@@ -44,6 +46,11 @@ and on one iPhone with the app on its home screen (iOS 16.4 or later):
 
 ## If nothing arrives
 
+- "No se pudo cambiar" when turning it on, with internet: our setup, not the
+  phone. The browser console has the code. Check that the web push key matches
+  the project, that the `fcm`, `firebaseinstallations` and `fcmregistrations`
+  APIs are on, and that the web API key's restrictions (Google Cloud console →
+  Credentials) allow the last two.
 - Logs of the function `onInvoiceEvent`: `push failed, will retry` carries the
   reason code; `gave up notifying` means it failed for an hour. Names, amounts
   and tokens are never logged.

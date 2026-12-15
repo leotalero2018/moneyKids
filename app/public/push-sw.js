@@ -33,8 +33,10 @@
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (windows[0]) {
       try {
-        await windows[0].navigate(path);
-        await windows[0].focus();
+        // navigating loads a new page, which is a new client: the old one
+        // cannot be focused any more
+        const moved = await windows[0].navigate(path);
+        await (moved ?? windows[0]).focus();
         return;
       } catch {
         // a window this worker does not control yet cannot be moved

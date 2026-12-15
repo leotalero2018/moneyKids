@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { disableNetwork, doc, enableNetwork, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
@@ -72,6 +72,26 @@ describe('the Ajustes card', () => {
     await userEvent.click(await screen.findByRole('button', TURN_ON));
     expect(await screen.findByRole('alert')).toHaveTextContent(/no se pudo cambiar/i);
     expect(screen.getByRole('button', TURN_ON)).toBeEnabled();
+  });
+
+  it('leaves the reason of a failure in the console: it may be our setup, not their internet', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fake = fakePush();
+    fake.push.getToken.mockRejectedValueOnce(Object.assign(new Error('secret detail'), { code: 'messaging/token-subscribe-failed' }));
+    settings(fake);
+    await userEvent.click(await screen.findByRole('button', TURN_ON));
+    await screen.findByRole('alert');
+    expect(warn).toHaveBeenCalledWith(expect.any(String), 'messaging/token-subscribe-failed');
+    warn.mockRestore();
+  });
+
+  it('notices when the parent comes back from allowing it in the phone\'s settings', async () => {
+    const fake = fakePush({ permission: 'denied' });
+    settings(fake);
+    await screen.findByText(/tiene bloqueadas/i);
+    fake.phone.permission = 'default';
+    fireEvent(document, new Event('visibilitychange'));
+    expect(await screen.findByRole('button', TURN_ON)).toBeInTheDocument();
   });
 
   it('says a failed turn-off failed, and that it is still on', async () => {
