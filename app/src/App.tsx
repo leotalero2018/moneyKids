@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { kidLaunchDone, shouldOpenKidApp } from './kid/kidLaunch.js';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { SessionProvider, useSession } from './session/SessionContext.js';
 import { SignIn } from './screens/SignIn.js';
 import { CreateFamily } from './screens/CreateFamily.js';
@@ -25,9 +26,15 @@ function ParentShell() {
   // safe here: ParentShell only ever renders when status === 'ready', so this
   // hook runs on every one of its renders
   const pending = usePendingCount();
+  const { t } = useTranslation();
   return (
     <PinGate>
-      <header className="parent-header"><Logo variant="full" /></header>
+      <header className="parent-header">
+        <Logo variant="full" />
+        <Link to="/help" className="parent-help">
+          <span aria-hidden="true">❓</span> {t('guide.link')}
+        </Link>
+      </header>
       <NoPinBanner />
       <main>
         <Routes>

@@ -13,6 +13,7 @@ import { InvoiceDetail } from './screens/InvoiceDetail.js';
 import { Navigate } from 'react-router-dom';
 import { Progress } from './screens/Progress.js';
 import { JoinParent } from './screens/JoinParent.js';
+import { Guide } from './screens/Guide.js';
 
 export interface RouteDef { path: string; element: ReactElement }
 
@@ -36,4 +37,6 @@ export const parentRoutes: RouteDef[] = [
   { path: 'payouts', element: <Navigate to="/progress" replace /> },
   { path: 'settings', element: <Settings /> },
   { path: 'join', element: <JoinParent /> },
+  // no tab: linked from the header on every screen
+  { path: 'help', element: <Guide /> },
 ];

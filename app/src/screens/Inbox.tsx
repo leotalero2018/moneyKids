@@ -57,7 +57,12 @@ export function Inbox() {
   return (
     <div className={kidsStyles.screen}>
       <h1>{t('inbox.title')}</h1>
-      {invoices.docs.length === 0 && <p>{t('inbox.empty')}</p>}
+      {invoices.docs.length === 0 && (
+        <>
+          <p>{t('inbox.empty')}</p>
+          <p><Link to="/help" className="parent-help"><span aria-hidden="true">❓</span> {t('guide.emptyHint')}</Link></p>
+        </>
+      )}
       <ul className={styles.list}>
         {invoices.docs.map((invoice) => {
           const activity = activities.docs.find((a) => a.id === invoice.activityId);

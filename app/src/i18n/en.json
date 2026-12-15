@@ -405,5 +405,9 @@
     "spendableAfter": "To spend:",
     "savingsAfter": "Savings:",
     "more": "Show more"
+  },
+  "guide": {
+    "link": "How it works",
+    "emptyHint": "First time? See how it works"
   }
 }

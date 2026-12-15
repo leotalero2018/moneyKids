@@ -1,0 +1,15 @@
+.screen { padding: var(--s-4) var(--s-4) calc(var(--tap) + var(--s-6)); max-width: 46rem; }
+.screen h1 { color: var(--c-accent-deep); font-weight: 800; }
+.intro { font-size: 1.05rem; line-height: 1.5; }
+.section {
+  margin-bottom: var(--s-3); padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius-lg, 20px); background: var(--c-surface); box-shadow: var(--shadow-press);
+  line-height: 1.5;
+}
+.section summary {
+  display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap);
+  font-weight: 800; font-size: 1.1rem; color: var(--c-accent-deep); cursor: pointer;
+}
+.icon { font-size: 1.5rem; }
+.steps, .items { padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-2); }
+.steps li::marker { font-weight: 800; color: var(--c-accent); }
