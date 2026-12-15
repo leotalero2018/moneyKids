@@ -43,6 +43,10 @@ export function InvoiceNegotiation() {
   const [busy, setBusy] = useBusy();
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // set before a delete starts: the local delete lands before the server
+  // confirms it, and a missing invoice must read as "on its way", not an error
+  const [deleting, setDeleting] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const navigate = useNavigate();
   // an invoice already celebrated on this device is just shown, not celebrated again
   const [celebrated, setCelebrated] = useState(
@@ -107,7 +111,7 @@ export function InvoiceNegotiation() {
     }
   }
 
-  if (status !== 'ready' || !familyId || !family || invoice.loading) {
+  if (status !== 'ready' || !familyId || !family || invoice.loading || (deleting && !invoice.data)) {
     return <div className={styles.screen}><Spinner /></div>;
   }
   if (invoice.error || !data) return <div className={styles.screen}><ErrorBanner /></div>;
@@ -200,7 +204,9 @@ export function InvoiceNegotiation() {
             </Button>
           )}
 
-          <InvoicePhotos familyId={familyId} kidId={data.kidId} invoiceId={data.id} />
+          <InvoicePhotos
+            familyId={familyId} kidId={data.kidId} invoiceId={data.id} onBusyChange={setPhotoBusy}
+          />
 
           <InvoiceVoice
             familyId={familyId} kidId={data.kidId} invoiceId={data.id} onBusyChange={setVoiceBusy}
@@ -238,9 +244,15 @@ export function InvoiceNegotiation() {
         <div role="alertdialog" aria-label={t('kidNegotiation.deleteConfirm')}>
           <p>{t('kidNegotiation.deleteConfirm')}</p>
           <Button
-            variant="danger" disabled={busy || voiceBusy}
+            variant="danger" disabled={busy || voiceBusy || photoBusy}
             onClick={() => run(async () => {
-              await deleteInvoice(fb, { familyId, invoice: data });
+              setDeleting(true);
+              try {
+                await deleteInvoice(fb, { familyId, invoice: data });
+              } catch (err) {
+                setDeleting(false);
+                throw err;
+              }
               navigate('/kid/invoices', { replace: true });
             })}
           >
@@ -251,7 +263,7 @@ export function InvoiceNegotiation() {
           </Button>
         </div>
       ) : (
-        <Button variant="danger" disabled={busy || voiceBusy} onClick={() => setConfirmingDelete(true)}>
+        <Button variant="danger" disabled={busy || voiceBusy || photoBusy} onClick={() => setConfirmingDelete(true)}>
           <span aria-hidden="true">🗑️</span> {t('kidNegotiation.delete')}
         </Button>
       ))}

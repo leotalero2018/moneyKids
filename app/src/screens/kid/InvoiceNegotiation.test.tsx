@@ -19,7 +19,12 @@ vi.mock('../../lib/voiceNotes.js', async (orig) => {
 
 vi.mock('firebase/storage', async (orig) => {
   const actual = await orig<typeof import('firebase/storage')>();
-  return { ...actual, getDownloadURL: vi.fn(async () => 'http://localhost/reply.webm') };
+  return {
+    ...actual,
+    getDownloadURL: vi.fn(async () => 'http://localhost/reply.webm'),
+    // Storage cannot run under jsdom; a delete of an invoice's files succeeds
+    deleteObject: vi.fn(async () => undefined),
+  };
 });
 
 const familyId = 'famNeg';
@@ -344,6 +349,29 @@ describe('InvoiceNegotiation', () => {
       expect(await screen.findByText('lista de facturas')).toBeInTheDocument();
       const left = await getDocsFromServer(collection(parentFb.db, `families/${familyId}/invoices`));
       expect(left.docs.map((d) => d.id)).not.toContain('inv1');
+    });
+
+    it('never shows the error screen while the delete is on its way', async () => {
+      await seedSent([['draft', 'sent']]);
+      renderWithList();
+      await userEvent.click(await screen.findByRole('button', { name: /^.*borrar$/i }));
+      await userEvent.click(screen.getByRole('button', { name: /sí, borrar/i }));
+      // the local delete lands before the server confirms it: no "algo salió mal"
+      await waitFor(() => expect(screen.queryByText(/algo salió mal/i)).toBeNull());
+      expect(await screen.findByText('lista de facturas')).toBeInTheDocument();
+    });
+
+    it('a plain draft can be deleted too', async () => {
+      const code = await seedFamily();
+      await seedDoc(`families/${familyId}/invoices/inv1`, {
+        kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+        status: 'draft', requestedAmount: 5000, eventCount: 0, createdAt: new Date(),
+      });
+      await signInTestKid(code);
+      renderWithList();
+      await userEvent.click(await screen.findByRole('button', { name: /^.*borrar$/i }));
+      await userEvent.click(screen.getByRole('button', { name: /sí, borrar/i }));
+      expect(await screen.findByText('lista de facturas')).toBeInTheDocument();
     });
 
     it('offers neither once the parent has answered it', async () => {
