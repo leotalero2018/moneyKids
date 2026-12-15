@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { getDownloadURL, ref } from 'firebase/storage';
 import { useFirebase } from '../../firebase/FirebaseContext.js';
@@ -17,7 +18,7 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
   const invoice = useDoc<{ photoPaths: string[] }>(`families/${familyId}/invoices/${invoiceId}`);
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const [urls, setUrls] = useState<Record<string, string>>({});
 
   const paths = invoice.data?.photoPaths ?? [];
@@ -99,7 +100,7 @@ export function InvoicePhotos({ familyId, kidId, invoiceId, onCountChange }: {
             {urls[path]
               ? <img src={urls[path]} alt="" data-testid="photo-thumb" />
               : <span data-testid="photo-thumb-pending" />}
-            <Button variant="danger" disabled={busy} onClick={() => void remove(path)}>
+            <Button variant="danger" disabled={busy} onClick={() => remove(path)}>
               {t('kidNew.removePhoto')}
             </Button>
           </li>

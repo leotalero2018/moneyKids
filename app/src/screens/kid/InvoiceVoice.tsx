@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { useFirebase } from '../../firebase/FirebaseContext.js';
 import { useKidSession } from '../../kid/KidSessionContext.js';
@@ -26,7 +27,7 @@ export function InvoiceVoice({ familyId, kidId, invoiceId, onPresentChange, onBu
   const invoice = useDoc<{ voicePath?: string | null }>(`families/${familyId}/invoices/${invoiceId}`);
   const voicePath = invoice.data?.voicePath ?? null;
   const [redoing, setRedoing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const [failed, setFailed] = useState<Blob | null>(null);
 
   useEffect(() => { onPresentChange?.(voicePath !== null); }, [voicePath, onPresentChange]);
@@ -56,7 +57,7 @@ export function InvoiceVoice({ familyId, kidId, invoiceId, onPresentChange, onBu
       {failed && (
         <>
           <ErrorBanner message={t('voice.failed')} />
-          <Button disabled={busy} onClick={() => void upload(failed)}>🔁 {t('voice.retry')}</Button>
+          <Button disabled={busy} onClick={() => upload(failed)}>🔁 {t('voice.retry')}</Button>
           <button
             type="button" aria-label={t('voice.redo')} disabled={busy}
             onClick={() => setFailed(null)}

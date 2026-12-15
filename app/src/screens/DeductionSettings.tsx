@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusy } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { validateDeductionRules, type DeductionRule, type Destination } from '@money-kids/shared';
 import { useSession } from '../session/SessionContext.js';
@@ -33,7 +34,7 @@ export function DeductionSettings() {
   const [percent, setPercent] = useState('');
   const [destination, setDestination] = useState<Destination>('savings');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   async function save(next: DeductionRule[]) {
     if (!familyId) return;

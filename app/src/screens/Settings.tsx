@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useBusy } from '../lib/actionLoader.js';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { collection, doc, query, updateDoc } from 'firebase/firestore';
@@ -103,7 +104,7 @@ export function Settings() {
   // banner at the top of a long page is off-screen when the button is clicked
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const [pin, setPinText] = useState('');
   const [pinSet, setPinSet] = useState(() => hasPin());
 

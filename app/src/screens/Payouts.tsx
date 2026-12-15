@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusy } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { callables } from '../lib/callables.js';
 import { callableErrorKey } from '../lib/callableErrors.js';
@@ -22,7 +23,7 @@ export function PayoutForm({ familyId, currency, kid }: { familyId: string; curr
   const [balance, setBalance] = useState<'spendable' | 'savings'>('spendable');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   // held across retries: the callable is idempotent per requestId, so reusing
   // it makes a retry safe while a fresh one would pay twice
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
