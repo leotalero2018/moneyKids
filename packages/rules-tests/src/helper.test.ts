@@ -30,7 +30,12 @@ beforeEach(async () => {
     await setDoc(doc(db, 'families/fam1/members/p1'), { role: 'parent', displayName: 'Leo' });
     await setDoc(doc(db, 'families/fam1/kids/k1'), { name: 'Mia', birthYear: 2016, spendableBalance: 0, savingsBalance: 0 });
     await setDoc(doc(db, 'families/fam1/kids/k2'), { name: 'Sib', birthYear: 2014, spendableBalance: 0, savingsBalance: 0 });
+    await setDoc(doc(db, 'families/fam2'), { name: 'O', language: 'es', currency: 'COP', createdBy: 'p3', deductionRules: [] });
+    await setDoc(doc(db, 'families/fam2/members/p3'), { role: 'parent', displayName: 'Other' });
     await setDoc(doc(db, 'families/fam1/helperSessions/s1'), session());
+    await setDoc(doc(db, 'families/fam1/helperSessions/s2/turns/t000'), { who: 'kid', text: 'hola', at: Timestamp.now() });
+    await setDoc(doc(db, 'families/fam1/helperSessions/sGrace'), session({ endsBy: inMinutes(-1) }));
+    await setDoc(doc(db, 'families/fam1/invoices/invK2'), invoice({ kidId: 'k2' }));
     await setDoc(doc(db, 'families/fam1/helperSessions/s2'), session({ kidId: 'k2' }));
     await setDoc(doc(db, 'families/fam1/helperSessions/sOld'), session({ endsBy: inMinutes(-10) }));
     await setDoc(doc(db, 'families/fam1/invoices/inv1'), invoice());
@@ -67,6 +72,19 @@ describe('helper switch on the kid doc', () => {
     await assertFails(updateDoc(ref, { helperEnabled: true }));
     await assertFails(updateDoc(ref, { helperConsent: { byUid: 'kid_fam1_k1', at: serverTimestamp(), textVersion: 1 } }));
     await assertSucceeds(updateDoc(ref, { avatar: 'fox' }));
+  });
+});
+
+describe('kid create cannot forge the helper switch', () => {
+  const base = { name: 'New', birthYear: 2018, spendableBalance: 0, savingsBalance: 0 };
+  it('ordinary kid create still passes; helper fields on create are refused', async () => {
+    const pdb = parentCtx(env, 'p1').firestore();
+    await assertSucceeds(setDoc(doc(pdb, 'families/fam1/kids/k9'), base));
+    await assertFails(setDoc(doc(pdb, 'families/fam1/kids/k8'), { ...base, helperEnabled: true }));
+    await assertFails(setDoc(doc(pdb, 'families/fam1/kids/k8'), { ...base, helperEnabled: false }));
+    await assertFails(setDoc(doc(pdb, 'families/fam1/kids/k8'), {
+      ...base, helperConsent: { byUid: 'p2', at: Timestamp.fromMillis(1), textVersion: 1 },
+    }));
   });
 });
 
@@ -167,6 +185,30 @@ describe('helper turns', () => {
       const ref = doc(db, 'families/fam1/helperSessions/s1/turns/t000');
       await assertFails(updateDoc(ref, { text: 'otro' }));
       await assertFails(deleteDoc(ref));
+    }
+  });
+
+  it('grace window: a turn 1 minute after endsBy is still accepted', async () => {
+    const kdb = kidCtx(env, 'fam1', 'k1').firestore();
+    await assertSucceeds(setDoc(doc(kdb, 'families/fam1/helperSessions/sGrace/turns/t000'), turn()));
+  });
+});
+
+describe('helper isolation', () => {
+  it("kid k2 cannot link an invoice on k1's session", async () => {
+    const k2 = kidCtx(env, 'fam1', 'k2').firestore();
+    await assertFails(updateDoc(doc(k2, 'families/fam1/helperSessions/s1'), { invoiceId: 'invK2' }));
+    await assertFails(updateDoc(doc(k2, 'families/fam1/helperSessions/s1'), { invoiceId: 'inv1' }));
+  });
+
+  it('another family cannot read sessions or turns', async () => {
+    const other = parentCtx(env, 'p3').firestore();
+    const otherKid = kidCtx(env, 'fam2', 'k1').firestore();
+    for (const db of [other, otherKid]) {
+      await assertFails(getDoc(doc(db, 'families/fam1/helperSessions/s2')));
+      await assertFails(getDocs(collection(db, 'families/fam1/helperSessions')));
+      await assertFails(getDoc(doc(db, 'families/fam1/helperSessions/s2/turns/t000')));
+      await assertFails(getDocs(collection(db, 'families/fam1/helperSessions/s2/turns')));
     }
   });
 });

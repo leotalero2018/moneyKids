@@ -94,7 +94,10 @@ service cloud.firestore {
           && request.resource.data.spendableBalance == 0
           && request.resource.data.savingsBalance == 0
           && ageModeOverrideOk()
-          && avatarOk();
+          && avatarOk()
+          // the helper is off by default and the consent record is written by
+          // the acting parent in a later update (helperOk), never forged here
+          && !request.resource.data.keys().hasAny(['helperEnabled', 'helperConsent']);
         allow update: if (isFamilyParent()
             && !request.resource.data.diff(resource.data).affectedKeys()
                  .hasAny(['spendableBalance', 'savingsBalance'])
