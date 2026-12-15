@@ -6,7 +6,8 @@ import { signOut } from 'firebase/auth';
 import { parentFb, kidBundle } from '../firebase.js';
 import { callables } from './callables.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../test/emulator.js';
-import { createDraft, updateDraft, deleteDraft, sendInvoice } from './kidInvoice.js';
+import { createDraft, updateDraft, deleteDraft, sendInvoice, takeBackInvoice, deleteInvoice } from './kidInvoice.js';
+import { arrayUnion, updateDoc } from 'firebase/firestore';
 import type { InvoiceDoc } from './invoiceActions.js';
 
 const familyId = 'famDraft';
@@ -244,5 +245,94 @@ describe('sendInvoice', () => {
     })).rejects.toThrow(/note/i);
     expect((await getDocFromServer(doc(kidFb.db, `families/${familyId}/invoices/${id}`)))
       .get('status')).toBe('draft');
+  });
+});
+
+describe('takeBackInvoice', () => {
+  it('moves an invoice sent straight from draft back to draft, with its event', async () => {
+    const kidFb = kidBundle();
+    const { id, written } = createDraft(kidFb, {
+      familyId, kidId: 'k1', activityId: null, description: 'oops', requestedAmount: 100,
+    });
+    await written;
+    await sendInvoice(kidFb, { familyId, invoice: await load(id) });
+    await takeBackInvoice(kidFb, { familyId, invoice: await load(id) });
+
+    const after = await load(id);
+    expect(after.status).toBe('draft');
+    expect(after.eventCount).toBe(2);
+    const e2 = await getDocFromServer(doc(parentFb.db, `families/${familyId}/invoices/${id}/events/e2`));
+    expect(e2.get('from')).toBe('sent');
+    expect(e2.get('to')).toBe('draft');
+    expect(e2.get('kidId')).toBe('k1');
+  });
+
+  it('refuses once the parent has answered the invoice', async () => {
+    await seedDoc(`families/${familyId}/invoices/neg1`, {
+      kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+      status: 'sent', requestedAmount: 100, eventCount: 3, createdAt: new Date(),
+    });
+    const ev = (from: string, to: string) => ({
+      from, to, actorUid: 'x', at: new Date(), note: '', kidId: 'k1',
+      ...(to === 'sent' ? { requestedAmount: 100 } : {}),
+    });
+    await seedDoc(`families/${familyId}/invoices/neg1/events/e1`, ev('draft', 'sent'));
+    await seedDoc(`families/${familyId}/invoices/neg1/events/e2`, ev('sent', 'returned'));
+    await seedDoc(`families/${familyId}/invoices/neg1/events/e3`, ev('returned', 'sent'));
+    await expect(takeBackInvoice(kidBundle(), { familyId, invoice: await load('neg1') })).rejects.toThrow();
+    expect((await load('neg1')).status).toBe('sent');
+  });
+
+  it('will not try from a status other than sent', async () => {
+    const kidFb = kidBundle();
+    const { id, written } = createDraft(kidFb, {
+      familyId, kidId: 'k1', activityId: null, description: 'x', requestedAmount: 100,
+    });
+    await written;
+    await expect(takeBackInvoice(kidFb, { familyId, invoice: await load(id) })).rejects.toThrow(/sent/);
+  });
+});
+
+describe('deleteInvoice', () => {
+  // Storage cannot run under jsdom (no app test touches it); which files a kid
+  // may delete, and that a sent invoice's are locked, is pinned in
+  // packages/rules-tests/src/storage.test.ts. Here: the documents.
+  it('deletes a sent invoice together with its whole history', async () => {
+    const kidFb = kidBundle();
+    const { id, written } = createDraft(kidFb, {
+      familyId, kidId: 'k1', activityId: null, description: 'oops', requestedAmount: 100,
+    });
+    await written;
+    await sendInvoice(kidFb, { familyId, invoice: await load(id) });
+
+    await deleteInvoice(kidFb, { familyId, invoice: await load(id) });
+
+    const mine = query(collection(kidFb.db, `families/${familyId}/invoices`), where('kidId', '==', 'k1'));
+    expect((await getDocsFromServer(mine)).docs.map((d) => d.id)).not.toContain(id);
+    const events = await getDocsFromServer(collection(parentFb.db, `families/${familyId}/invoices/${id}/events`));
+    expect(events.size).toBe(0);
+  });
+
+  it('still deletes when a listed file is already gone', async () => {
+    const kidFb = kidBundle();
+    const { id, written } = createDraft(kidFb, {
+      familyId, kidId: 'k1', activityId: null, description: 'x', requestedAmount: 100,
+    });
+    await written;
+    await updateDoc(doc(kidFb.db, `families/${familyId}/invoices/${id}`), {
+      photoPaths: arrayUnion(`families/${familyId}/kids/k1/invoices/${id}/missing.jpg`),
+    });
+    await deleteInvoice(kidFb, { familyId, invoice: await load(id) });
+    const mine = query(collection(kidFb.db, `families/${familyId}/invoices`), where('kidId', '==', 'k1'));
+    expect((await getDocsFromServer(mine)).docs.map((d) => d.id)).not.toContain(id);
+  });
+
+  it('leaves an invoice the parent answered alone', async () => {
+    await seedDoc(`families/${familyId}/invoices/ret1`, {
+      kidId: 'k1', activityId: null, description: 'x', photoPaths: [],
+      status: 'returned', requestedAmount: 100, eventCount: 2, createdAt: new Date(),
+    });
+    await expect(deleteInvoice(kidBundle(), { familyId, invoice: await load('ret1') })).rejects.toThrow();
+    expect((await load('ret1')).status).toBe('returned');
   });
 });

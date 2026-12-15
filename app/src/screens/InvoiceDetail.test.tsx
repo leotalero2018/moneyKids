@@ -214,4 +214,22 @@ describe('InvoiceDetail reads like a review', () => {
     // the counter amount has the currency sign like every other money box
     expect(screen.getByTestId('money-prefix')).toHaveTextContent('$');
   });
+
+  it('a kid taking it back shows in the history, and leaves nothing to decide', async () => {
+    await seedDoc(`families/${familyId}/invoices/inv1`, {
+      kidId: 'k1', activityId: null, description: 'Leí un libro', photoPaths: [],
+      status: 'draft', requestedAmount: 5000, eventCount: 2, createdAt: new Date(),
+    });
+    await seedDoc(`families/${familyId}/invoices/inv1/events/e1`, {
+      from: 'draft', to: 'sent', actorUid: 'kid', requestedAmount: 5000, at: new Date(0),
+    });
+    await seedDoc(`families/${familyId}/invoices/inv1/events/e2`, {
+      from: 'sent', to: 'draft', actorUid: 'kid', at: new Date(),
+    });
+    renderDetail();
+    expect(await screen.findByText(/mia la retiró para corregirla/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^draft$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /aprobar/i })).toBeNull();
+  });
 });
+

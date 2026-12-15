@@ -49,11 +49,14 @@ beforeEach(async () => {
   });
 });
 
+const baseCount = (status: InvoiceStatus): number => (status === 'sent' ? 1 : 0);
+
 async function seedInvoice(status: InvoiceStatus): Promise<void> {
   await seed(env, async (ctx) => {
-    await setDoc(doc(ctx.firestore(), `families/${FAMILY}/invoices/inv1`), {
+    const db = ctx.firestore();
+    await setDoc(doc(db, `families/${FAMILY}/invoices/inv1`), {
       kidId: 'k1', activityId: null, description: 'test', photoPaths: [],
-      status, requestedAmount: 5000, eventCount: 0, createdAt: serverTimestamp(),
+      status, requestedAmount: 5000, eventCount: baseCount(status), createdAt: serverTimestamp(),
       // A countered invoice always carries the parent's offer in production.
       // Seeding one without it would evaluate any rule that reads
       // counterOffer against a shape that never occurs for real — the wrong
@@ -63,6 +66,15 @@ async function seedInvoice(status: InvoiceStatus): Promise<void> {
         ? { counterOffer: { amount: 4000, parentId: 'p1', at: serverTimestamp() } }
         : {}),
     });
+    // A sent invoice always carries the send that put it there; the kid's
+    // take-back rule reads it (only a send straight from draft can be taken
+    // back), so seeding none would test a shape that never occurs.
+    if (status === 'sent') {
+      await setDoc(doc(db, `families/${FAMILY}/invoices/inv1/events/e1`), {
+        from: 'draft', to: 'sent', actorUid: 'kid_famTransitions_k1', at: serverTimestamp(),
+        kidId: 'k1', requestedAmount: 5000,
+      });
+    }
   });
 }
 
@@ -74,7 +86,8 @@ async function seedInvoice(status: InvoiceStatus): Promise<void> {
 function attempt(ctx: RulesTestContext, actor: Actor, from: InvoiceStatus, to: InvoiceStatus): Promise<void> {
   const db = ctx.firestore();
   const batch = writeBatch(db);
-  const update: Record<string, unknown> = { status: to, eventCount: 1 };
+  const next = baseCount(from) + 1;
+  const update: Record<string, unknown> = { status: to, eventCount: next };
   // counterOffer is a validated map, not a scalar: the kid reads it as the
   // amount they may accept, so the rules pin its shape
   if (to === 'countered') {
@@ -87,7 +100,7 @@ function attempt(ctx: RulesTestContext, actor: Actor, from: InvoiceStatus, to: I
   };
   // requestedAmount belongs to 'sent' events only, and must match the invoice
   if (to === 'sent') event.requestedAmount = 5000;
-  batch.set(doc(db, `families/${FAMILY}/invoices/inv1/events/e1`), event);
+  batch.set(doc(db, `families/${FAMILY}/invoices/inv1/events/e${next}`), event);
   return batch.commit();
 }
 

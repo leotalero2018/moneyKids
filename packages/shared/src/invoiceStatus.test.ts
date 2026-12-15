@@ -10,6 +10,7 @@ describe('canTransition', () => {
     ['returned', 'sent', 'kid', true],
     ['countered', 'approved', 'server', true],
     ['countered', 'sent', 'kid', true],
+    ['sent', 'draft', 'kid', true], // take back an invoice sent by mistake
     // forbidden
     ['sent', 'approved', 'parent', false], // approval is server-only
     ['sent', 'approved', 'kid', false],
@@ -18,6 +19,7 @@ describe('canTransition', () => {
     ['approved', 'returned', 'parent', false],
     ['draft', 'sent', 'parent', false],
     ['sent', 'returned', 'kid', false],
+    ['sent', 'draft', 'parent', false], // only the kid takes back their own send
   ] as const)('%s -> %s as %s = %s', (from, to, actor, ok) => {
     expect(canTransition(from, to, actor)).toBe(ok);
   });
