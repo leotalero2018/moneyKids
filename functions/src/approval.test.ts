@@ -31,7 +31,20 @@ async function seedInvoice(deductionsEnabled: boolean, invoice: Record<string, u
 
 beforeEach(async () => { await seedInvoice(true); });
 
+const steps = async () => (await db.doc('families/fam1/kids/k1').get()).get('mapSteps');
+
 describe('approveInvoiceCore', () => {
+  it('an approval is one step on the map, starting from a kid with none', async () => {
+    await approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1' });
+    expect(await steps()).toBe(1);
+  });
+
+  it('a refused second approval adds no step', async () => {
+    await approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1' });
+    await expect(approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1' })).rejects.toThrow();
+    expect(await steps()).toBe(1);
+  });
+
   it('approves with deductions: freezes breakdown, writes ledger, updates balances', async () => {
     const result = await approveInvoiceCore(db, parentAuth, { familyId: 'fam1', invoiceId: 'inv1' });
     expect(result).toEqual({ approvedAmount: 10000, netAmount: 7000 });

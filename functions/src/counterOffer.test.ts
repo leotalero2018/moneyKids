@@ -27,6 +27,12 @@ beforeEach(async () => {
 });
 
 describe('acceptCounterOfferCore', () => {
+  it('accepting a counter-offer is one step on the map', async () => {
+    await db.doc('families/fam1/kids/k1').update({ mapSteps: 4 });
+    await acceptCounterOfferCore(db, kidAuth, { familyId: 'fam1', invoiceId: 'inv1' });
+    expect((await db.doc('families/fam1/kids/k1').get()).get('mapSteps')).toBe(5);
+  });
+
   it('kid accepts: approved strictly at the counter amount, not the requested one', async () => {
     const result = await acceptCounterOfferCore(db, kidAuth, { familyId: 'fam1', invoiceId: 'inv1' });
     expect(result.approvedAmount).toBe(5000);
