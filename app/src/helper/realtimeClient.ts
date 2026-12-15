@@ -67,9 +67,13 @@ export async function connectHelper(opts: ConnectHelperOptions): Promise<HelperC
 
     const audio = document.createElement('audio');
     audio.autoplay = true;
+    // iOS Safari plays inline only with the attribute, and may still need an explicit play()
+    (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    audio.setAttribute('playsinline', '');
     audioEl = audio;
     peer.ontrack = (e) => {
       audio.srcObject = e.streams[0] ?? null;
+      void audio.play()?.catch(() => {});
     };
     stream.getTracks().forEach((t) => peer.addTrack(t, stream as MediaStream));
 

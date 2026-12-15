@@ -389,3 +389,17 @@ describe('speak (the phone voice)', () => {
     expect(fake.resumeCount).toBe(1);
   });
 });
+
+describe('setHelperLive', () => {
+  it('keeps the pig quiet while the helper is live, and stops what is playing', async () => {
+    const { player, play } = fakePlayer();
+    const { result } = renderHook(() => useVoice(), { wrapper: wrapperFor(player) });
+    act(() => result.current.setHelperLive(true));
+    expect(player.stop).toHaveBeenCalled();
+    await act(async () => { await result.current.say('home_welcome'); });
+    expect(play).not.toHaveBeenCalled();
+    act(() => result.current.setHelperLive(false));
+    await act(async () => { await result.current.say('home_welcome'); });
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+});

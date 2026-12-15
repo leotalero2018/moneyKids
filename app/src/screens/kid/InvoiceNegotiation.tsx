@@ -1,3 +1,4 @@
+import { HelperButton } from '../../helper/HelperButton.js';
 import { useEffect, useState } from 'react';
 import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
@@ -151,6 +152,8 @@ export function InvoiceNegotiation() {
           </>
         )}
       </Card>
+
+      {open && data.activityId && <HelperButton activityId={data.activityId} />}
 
       {/* draft and returned both need edit-and-send; only countered offers
           an amount to accept */}

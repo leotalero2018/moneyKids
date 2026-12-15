@@ -27,6 +27,12 @@ export interface Voice {
   canSpeak: boolean;
   /** Stop the phone's voice mid-sentence (the pig's clips are not touched). */
   stopSpeaking(): void;
+  /**
+   * While true the pig's clips stay silent (the live helper owns the speaker).
+   * Turning it on also cuts whatever is playing. The phone voice via speak()
+   * is not gated: the helper's closing line uses it.
+   */
+  setHelperLive(live: boolean): void;
 }
 
 const MUTE_KEY = 'mk.voice.muted';
@@ -150,7 +156,7 @@ export function createDefaultPlayer(
 const SILENT: Voice & { setCurrentLine(clip: string): () => void } = {
   say: async () => {}, muted: false, setMuted: () => {}, unlock: () => {},
   replayCurrent: () => {}, setCurrentLine: () => () => {}, speak: () => {}, canSpeak: false,
-  stopSpeaking: () => {},
+  stopSpeaking: () => {}, setHelperLive: () => {},
 };
 
 type VoiceInternal = Voice & { setCurrentLine(clip: string): () => void };
@@ -230,8 +236,10 @@ export function VoiceProvider(
     } catch { /* voice is an extra; a screen must work silently */ }
   }, []);
 
+  const helperLiveRef = useRef(false);
   const say = useCallback(async (clips: string | string[], opts?: { fallback?: string }): Promise<void> => {
     try {
+      if (helperLiveRef.current) return; // the live helper owns the speaker
       cancelSpeech(); // only one voice talks: the pig takes over from the phone
       if (mutedRef.current) return;
       const ids = Array.isArray(clips) ? clips : [clips];
@@ -287,10 +295,17 @@ export function VoiceProvider(
   }, []);
 
   const stopSpeaking = useCallback(() => { cancelSpeech(); }, []);
+  const setHelperLive = useCallback((live: boolean) => {
+    helperLiveRef.current = live;
+    if (live) {
+      try { (playerRef.current ?? defaultPlayer.current)?.stop(); } catch { /* ignore */ }
+      cancelSpeech();
+    }
+  }, []);
 
   const value = useMemo<VoiceInternal>(
-    () => ({ say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking }),
-    [say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking]);
+    () => ({ say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking, setHelperLive }),
+    [say, muted, setMuted, unlock, replayCurrent, setCurrentLine, speak, canSpeak, stopSpeaking, setHelperLive]);
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
 }
 
