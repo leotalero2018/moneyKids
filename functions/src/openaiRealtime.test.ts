@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
+  HELPER_MAX_OUTPUT_TOKENS,
   HELPER_MODEL,
   HELPER_VOICE,
   mintClientSecret,
@@ -19,6 +20,8 @@ describe('realtimeSessionConfig', () => {
     expect(c.audio.input.transcription).toMatchObject({ language: 'es' });
     expect(c.audio.input.turn_detection.type).toBe('server_vad');
     expect(c.tools).toBe(HELPER_TOOLS);
+    expect(HELPER_MAX_OUTPUT_TOKENS).toBe(250);
+    expect(c.max_output_tokens).toBe(HELPER_MAX_OUTPUT_TOKENS);
   });
 });
 

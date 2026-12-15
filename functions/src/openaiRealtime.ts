@@ -7,6 +7,9 @@ export type RealtimeSessionConfig = Record<string, unknown>;
 export const HELPER_MODEL = 'gpt-realtime-2.1-mini';
 export const HELPER_VOICE = 'marin';
 
+// A spoken reply is 1-3 short sentences; this caps each response.
+export const HELPER_MAX_OUTPUT_TOKENS = 250;
+
 const CLIENT_SECRETS_URL = 'https://api.openai.com/v1/realtime/client_secrets';
 
 export function realtimeSessionConfig(instructions: string, lang: 'es' | 'en'): RealtimeSessionConfig {
@@ -23,6 +26,7 @@ export function realtimeSessionConfig(instructions: string, lang: 'es' | 'en'): 
     },
     tools: HELPER_TOOLS,
     tool_choice: 'auto',
+    max_output_tokens: HELPER_MAX_OUTPUT_TOKENS,
   };
 }
 
