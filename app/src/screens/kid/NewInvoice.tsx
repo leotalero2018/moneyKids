@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
@@ -61,7 +62,7 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
   const [chosenMinor, setChosenMinor] = useState<number | null>(null);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   // what the tapped activity is, shown above the builder so the kid sees what
   // and how much this invoice is for
   const [activity, setActivity] = useState<ActivityInfo | null>(null);

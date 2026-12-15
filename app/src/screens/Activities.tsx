@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { trackAction } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { collection, deleteDoc, doc, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
@@ -277,7 +278,7 @@ export function Activities() {
                 <label>
                   <input
                     type="checkbox" checked={activity.active}
-                    onChange={(e) => setActive(activity, e.target.checked)}
+                    onChange={(e) => void trackAction(setActive(activity, e.target.checked))}
                   />
                   {t('activities.active')}
                 </label>

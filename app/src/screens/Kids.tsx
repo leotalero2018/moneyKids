@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { trackAction } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { collection, doc, query, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
@@ -131,9 +132,9 @@ export function Kids() {
           <label>
             <input
               type="checkbox" checked={kid.deductionsEnabled}
-              onChange={(e) => updateDoc(doc(db, `families/${familyId}/kids/${kid.id}`), {
+              onChange={(e) => void trackAction(updateDoc(doc(db, `families/${familyId}/kids/${kid.id}`), {
                 deductionsEnabled: e.target.checked,
-              })}
+              }))}
             />
             {t('kids.deductions')}
           </label>
@@ -141,11 +142,11 @@ export function Kids() {
           <select
             id={`mode-${kid.id}`}
             value={kid.ageModeOverride ?? ''}
-            onChange={(e) => updateDoc(doc(db, `families/${familyId}/kids/${kid.id}`), {
+            onChange={(e) => void trackAction(updateDoc(doc(db, `families/${familyId}/kids/${kid.id}`), {
               // '' means "follow the birth year", stored as null so the field
               // is present and explicit rather than absent and ambiguous
               ageModeOverride: e.target.value === '' ? null : e.target.value,
-            })}
+            }))}
           >
             <option value="">{t('kids.ageModeAuto')}</option>
             <option value="5-8">5–8</option>

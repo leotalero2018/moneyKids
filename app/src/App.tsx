@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { kidLaunchDone, shouldOpenKidApp } from './kid/kidLaunch.js';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { SessionProvider, useSession } from './session/SessionContext.js';
 import { SignIn } from './screens/SignIn.js';
 import { CreateFamily } from './screens/CreateFamily.js';
@@ -14,6 +15,7 @@ import { KidSessionProvider } from './kid/KidSessionContext.js';
 import { KidShell } from './kid/KidShell.js';
 import { Logo } from './components/Logo.js';
 import { VoiceProvider } from './voice/VoiceContext.js';
+import { ActionLoader } from './components/ActionLoader.js';
 
 /**
  * The signed-in shell is its OWN component, not a branch inside Shell.
@@ -25,9 +27,15 @@ function ParentShell() {
   // safe here: ParentShell only ever renders when status === 'ready', so this
   // hook runs on every one of its renders
   const pending = usePendingCount();
+  const { t } = useTranslation();
   return (
     <PinGate>
-      <header className="parent-header"><Logo variant="full" /></header>
+      <header className="parent-header">
+        <Logo variant="full" />
+        <Link to="/help" className="parent-help">
+          <span aria-hidden="true">❓</span> {t('guide.link')}
+        </Link>
+      </header>
       <NoPinBanner />
       <main>
         <Routes>
@@ -81,6 +89,7 @@ export function App() {
   return (
     <BrowserRouter>
       <VoiceProvider>
+        <ActionLoader />
         <Routes>
           {/* the kid app has its own session and its own Firebase instance, and
               a kid device has no parent session at all — so it sits OUTSIDE the

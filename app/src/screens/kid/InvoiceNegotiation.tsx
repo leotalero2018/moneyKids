@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useBusy } from '../../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { formatMinor } from '@money-kids/shared';
@@ -37,7 +38,7 @@ export function InvoiceNegotiation() {
   );
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const [voiceBusy, setVoiceBusy] = useState(false);
   // an invoice already celebrated on this device is just shown, not celebrated again
   const [celebrated, setCelebrated] = useState(

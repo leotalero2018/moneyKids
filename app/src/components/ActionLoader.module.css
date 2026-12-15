@@ -1,0 +1,22 @@
+.loader { position: fixed; inset: 0 0 auto 0; z-index: 1000; pointer-events: none; }
+.bar {
+  height: 4px; overflow: hidden; position: relative;
+  background: var(--c-line);
+}
+.bar::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 40%;
+  background: linear-gradient(90deg, var(--c-pink), var(--c-accent));
+  border-radius: 999px;
+  animation: action-slide 1.1s ease-in-out infinite;
+}
+.pig {
+  position: fixed; right: var(--s-4); bottom: calc(var(--tap) + var(--s-6));
+  padding: var(--s-1); border-radius: 999px; background: var(--c-surface); box-shadow: var(--shadow);
+  animation: action-bob 0.9s ease-in-out infinite alternate;
+}
+@keyframes action-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes action-bob { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .bar::after { animation: none; width: 100%; opacity: 0.6; }
+  .pig { animation: none; }
+}
