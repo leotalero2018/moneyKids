@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { collection, limit, orderBy, query, where, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
@@ -8,6 +8,7 @@ import { Card } from '../components/Card.js';
 import { Money } from '../components/Money.js';
 import { Spinner } from '../components/Spinner.js';
 import { Button } from '../components/Button.js';
+import { ErrorBanner } from '../components/ErrorBanner.js';
 import { PillarIcon } from '../components/PillarIcon.js';
 import { ActivityIcon } from '../components/ActivityIcon.js';
 import { avatarEmoji } from '../lib/avatars.js';
@@ -40,6 +41,7 @@ export function Progress() {
   const kid = kids.docs.find((k) => k.id === pickedId) ?? kids.docs[0];
 
   if (!familyId || !family || kids.loading) return <div className={styles.screen}><Spinner /></div>;
+  if (kids.error) return <div className={styles.screen}><ErrorBanner /></div>;
 
   return (
     <div className={styles.screen}>
@@ -85,10 +87,16 @@ function KidReport({ familyId, currency, language, kid }: {
   ));
   const activities = useCollection<Activity>(query(collection(db, `families/${familyId}/activities`)));
 
+  // "Ver más" changes the ledger query, and for that render the hook has no
+  // docs yet: keep showing the previous page instead of an empty wallet
+  const lastLedger = useRef<RawLedger[]>([]);
+  if (!rawLedger.loading) lastLedger.current = rawLedger.docs;
+  const ledgerDocs = rawLedger.loading ? lastLedger.current : rawLedger.docs;
+
   const invoices = useMemo<ProgressInvoice[]>(() => rawInvoices.docs.map((i) => ({
     ...i, createdAt: toDate(i.createdAt), approvedAt: i.approvedAt ? i.approvedAt.toDate() : null,
   })), [rawInvoices.docs]);
-  const ledger = useMemo<LedgerRow[]>(() => rawLedger.docs.map((e) => ({ ...e, at: toDate(e.at) })), [rawLedger.docs]);
+  const ledger = useMemo<LedgerRow[]>(() => ledgerDocs.map((e) => ({ ...e, at: toDate(e.at) })), [ledgerDocs]);
   const ledgerAt = useMemo(() => new Map(
     ledger.filter((e) => e.invoiceId && e.type !== 'payout').map((e) => [e.invoiceId!, e.at]),
   ), [ledger]);
@@ -118,7 +126,9 @@ function KidReport({ familyId, currency, language, kid }: {
           disabled={atNow} onClick={() => setWeek(addWeeks(week, 1))}>›</button>
       </div>
 
-      {rawInvoices.loading ? <Spinner /> : (
+      {/* a failed read must not pass for an empty week (e.g. while a new index builds) */}
+      {(rawInvoices.error || rawLedger.error) && <ErrorBanner />}
+      {rawInvoices.error ? null : rawInvoices.loading ? <Spinner /> : (
         <>
           <Card label={t('progress.summary')}>
             <h2>{t('progress.summary')}</h2>
@@ -139,6 +149,11 @@ function KidReport({ familyId, currency, language, kid }: {
                 <span>{t('progress.saved')}</span>
               </div>
             </div>
+            <p className={styles.balances} data-testid="balances">
+              {t('money.spendable')}: <strong><Money amount={kid.spendableBalance} /></strong>
+              {' · '}
+              {t('money.savings')}: <strong><Money amount={kid.savingsBalance} /></strong>
+            </p>
           </Card>
 
           <Card label={t('progress.learned')}>
@@ -196,7 +211,7 @@ function KidReport({ familyId, currency, language, kid }: {
       <PayoutForm familyId={familyId} currency={currency} kid={kid} />
       <Card label={t('progress.movements')}>
         <h3>{t('progress.movements')}</h3>
-        {wallet.length === 0 && <p className={styles.muted}>{t('progress.noMovements')}</p>}
+        {wallet.length === 0 && !rawLedger.loading && <p className={styles.muted}>{t('progress.noMovements')}</p>}
         <ul className={styles.ledger} data-testid="wallet">
           {wallet.map((e) => (
             <li key={e.id} data-testid={`entry-${e.id}`}>
@@ -213,7 +228,7 @@ function KidReport({ familyId, currency, language, kid }: {
             </li>
           ))}
         </ul>
-        {rawLedger.docs.length >= PAGE * pages && (
+        {ledgerDocs.length >= PAGE * pages && (
           <Button variant="secondary" onClick={() => setPages(pages + 1)}>{t('progress.more')}</Button>
         )}
       </Card>
