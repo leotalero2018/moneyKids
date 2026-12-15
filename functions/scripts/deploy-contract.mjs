@@ -19,6 +19,7 @@ export const EXPECTED_CALLABLES = [
   'recordPayout',
   'revokeKidAccess',
   'setDeductionRules',
+  'startHelperSession',
 ];
 
 // Anything NOT listed here must be inlined into the bundle. Adding an entry
@@ -35,10 +36,7 @@ export const EXTERNALS = ['firebase-admin', 'firebase-functions'];
 
 // Legitimately empty and expected to be: barrels and type-only files.
 // Exempted silently.
-// ageMode.ts and helper.ts are exempt only until the voice-helper callables
-// import them (activity-helper plan); remove them from this list then, so the
-// guard protects them again.
-export const SHARED_BARRELS_AND_TYPES = ['src/index.ts', 'src/ageMode.ts', 'src/helper.ts'];
+export const SHARED_BARRELS_AND_TYPES = ['src/index.ts'];
 
 // Modules absent from the bundle because the callables re-implement what they
 // hold. Each prints a warning on every build: a divergence to be closed, not a
