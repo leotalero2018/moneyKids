@@ -24,11 +24,22 @@ No audio is stored. Only the text of each turn is saved (500 characters at most,
    firebase functions:secrets:set OPENAI_API_KEY --project opsix-kids-money
    ```
    `defineSecret` makes the deploy fail if the secret is missing, so it must exist before merging.
-4. **Check IAM before the first deploy.**
-   - `onHelperTurn` is the project's first Firestore-triggered function. It runs on Eventarc, so the deploy creates an Eventarc trigger.
-   - `startHelperSession` reads the secret, so the runtime service account needs the Secret Manager accessor role (`roles/secretmanager.secretAccessor`) on `OPENAI_API_KEY`. The deploy creates that binding.
-   - The deploy service account must therefore be allowed to create both the Eventarc trigger and that Secret Manager binding. If it cannot, the deploy fails or the function cannot read the key at runtime.
-   - Run `scripts/check-prod-iam.sh opsix-kids-money` after the deploy and confirm it passes.
+4. **IAM.** Two parts: one is done, one needs a person with project IAM rights before the first deploy.
+   - **Done: Secret Manager.** `roles/secretmanager.secretAccessor` on secret `OPENAI_API_KEY` for the runtime service account `900542785224-compute@developer.gserviceaccount.com` (so `startHelperSession` can read the key), and `roles/secretmanager.viewer` on that secret for `github-deployer@opsix-kids-money.iam.gserviceaccount.com` (so the deploy can verify the secret exists).
+   - **Not done: project-level bindings for the first Firestore-triggered function.** `onHelperTurn` is the project's first Firestore-triggered function (Eventarc). `firebase-tools` tries to add these bindings during deploy, and the deployer cannot (it has no `setIamPolicy`), so the deploy fails until someone with enough rights runs them once:
+     ```bash
+     gcloud projects add-iam-policy-binding opsix-kids-money \
+       --member="serviceAccount:service-900542785224@gcp-sa-pubsub.iam.gserviceaccount.com" \
+       --role="roles/iam.serviceAccountTokenCreator"
+     gcloud projects add-iam-policy-binding opsix-kids-money \
+       --member="serviceAccount:900542785224-compute@developer.gserviceaccount.com" \
+       --role="roles/run.invoker"
+     gcloud projects add-iam-policy-binding opsix-kids-money \
+       --member="serviceAccount:900542785224-compute@developer.gserviceaccount.com" \
+       --role="roles/eventarc.eventReceiver"
+     ```
+     These are one-time: once the bindings exist, later deploys do not need to add them.
+   - **`scripts/check-prod-iam.sh` does NOT check any of this.** Do not read a passing run as proof that the secret or these bindings are in place.
 5. **Kiwi legal review of the consent text** for children under 13 (COPPA and Colombian data protection law). The text is `helper.consent` in `app/src/i18n/es.json` and `en.json`. If the wording changes, bump `HELPER_CONSENT_VERSION` so every parent is asked again.
 6. **Manual check on real phones**, one Android and one iPhone:
    - talk to the helper and get an answer;
