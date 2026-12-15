@@ -46,8 +46,11 @@ and on one iPhone with the app on its home screen (iOS 16.4 or later):
 
 ## If nothing arrives
 
-- "No se pudo cambiar" when turning it on, with internet: our setup, not the
-  phone. The browser console has the code. Check that the web push key matches
+- `(phone-timeout)` when turning it on: the phone asked Google to register and
+  got no answer in a minute. Usually the phone: VPN, ad blocker, a work network
+  or Google Play Services. `(save-timeout)`: our database did not answer.
+- "No se pudo cambiar" with any other code, with internet: our setup, not the
+  phone. Check that the web push key matches
   the project, that the `fcm`, `firebaseinstallations` and `fcmregistrations`
   APIs are on, and that the web API key's restrictions (Google Cloud console →
   Credentials) allow the last two.

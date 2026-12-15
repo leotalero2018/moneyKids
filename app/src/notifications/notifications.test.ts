@@ -70,6 +70,23 @@ describe('turnOn', () => {
     expect(await phones()).toHaveLength(0);
   });
 
+  it('gives up, saying which step, when the phone never answers', async () => {
+    const { push } = fakePush();
+    push.getToken.mockReturnValueOnce(new Promise(() => {}));
+    await expect(turnOn(db, push, owner, { registerMs: 50, saveMs: 5000 }))
+      .rejects.toMatchObject({ code: 'phone-timeout' });
+    expect(await notificationState(push, owner.uid)).toBe('off');
+    expect(await phones()).toHaveLength(0);
+    expect(await turnOn(db, push, owner)).toBe('on'); // and trying again works
+  });
+
+  it('gives up when saving never finishes', async () => {
+    const { push } = fakePush();
+    await expect(turnOn(db, push, owner, { registerMs: 5000, saveMs: 0 }))
+      .rejects.toMatchObject({ code: 'save-timeout' });
+    expect(await notificationState(push, owner.uid)).toBe('off');
+  });
+
   it('stays off when the phone gives no token', async () => {
     const { push } = fakePush();
     push.getToken.mockRejectedValueOnce(new Error('offline'));

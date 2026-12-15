@@ -74,6 +74,35 @@ describe('the Ajustes card', () => {
     expect(screen.getByRole('button', TURN_ON)).toBeEnabled();
   });
 
+  it('says it may take a while, only while it is working', async () => {
+    const fake = fakePush();
+    let answer = (_: string) => {};
+    fake.push.getToken.mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    settings(fake);
+    const button = await screen.findByRole('button', TURN_ON);
+    expect(screen.queryByText(/puede tardar/i)).toBeNull();
+    await userEvent.click(button);
+    expect(await screen.findByText(/puede tardar/i)).toBeInTheDocument();
+    answer('tok1');
+    expect(await screen.findByText(ON)).toBeInTheDocument();
+    expect(screen.queryByText(/puede tardar/i)).toBeNull();
+  });
+
+  it.each([
+    ['phone-timeout', /google no terminó de registrar este teléfono/i],
+    ['messaging/token-subscribe-failed', /no se pudo cambiar/i],
+  ])('a %s failure says what to try, and its code', async (code, text) => {
+    const fake = fakePush();
+    fake.push.getToken.mockRejectedValueOnce(Object.assign(new Error('secret detail'), { code }));
+    settings(fake);
+    await userEvent.click(await screen.findByRole('button', TURN_ON));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(text);
+    expect(alert).toHaveTextContent(code);
+    expect(alert).not.toHaveTextContent('secret detail');
+    expect(screen.getByRole('button', TURN_ON)).toBeEnabled();
+  });
+
   it('leaves the reason of a failure in the console: it may be our setup, not their internet', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fake = fakePush();

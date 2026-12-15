@@ -3,19 +3,20 @@ import { webPush, type PushClient } from '../notifications/pushClient.js';
 import { useNotifications } from '../notifications/useNotifications.js';
 import { Button } from './Button.js';
 import { Card } from './Card.js';
-import { ErrorBanner } from './ErrorBanner.js';
+import { NotificationFailure } from './NotificationFailure.js';
 
 /** Always in Ajustes, whatever this phone can do: it says why when it cannot. */
 export function NotificationSettings({ push = webPush }: { push?: PushClient }) {
   const { t } = useTranslation();
-  const { state, failed, enable, disable } = useNotifications(push, { renew: true });
+  const { state, failure, turningOn, enable, disable } = useNotifications(push, { renew: true });
   return (
     <Card label={t('notify.title')}>
       <h2>{t('notify.title')}</h2>
-      {failed && <ErrorBanner message={t('notify.failed')} />}
+      {failure && <NotificationFailure code={failure} />}
       {state === 'off' && (
         <>
           <p><small>{t('notify.help')}</small></p>
+          {turningOn && <p role="status"><small>{t('notify.wait')}</small></p>}
           <Button onClick={enable}>{t('notify.turnOn')}</Button>
         </>
       )}

@@ -53,10 +53,33 @@ async function remove(db: Firestore, owner: Owner): Promise<void> {
   if ((await getDocFromServer(ref)).exists()) await deleteDoc(ref);
 }
 
+/**
+ * Registering goes through Google Play Services on Android: 10 seconds on a
+ * healthy phone, and on some it never answers, with no error.
+ */
+const LIMITS = { registerMs: 60_000, saveMs: 20_000 };
+
+/** The step that never finished. `code` is shown, so a parent can tell us which. */
+export class NotificationsTimeoutError extends Error {
+  constructor(readonly code: 'phone-timeout' | 'save-timeout') { super(code); }
+}
+
+function within<T>(work: Promise<T>, ms: number, code: NotificationsTimeoutError['code']): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new NotificationsTimeoutError(code)), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+
 /** Call it straight from the tap: asking must come before any wait. */
-export async function turnOn(db: Firestore, push: PushClient, owner: Owner): Promise<NotificationState> {
+export async function turnOn(
+  db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
+): Promise<NotificationState> {
   if ((await push.requestPermission()) !== 'granted') return notificationState(push, owner.uid);
-  await save(db, owner, await push.getToken());
+  // asking has no limit: the parent may take their time to answer
+  const token = await within(push.getToken(), limits.registerMs, 'phone-timeout');
+  await within(save(db, owner, token), limits.saveMs, 'save-timeout');
   kv().setItem(ON_KEY, owner.uid);
   return notificationState(push, owner.uid);
 }

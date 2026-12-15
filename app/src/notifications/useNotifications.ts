@@ -4,13 +4,17 @@ import { useSession } from '../session/SessionContext.js';
 import { notificationState, refresh, turnOff, turnOn, type NotificationState } from './notifications.js';
 import type { PushClient } from './pushClient.js';
 
+const codeOf = (e: unknown): string => String((e as { code?: unknown } | null)?.code ?? 'unknown');
+
 /** This phone's notifications, for a screen. `state` is null until known. */
 export function useNotifications(push: PushClient, { renew = false } = {}) {
   const { db } = useFirebase();
   const { user, familyId } = useSession();
   const uid = user?.uid;
   const [state, setState] = useState<NotificationState | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** the code of the last failure, to show */
+  const [failure, setFailure] = useState<string | null>(null);
+  const [turningOn, setTurningOn] = useState(false);
 
   useEffect(() => {
     if (!uid || !familyId) return;
@@ -30,30 +34,33 @@ export function useNotifications(push: PushClient, { renew = false } = {}) {
 
   const enable = useCallback(async () => {
     if (!uid || !familyId) return;
-    setFailed(false);
+    setFailure(null);
+    setTurningOn(true);
     try {
       // first, with no wait before it: the phone must see this as the tap
       setState(await turnOn(db, push, { familyId, uid }));
     } catch (e) {
       // the screen blames the internet, the usual cause; a wrong key or an API
-      // that is off in our project fails here too, and only this says so
-      console.warn('could not turn on notifications', (e as { code?: string } | null)?.code ?? 'unknown');
-      setFailed(true);
+      // that is off in our project fails here too, and only the code says so
+      console.warn('could not turn on notifications', codeOf(e));
+      setFailure(codeOf(e));
+    } finally {
+      setTurningOn(false);
     }
   }, [db, push, familyId, uid]);
 
   const disable = useCallback(async () => {
     if (!uid || !familyId) return;
-    setFailed(false);
+    setFailure(null);
     try {
       await turnOff(db, push, { familyId, uid });
       setState(await notificationState(push, uid));
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailure(codeOf(e));
     }
   }, [db, push, familyId, uid]);
 
-  return { state, failed, enable, disable };
+  return { state, failure, turningOn, enable, disable };
 }
 
 /** On every app start: a phone's token changes, and only the open app can tell. */
