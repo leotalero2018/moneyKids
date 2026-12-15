@@ -6,7 +6,7 @@ import { helperSupported } from './realtimeClient.js';
 import { useHelperSession } from './useHelperSession.js';
 import styles from './HelperSheet.module.css';
 
-/** "🐷 Ayúdame": only for a kid whose parent switched the helper on, online, on a phone that can talk. */
+/** "Ayúdame": only for a kid whose parent switched the helper on, online, on a phone that can talk. */
 export function HelperButton({ activityId }: { activityId: string }) {
   const { t } = useTranslation();
   const { familyId, kid } = useKidSession();
