@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { collection, doc, query, updateDoc, where } from 'firebase/firestore';
@@ -10,8 +10,9 @@ import { Pig } from '../../components/Pig.js';
 import { Spinner } from '../../components/Spinner.js';
 import { useNarration } from '../../voice/VoiceContext.js';
 import { milestoneAvatar, type SpecialAvatarId } from '../../lib/avatars.js';
-import type { OfferedActivity } from '../../lib/offered.js';
+import { offeredActivities, type OfferedActivity } from '../../lib/offered.js';
 import { MapPaths } from '../../map/MapPaths.js';
+import { MoreActivities } from '../../map/MoreActivities.js';
 import { choosePaths, type PathInvoice } from '../../map/paths.js';
 import { levelAt, TrailView } from '../../map/TrailView.js';
 import { MapParty } from '../../map/MapParty.js';
@@ -50,6 +51,9 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
   // the gap is there from the start, so nothing jumps when the paths appear
   const forkAfter = steps + 1;
   const forking = loaded && !hopping && !party;
+  const [more, setMore] = useState(false);
+  // an approval landing now takes over the screen; the list does not come back after it
+  useEffect(() => { if (!forking) setMore(false); }, [forking]);
   const stops = useMemo(() => buildTrail(steps, invoices.docs), [steps, invoices.docs]);
   const left = stepsToMilestone(at);
   // the "sent" clip is still playing: the pig must not talk over it
@@ -89,9 +93,13 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
           <MapPaths
             paths={paths}
             fromX={stopPosition(forkAfter, stops.length).x} toX={stopPosition(forkAfter + 1, stops.length).x}
+            young={ageMode === '5-8'} onMore={() => setMore(true)}
           />
         )}
       </TrailView>
+      {forking && more && (
+        <MoreActivities activities={offeredActivities(activities.docs, invoices.docs)} onClose={() => setMore(false)} />
+      )}
       {party && <MapParty party={party} teen={teen} onWear={wear} onClose={dismiss} />}
     </div>
   );

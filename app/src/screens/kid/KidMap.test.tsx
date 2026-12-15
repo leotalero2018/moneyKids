@@ -370,3 +370,44 @@ describe('choosing a path on the map', () => {
     expect(play).not.toHaveBeenCalled();
   });
 });
+
+describe('Ver más', () => {
+  const openMore = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    return screen.getByRole('dialog', { name: 'Ver más' });
+  };
+
+  it('lists every activity Inicio offers, and something else, all leading back here', async () => {
+    await openMap({
+      steps: 2, shown: 2, invoices: [{ status: 'approved', activityId: 'once' }],
+      activities: {
+        ...THREE, idea: { titleEs: 'Inventa algo', category: 'ideas' },
+        once: { titleEs: 'Solo una vez', category: 'learn', repeatable: false },
+      },
+    });
+    const all = within(await openMore()).getAllByRole('link');
+    expect(all.map((a) => a.getAttribute('href'))).toEqual([
+      '/kid/new?activity=read&from=map', '/kid/new?activity=brave&from=map', '/kid/new?activity=idea&from=map',
+      '/kid/new?activity=cook&from=map', '/kid/new?from=map',
+    ]);
+    expect(all[0]).toHaveAttribute('data-speak', 'Lee un libro. Con un adulto');
+    expect(all[4]).toHaveTextContent('Hice otra cosa');
+    expect(screen.queryByText('Solo una vez')).toBeNull();
+  });
+
+  it('closes with its button and with Escape, back on the button that opened it', async () => {
+    await openMap({ steps: 2, shown: 2, activities: THREE });
+    await userEvent.click(within(await openMore()).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ver más' })).toHaveFocus();
+    await openMore();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('is not offered when something else is the only path', async () => {
+    await openMap({ steps: 2, shown: 2 });
+    await screen.findByText('Hice otra cosa');
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
+  });
+});

@@ -14,19 +14,24 @@ import styles from './map.module.css';
 const ACROSS: Record<number, number[]> = { 1: [50], 2: [30, 70], 3: [17, 50, 83] };
 /** The dotted lines stop short of the pictures and the words under them. */
 const ROW_TOP = 88;
-const ROW_BOTTOM = 258;
+const ROW_BOTTOM = 246;
+/** At 5-8 the words are bigger, so they need more room. */
+const ROW_BOTTOM_YOUNG = 278;
 
 /**
  * The trail splitting in front of the avatar. `fromX` is where the avatar
  * stands and `toX` where the next stop is, in the trail's drawing units.
  */
-export function MapPaths({ paths, fromX, toX }: { paths: Path[]; fromX: number; toX: number }) {
+export function MapPaths({ paths, fromX, toX, young, onMore }: {
+  paths: Path[]; fromX: number; toX: number; young: boolean; onMore(): void;
+}) {
   const { t, i18n } = useTranslation();
   const isEs = i18n.language === 'es';
   const across = ACROSS[Math.max(paths.length, 1)]!;
+  const bottom = young ? ROW_BOTTOM_YOUNG : ROW_BOTTOM;
   const branch = (percent: number) => {
     const x = (percent / 100) * TRAIL_WIDTH;
-    return `M${fromX} ${FORK_SPAN} C${fromX} ${ROW_BOTTOM + 40} ${x} ${FORK_SPAN - 40} ${x} ${ROW_BOTTOM}`
+    return `M${fromX} ${FORK_SPAN} C${fromX} ${bottom + 40} ${x} ${FORK_SPAN - 40} ${x} ${bottom}`
       + ` M${x} ${ROW_TOP} C${x} 30 ${toX} 60 ${toX} 0`;
   };
 
@@ -88,6 +93,15 @@ export function MapPaths({ paths, fromX, toX }: { paths: Path[]; fromX: number; 
           );
         })}
       </ul>
+      {/* beside the avatar, on the side with more room; with no paths, the only one already is "something else" */}
+      {paths.length > 0 && (
+        <button
+          type="button" onClick={onMore}
+          className={fromX < TRAIL_WIDTH / 2 - 1 ? `${styles.more} ${styles.moreRight}` : styles.more}
+        >
+          <span aria-hidden="true" className={styles.plus}>+</span> {t('map.more')}
+        </button>
+      )}
     </>
   );
 }
