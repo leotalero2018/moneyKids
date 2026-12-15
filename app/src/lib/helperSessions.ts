@@ -3,7 +3,7 @@ import {
   where, writeBatch, type DocumentData, type Firestore, type QueryDocumentSnapshot,
   type Timestamp,
 } from 'firebase/firestore';
-import { HELPER_MAX_TURN_CHARS, turnId } from '@money-kids/shared';
+import { HELPER_LINK_WINDOW_HOURS, HELPER_MAX_TURN_CHARS, turnId } from '@money-kids/shared';
 import type { FirebaseBundle } from '../firebase.js';
 
 export interface HelperSession {
@@ -68,17 +68,26 @@ export async function appendTurn(
 
 /**
  * Attaches the kid's not-yet-linked sessions of an activity to the invoice
- * just sent. The kidId filter is required: the rules only let a kid list
- * sessions with it.
+ * just sent: only those started in the last HELPER_LINK_WINDOW_HOURS, so an
+ * old conversation about a repeatable activity never lands on a later
+ * invoice. The rules enforce the same window. The window is in the query, not
+ * only in the rules: unlinked sessions past it are never linked, so a query
+ * without it would re-read all of them on every send. Needs the composite
+ * index kidId, activityId, invoiceId, startedAt. The kidId filter is
+ * required: the rules only let a kid list sessions with it.
  */
 export async function linkHelperSessions(fb: FirebaseBundle, args: {
-  familyId: string; kidId: string; activityId: string; invoiceId: string;
+  familyId: string; kidId: string; activityId: string; invoiceId: string; now?: Date;
 }): Promise<number> {
+  // a minute inside the rules' window: the phone clock may run behind the
+  // server, and the commit lands a little after this query
+  const cutoff = new Date((args.now ?? new Date()).getTime() - HELPER_LINK_WINDOW_HOURS * 3600e3 + 60e3);
   const snap = await getDocs(query(
     sessions(fb.db, args.familyId),
     where('kidId', '==', args.kidId),
     where('activityId', '==', args.activityId),
     where('invoiceId', '==', null),
+    where('startedAt', '>=', cutoff),
   ));
   if (snap.empty) return 0;
   const batch = writeBatch(fb.db);

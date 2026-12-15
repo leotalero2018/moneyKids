@@ -1,6 +1,14 @@
 export const HELPER_CONSENT_VERSION = 1;
 export const HELPER_SESSION_SECONDS = 300;
-export const HELPER_DAILY_SESSIONS = 6;
+// 4 × 5 minutes = the 20 minutes a day the parent was promised. Each start
+// reserves a full session inside the same transaction that checks the count.
+export const HELPER_DAILY_SESSIONS = 4;
+/**
+ * A conversation attaches to an invoice only if it started this recently
+ * before the send. Without a window, an old conversation about a repeatable
+ * activity would land on a later, unrelated invoice.
+ */
+export const HELPER_LINK_WINDOW_HOURS = 24;
 export const HELPER_SILENCE_SECONDS = 60;
 export const HELPER_MAX_TURNS = 200;
 export const HELPER_MAX_TURN_CHARS = 500;

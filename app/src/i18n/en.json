@@ -445,6 +445,7 @@
     "withoutInvoice": "no invoice",
     "usedHelper": "🐷 used the helper",
     "noText": "🐷 {{minutes}} min, no text",
+    "unverified": "This text is sent by your child's phone: something may be missing or not exact. Use it as a guide, not as proof.",
     "minutes": "{{count}} min"
   }
 }

@@ -125,6 +125,9 @@ service cloud.firestore {
           || (ownerKid()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invoiceId'])
             && resource.data.invoiceId == null
+            // only a recent conversation (HELPER_LINK_WINDOW_HOURS): an old one
+            // about a repeatable activity must not land on a later invoice
+            && resource.data.startedAt > request.time - duration.value(24, 'h')
             && request.resource.data.invoiceId is string
             && exists(/databases/$(database)/documents/families/$(familyId)/invoices/$(request.resource.data.invoiceId))
             && get(/databases/$(database)/documents/families/$(familyId)/invoices/$(request.resource.data.invoiceId)).data.kidId == authKidId()

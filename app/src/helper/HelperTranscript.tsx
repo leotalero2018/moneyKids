@@ -44,6 +44,8 @@ export function HelperTranscript({ familyId, session }: { familyId: string; sess
   return (
     <>
       <p className={styles.muted}>{t('helper.minutes', { count: sessionMinutes(session, turns) })}</p>
+      {/* the phone writes these turns, so a parent must not read them as a record */}
+      <p className={styles.muted}>{t('helper.unverified')}</p>
       <ul className={styles.chat}>
         {turns.map((turn) => (
           <li key={turn.id} className={`${styles.line} ${styles[turn.who]}`}>

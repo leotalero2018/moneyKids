@@ -47,6 +47,11 @@ conversation where the helper sent the kid to an adult.
 - Kids are 5–16; under-13 voice data needs a parent's explicit consent (COPPA in
   the US, Colombian data protection law). The parent switch is the consent point;
   legal review at Kiwi is recommended before launch (not a code task).
+- **Under-13 also needs Zero Data Retention on the OpenAI project.** OpenAI's
+  under-18 API guidance says personal data of children under 13 should not be
+  processed without ZDR. `/v1/realtime` is ZDR-eligible, but ZDR needs prior
+  approval from OpenAI. Parental consent alone does not satisfy this. Status:
+  not yet requested (an operational step, in `docs/voice-helper-production.md`).
 - The OpenAI key lives only in the Functions runtime as a Secret Manager secret
   (`OPENAI_API_KEY`), the project's first secret.
 - Existing app: React 18 + Vite PWA, Firebase v10 client, Functions v2 onCall,
@@ -103,11 +108,12 @@ conversation where the helper sent the kid to an adult.
 - Input `{ familyId, activityId, lang: 'es' | 'en' }` (my call: the helper speaks
   the device's language, which is what the kid sees; validated). Checks: caller is a kid of that family; the
   kid has `helperEnabled`; the activity exists and is active; the daily budget is
-  not spent: **at most 6 started sessions per kid per day** (day =
-  America/Bogota), each capped at 5 minutes. My call: counting at start keeps the
-  cap trustworthy (the server sees starts; it cannot see connections), and 6
-  rather than 4 leaves room for a failed microphone or connection on a flaky phone
-  without a refund path a kid could abuse.
+  not spent: **at most 4 started sessions per kid per day** (day =
+  America/Bogota), each reserving a full 5 minutes, so at most the 20 minutes a
+  day promised in Cost. The check and the reservation happen in one
+  transaction on `helperUsage/{kidId}_{day}`, so two phones cannot both take
+  the last slot. 4 is deliberately 4 including failed starts: no refund path a
+  kid could abuse.
 - Creates `families/{f}/helperSessions/{sessionId}` with `kidId, activityId,
   startedAt, endsBy (+5 min), turns: [], invoiceId: null` and mints an OpenAI
   Realtime ephemeral client secret whose session config fixes: the model (current
@@ -134,16 +140,21 @@ conversation where the helper sent the kid to an adult.
 
 ### Transcripts
 - The phone receives the user-speech transcriptions and the helper's text from the
-  realtime events and appends them to its session doc as `turns: [{who: 'kid'|
-  'helper', text, at}]`, in batches (after each completed turn).
-- Rules: a kid may update **only their own open session**, only `turns`, only by
-  appending (new list starts with the old list), at most 200 turns and 500 chars
-  per text, only before `endsBy + 2 min`. No deletes. Parents read all sessions of
-  their family; kids read only their own.
+  realtime events and writes each completed turn as its own immutable document
+  `helperSessions/{id}/turns/{turnId}` (`t000`…`t199`; `{who: 'kid'|'helper'|'flag',
+  text, at}`).
+- Rules: a kid may **create** a turn only in their own session, only before
+  `endsBy + 2 min`, with a bounded id, at most 500 chars, `at == request.time`.
+  No updates or deletes. Parents read all sessions of their family; kids read
+  only their own.
 - **Linking to the invoice:** when the kid sends an invoice (first send or resend)
   for an activity, the app sets `invoiceId` on that kid's sessions for that
-  activity with `invoiceId == null` (rules: a kid may set `invoiceId` once, from
-  null, on their own session, and only to an invoice of theirs). Sessions for free
+  activity with `invoiceId == null` **that started in the last 24 hours**
+  (`HELPER_LINK_WINDOW_HOURS`). Rules: a kid may set `invoiceId` once, from null,
+  on their own session started within 24 hours, and only to an invoice of theirs
+  for the same activity. An older conversation stays "sin factura" in Progreso,
+  so a chat about a repeatable activity never lands on a later invoice. A session
+  started after the send links on the next resend, if any. Sessions for free
   "Otra cosa" invoices: none (no activity).
 - **Parent view:** InvoiceDetail gets a card **"Lo que preguntó al asistente"**
   listing each linked session (date, length) with the transcript as a chat
@@ -185,10 +196,20 @@ conversation where the helper sent the kid to an adult.
   realtime API lets the server fix the instructions and a maximum session length
   in the pass (or hang up a call server-side); if it does, use it. A relay server
   is not built.
-- The server creates the session and enforces who, which activity and how much.
-  The transcript itself is reported by the phone; rules make it append-only and
-  time-boxed, but a kid could stop it reporting. Accepted for a family app; the
-  parent sees "🐷 5 min, sin texto" when a session has no turns.
+- The server creates the session and enforces who, which activity and how many
+  starts. **The transcript and the ⚠️ flag are reported by the phone and are
+  not verified**: a modified app could invent, change or leave out turns, and
+  the server flag only reflects what the phone wrote. Every transcript the
+  parent sees says so ("Este texto lo envía el teléfono del niño… Úsalo como
+  guía, no como prueba"). A session with no turns shows "🐷 5 min, sin texto".
+- **Open: a trusted path.** OpenAI's server-side controls let our server
+  attach to a live call by its `call_id` (a "sideband" connection), receive the
+  provider's own transcription and tool-call events, and update or end the
+  session. That would make transcripts and flags verified and the time cap
+  enforceable. It needs a long-lived server connection per call (not a plain
+  Cloud Function) and has open community reports of `call_id_not_found` with
+  ephemeral keys, so it needs a spike first. Until then, the per-session
+  length rests on the app and the OpenAI project's monthly spend limit.
 
 ### Cost
 - Each session is capped at 5 minutes and each kid at 20 minutes/day. The design

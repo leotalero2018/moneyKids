@@ -80,6 +80,15 @@ describe('helper conversations', () => {
     expect(text.indexOf('¿Cómo empiezo?')).toBeLessThan(text.indexOf('Primero elige un libro.'));
   });
 
+  it("the transcript says it comes from the kid's phone and is not proof", async () => {
+    await invoice('inv1');
+    await session('s1', 5, { invoiceId: 'inv1' });
+    await turn('s1', 1, 'kid', '¿Cómo empiezo?');
+    renderInvoice();
+    const card = await screen.findByRole('group', { name: 'Lo que preguntó al asistente' });
+    expect(await within(card).findByText(/lo envía el teléfono del niño/)).toBeInTheDocument();
+  });
+
   it('invoice without sessions has no helper card', async () => {
     await invoice('inv1');
     renderInvoice();

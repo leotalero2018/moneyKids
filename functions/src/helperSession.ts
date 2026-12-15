@@ -71,8 +71,8 @@ export async function startHelperSessionCore(
     });
   });
 
-  // The session and the count are kept if minting fails: the daily budget of 6
-  // leaves room for a retry, and refunding would need a second write path.
+  // The session and the count are kept if minting fails: refunding would need
+  // a second write path a kid could abuse. A failed start uses one of the 4.
   try {
     const instructions = helperInstructions({ title, description, category, ageMode, lang });
     const secret = await deps.mint(realtimeSessionConfig(instructions, lang), SECRET_TTL_SECONDS);

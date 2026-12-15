@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { doc, getDocFromServer, getDocsFromServer, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
+import { HELPER_LINK_WINDOW_HOURS } from '@money-kids/shared';
 import { parentFb, kidBundle } from '../firebase.js';
 import { callables } from './callables.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../test/emulator.js';
@@ -104,6 +105,25 @@ describe('linkHelperSessions', () => {
     expect(await get('otherActivity')).toBeNull();
     expect(await get('alreadyLinked')).toBe('old');
     expect(await get('sibling')).toBeNull();
+  });
+
+  it('links a conversation from just inside the 24-hour window, by the given clock', async () => {
+    await seedSession('almost', { startedAt: new Date(Date.now() - (HELPER_LINK_WINDOW_HOURS - 1) * 3600e3) });
+    const invoiceId = await makeInvoice('a1');
+    const args = { familyId, kidId: 'k1', activityId: 'a1', invoiceId };
+    expect(await linkHelperSessions(kidBundle(), { ...args, now: new Date(Date.now() + 2 * 3600e3) })).toBe(0);
+    expect(await linkHelperSessions(kidBundle(), args)).toBe(1);
+  });
+
+  it('leaves an older conversation about the same activity unlinked', async () => {
+    await seedSession('recent');
+    await seedSession('lastWeek', { startedAt: new Date(Date.now() - 7 * 24 * 3600e3), endsBy: new Date(Date.now() - 7 * 24 * 3600e3 + 300e3) });
+    const invoiceId = await makeInvoice('a1');
+    expect(await linkHelperSessions(kidBundle(), { familyId, kidId: 'k1', activityId: 'a1', invoiceId })).toBe(1);
+    const get = async (s: string) =>
+      (await getDocFromServer(doc(parentFb.db, `families/${familyId}/helperSessions/${s}`))).get('invoiceId');
+    expect(await get('recent')).toBe(invoiceId);
+    expect(await get('lastWeek')).toBeNull();
   });
 
   it('calling linkHelperSessions twice links each session once', async () => {
