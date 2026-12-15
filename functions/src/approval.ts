@@ -116,6 +116,8 @@ export async function approveInTransaction(
     tx.update(kidRef, {
       spendableBalance: FieldValue.increment(breakdown.netAmount),
       savingsBalance: FieldValue.increment(breakdown.savingsTotal),
+      // one step on the adventure map per approval, whatever it was worth
+      mapSteps: FieldValue.increment(1),
     });
     return { approvedAmount: breakdown.gross, netAmount: breakdown.netAmount };
   });

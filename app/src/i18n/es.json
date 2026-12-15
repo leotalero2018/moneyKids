@@ -400,7 +400,19 @@
       "prince": "Príncipe",
       "astronaut": "Astronauta",
       "rocket": "Cohete",
-      "star": "Estrella"
+      "star": "Estrella",
+      "robot": "Robot",
+      "peacock": "Pavo real",
+      "whale": "Ballena",
+      "alien": "Extraterrestre",
+      "flamingo": "Flamenco",
+      "genie": "Genio",
+      "eagle": "Águila",
+      "hedgehog": "Erizo",
+      "ghost": "Fantasma",
+      "parrot": "Loro",
+      "elf": "Elfo",
+      "crown": "Corona"
     }
   },
   "progress": {
