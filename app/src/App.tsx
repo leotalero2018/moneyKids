@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { kidLaunchDone, shouldOpenKidApp } from './kid/kidLaunch.js';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { SessionProvider, useSession } from './session/SessionContext.js';
 import { SignIn } from './screens/SignIn.js';
@@ -42,10 +44,27 @@ function ParentShell() {
   );
 }
 
+/**
+ * No parent here. If this is a kid's phone opening the app at "/", go to the
+ * kid profile instead of the parent sign-in.
+ */
+function SignedOut() {
+  const [target, setTarget] = useState<'checking' | 'kid' | 'parent'>('checking');
+  useEffect(() => {
+    let live = true;
+    void shouldOpenKidApp().then((kid) => { if (live) setTarget(kid ? 'kid' : 'parent'); },
+      () => { if (live) setTarget('parent'); });
+    return () => { live = false; };
+  }, []);
+  if (target === 'checking') return <main><Spinner /></main>;
+  if (target === 'kid') { kidLaunchDone(); return <Navigate to="/kid" replace />; }
+  return <SignIn />;
+}
+
 function Shell() {
   const { status } = useSession();
   if (status === 'loading') return <main><Spinner /></main>;
-  if (status === 'signed-out') return <SignIn />;
+  if (status === 'signed-out') return <SignedOut />;
   if (status === 'no-family') {
     // an invited parent needs /join before they have any family
     return (
