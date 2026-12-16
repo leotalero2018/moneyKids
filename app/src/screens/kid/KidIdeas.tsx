@@ -87,7 +87,8 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
       setAsked((prev) => new Set(prev).add(data.requestId));
     } catch (err) {
       const key = ideaErrorKey(err);
-      if (key === 'ideas.errors.alreadyRequested' || key === 'ideas.errors.alreadyDecided') {
+      if (key === 'ideas.errors.alreadyRequested' || key === 'ideas.errors.alreadyPending'
+          || key === 'ideas.errors.alreadyDecided') {
         setTaken((prev) => new Set(prev).add(id));
       }
       setCardError({ id, message: t(key) });

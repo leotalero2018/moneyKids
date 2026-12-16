@@ -77,4 +77,12 @@ describe('notifyActivityRequestCore', () => {
     await run(send, new Date(T0.getTime() + 61 * 60_000));
     expect(send).not.toHaveBeenCalled();
   });
+
+  it('gives up on a request without createdAt instead of retrying forever', async () => {
+    const send = sender();
+    const { FieldValue } = await import('firebase-admin/firestore');
+    await db.doc('families/fam1/activityRequests/s1_0').update({ createdAt: FieldValue.delete() });
+    await run(send);
+    expect(send).not.toHaveBeenCalled();
+  });
 });
