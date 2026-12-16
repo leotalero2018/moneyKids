@@ -8,6 +8,8 @@ import { IDEAS_SCHEMA, ideasInstructions, type IdeasPromptInput } from './ideasP
 export const IDEAS_MODEL = 'gpt-5.4-mini';
 
 const TIMEOUT_MS = 20_000;
+/** 3–5 ideas in two languages fit well under this; it caps the cost of a runaway reply. */
+const MAX_OUTPUT_TOKENS = 2500;
 const RESPONSES_URL = 'https://api.openai.com/v1/responses';
 const MODERATIONS_URL = 'https://api.openai.com/v1/moderations';
 
@@ -26,6 +28,7 @@ export async function generateIdeas(apiKey: string, input: IdeasPromptInput): Pr
       instructions: ideasInstructions(input),
       input: 'Suggest the ideas now.',
       store: false,
+      max_output_tokens: MAX_OUTPUT_TOKENS,
       text: { format: { type: 'json_schema', name: 'activity_ideas', strict: true, schema: IDEAS_SCHEMA } },
     }),
   });

@@ -26,6 +26,7 @@ describe('generateIdeas', () => {
     expect(sent.text.format).toMatchObject({ type: 'json_schema', strict: true, schema: IDEAS_SCHEMA });
     expect(typeof sent.instructions).toBe('string');
     expect(sent.store).toBe(false);
+    expect(sent.max_output_tokens).toBe(2500);
   });
 
   it('throws openai <status> without the body', async () => {

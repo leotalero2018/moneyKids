@@ -64,7 +64,8 @@ export const startHelperSession = onCall({ secrets: [openaiKey] }, async (req) =
     },
   }));
 
-export const searchIdeas = onCall({ secrets: [openaiKey] }, async (req) =>
+// a model call and two moderation calls, each up to 20 s, can pass the 60 s default
+export const searchIdeas = onCall({ secrets: [openaiKey], timeoutSeconds: 90 }, async (req) =>
   searchIdeasCore(getFirestore(), req.auth, req.data,
     // the app and e2e suites run against the emulator and must never reach OpenAI
     process.env.FUNCTIONS_EMULATOR === 'true'

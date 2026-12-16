@@ -155,6 +155,54 @@ describe('searchIdeasCore: consent and quota', () => {
   });
 });
 
+describe('searchIdeasCore: fallback log', () => {
+  const warnCalls = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.filter((c) => c[0] === 'searchIdeas fallback');
+
+  it('logs the stage and the HTTP status of a failed generate, never the topic', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const deps = makeDeps();
+      deps.generate.mockRejectedValue(new Error('openai 429'));
+      await searchIdeasCore(db, kidAuth, req, deps);
+      expect(warnCalls(warn)).toEqual([['searchIdeas fallback', { stage: 'generate', status: 429 }]]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('dinosaurios');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs a timed-out topic check as timeout', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const deps = makeDeps();
+      deps.moderate.mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'));
+      await searchIdeasCore(db, kidAuth, req, deps);
+      expect(warnCalls(warn)).toEqual([['searchIdeas fallback', { stage: 'moderate-topic', status: 'timeout' }]]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('dinosaurios');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs any other failure of the ideas check as error, without its message', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const deps = makeDeps();
+      deps.moderate
+        .mockResolvedValueOnce([false])
+        .mockRejectedValueOnce(new Error('boom dinosaurios Idea número 1'));
+      const out = await searchIdeasCore(db, kidAuth, req, deps);
+      expect(out.reason).toBe('unavailable');
+      expect(warnCalls(warn)).toEqual([['searchIdeas fallback', { stage: 'moderate-ideas', status: 'error' }]]);
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).not.toContain('dinosaurios');
+      expect(logged).not.toContain('Idea número');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('searchIdeasCore: the ideas', () => {
   it('drops junk and duplicates, then fills from the catalog to 3', async () => {
     await db.doc('families/fam1/activityRequests/r1').set({
@@ -231,6 +279,23 @@ describe('searchIdeasCore: the ideas', () => {
     expect(s.get('ideas')).toEqual([]);
   });
 
+  it('a picked pillar drops AI ideas of other pillars and fills from that pillar', async () => {
+    const out = await searchIdeasCore(db, kidAuth, { ...req, category: 'learn' }, makeDeps([
+      idea(1), idea(2, { category: 'help', icon: 'broom' }), idea(3), idea(4, { category: 'courage', icon: 'lion' }),
+    ]));
+    expect(out.source).toBe('ai');
+    expect(out.ideas.map((i) => i.titleEs)).toEqual(['Idea número 1', 'Idea número 3', expect.any(String)]);
+    expect(catalogTitles.has(out.ideas[2]!.titleEs)).toBe(true);
+    for (const i of out.ideas) expect(i.category).toBe('learn');
+  });
+
+  it('without a pillar every AI idea is kept', async () => {
+    const out = await searchIdeasCore(db, kidAuth, req, makeDeps([
+      idea(1), idea(2, { category: 'help', icon: 'broom' }), idea(3),
+    ]));
+    expect(out.ideas.map((i) => i.titleEs)).toEqual(['Idea número 1', 'Idea número 2', 'Idea número 3']);
+  });
+
   it('clamps and rounds prices to the family range (COP 3.000–8.000)', async () => {
     const deps = makeDeps([
       idea(1, { priceMajor: 100000 }), idea(2, { priceMajor: 4300 }), idea(3, { priceMajor: 10 }),
@@ -273,6 +338,15 @@ describe('searchIdeasCore: the ideas', () => {
     expect(input.price).toMatchObject({ min: 3000, max: 8000 });
   });
 
+  it('a parent whose display name is an email is redacted by the part before the @', async () => {
+    await db.doc('families/fam1/members/p3').set({ role: 'parent', displayName: 'carolina.rios@example.com' });
+    const deps = makeDeps();
+    await searchIdeasCore(db, kidAuth, { ...req, topic: 'jugar con Carolina y Rios' }, deps);
+    const input = deps.generate.mock.calls[0]![0] as IdeasPromptInput;
+    expect(input.topic).toBe('jugar con mamá o papá y mamá o papá');
+    expect(JSON.stringify(input).toLowerCase()).not.toContain('carolina');
+  });
+
   it('uses English replacements for an English family', async () => {
     await seed({ family: { language: 'en' } });
     const deps = makeDeps();
@@ -307,12 +381,22 @@ describe('searchIdeasCore: the ideas', () => {
 describe('emulatorIdeasDeps', () => {
   it('returns 4 valid ideas of the requested pillar and flags only "bloquear" topics', async () => {
     const deps = emulatorIdeasDeps();
-    const raw = await deps.generate({ category: 'ideas', currency: 'COP', price: { median: 5000 } } as IdeasPromptInput);
+    const raw = await deps.generate({ topic: '', category: 'ideas', currency: 'COP', price: { median: 5000 } } as IdeasPromptInput);
     expect(raw).toHaveLength(4);
     for (const r of raw as { category: string }[]) expect(r.category).toBe('ideas');
     expect(await deps.moderate(['quiero bloquear esto', 'dinosaurios'])).toEqual([true, false]);
     const out = await searchIdeasCore(db, kidAuth, { ...req, category: 'ideas' }, deps);
     expect(out.source).toBe('ai');
     expect(out.ideas).toHaveLength(4);
+  });
+
+  it('fails the model for a "fallar" topic, so the search falls back as unavailable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const out = await searchIdeasCore(db, kidAuth, { ...req, topic: 'quiero fallar' }, emulatorIdeasDeps());
+      expect(out).toMatchObject({ source: 'catalog', reason: 'unavailable' });
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

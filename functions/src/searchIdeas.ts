@@ -56,6 +56,25 @@ function nameVariants(names: unknown[]): string[] {
   return [...out].sort((a, b) => b.length - a.length);
 }
 
+/** "carolina.rios@x.com" → "carolina rios": parents who never set a name show their email. */
+function parentName(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  const email = /^\s*([^\s@]+)@[^\s@]+\.[^\s@]+\s*$/.exec(raw);
+  if (!email) return raw;
+  return email[1]!.replace(/[._+\-\d]+/g, ' ').trim();
+}
+
+type FallbackStage = 'generate' | 'moderate-topic' | 'moderate-ideas';
+
+/** Only our own error text is read ("openai 429"); a body or the kid's topic never reaches the log. */
+function fallbackStatus(err: unknown): number | 'timeout' | 'error' {
+  const name = (err as { name?: unknown } | null)?.name;
+  if (name === 'AbortError' || name === 'TimeoutError') return 'timeout';
+  const message = (err as { message?: unknown } | null)?.message;
+  const status = typeof message === 'string' ? /^openai (\d{3})$/.exec(message) : null;
+  return status ? Number(status[1]) : 'error';
+}
+
 interface Activity {
   titleEs: string; titleEn: string; descriptionEs: string; descriptionEn: string;
   category: Pillar; suggestedPrice: number; active: boolean;
@@ -187,18 +206,20 @@ export async function searchIdeasCore(
 
   // Names never reach OpenAI: kids become "the kid", parents "mom or dad".
   const kidNames = nameVariants(kidsSnap.docs.map((s) => s.get('name')));
-  const parentNames = nameVariants(membersSnap.docs.map((s) => s.get('displayName')));
+  const parentNames = nameVariants(membersSnap.docs.map((s) => parentName(s.get('displayName'))));
   const rep = REPLACEMENT[familyLang];
   const redact = (s: string) => redactNames(redactNames(s, kidNames, rep.kid), parentNames, rep.parent);
   const safeTopic = redact(topic);
 
   // Count is kept on failure: refunding would need a second write path a kid could abuse.
   let ideas: ActivityIdea[];
+  let stage: FallbackStage = 'moderate-topic';
   try {
     if (safeTopic && (await deps.moderate([safeTopic]))[0] !== false) {
       return finish('ai', [], 'topic');
     }
     const unit = 10 ** minorDigits(currency);
+    stage = 'generate';
     const raw = await deps.generate({
       topic: safeTopic,
       category,
@@ -218,15 +239,19 @@ export async function searchIdeasCore(
     for (const r of raw.slice(0, IDEAS_MAX * 2)) {
       const idea = toIdea(r, ctx, currency);
       if (!idea) continue;
+      // the kid picked a pillar: other pillars' ideas go, the catalog fills the gap
+      if (category && idea.category !== category) continue;
       const keys = ideaKeys(idea);
       if (keys.some((k) => seen.has(k))) continue;
       keys.forEach((k) => seen.add(k));
       valid.push(idea);
     }
+    stage = 'moderate-ideas';
     const flags = valid.length > 0 ? await deps.moderate(valid.map(moderationText)) : [];
     ideas = valid.filter((_, i) => flags[i] === false).slice(0, IDEAS_MAX);
-  } catch {
-    // never log the error: it may echo the request, and the topic is the kid's text
+  } catch (err) {
+    // never log the error itself: it may echo the request, and the topic is the kid's text
+    console.warn('searchIdeas fallback', { stage, status: fallbackStatus(err) });
     return finish('catalog', catalogFill([], IDEAS_MAX), 'unavailable');
   }
 
@@ -235,7 +260,10 @@ export async function searchIdeasCore(
   return finish(ideas.length > 0 ? 'ai' : 'catalog', filled);
 }
 
-/** Fakes for the emulator: the app and e2e suites must never reach OpenAI. */
+/**
+ * Fakes for the emulator: the app and e2e suites must never reach OpenAI.
+ * A topic with "bloquear" is flagged; one with "fallar" makes the model fail.
+ */
 export function emulatorIdeasDeps(): IdeasDeps {
   const fixtures: Record<Pillar, [string, string][]> = {
     learn: [['Aprende tres palabras nuevas', 'Learn three new words'], ['Mapa de tu barrio', 'Map of your neighbourhood'],
@@ -252,6 +280,8 @@ export function emulatorIdeasDeps(): IdeasDeps {
     now: () => new Date(),
     moderate: async (texts) => texts.map((t) => t.toLowerCase().includes('bloquear')),
     generate: async (input) => {
+      // lets the app suites reach the "unavailable" fallback
+      if (input.topic.toLowerCase().includes('fallar')) throw new Error('openai 503');
       const pillar = input.category ?? 'learn';
       const priceMajor = Math.max(1, Math.round(input.price.median / 10 ** minorDigits(input.currency)));
       return fixtures[pillar].map(([titleEs, titleEn]) => ({
