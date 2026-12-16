@@ -1,0 +1,17 @@
+/* the parent's idea requests: the cards and form controls come from Kids.module.css */
+.asked { margin: 0; font-size: var(--f-small); color: var(--c-ink-soft); }
+.idea { margin-top: var(--s-1); }
+/* a description can be a few sentences; styled like the screen's inputs */
+.text {
+  display: block; width: 100%; box-sizing: border-box;
+  margin-bottom: var(--s-3); padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--c-input-border); border-radius: var(--radius);
+  min-height: var(--tap); background: var(--c-surface, #fff);
+  color: inherit; font: inherit; resize: vertical;
+}
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.done { font-weight: 700; color: var(--c-accent-deep); }
+.past { display: flex; align-items: center; gap: var(--s-3); }
+.pastBody { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.yes { flex: none; font-weight: 700; color: var(--c-money); }
+.no { flex: none; color: var(--c-ink-soft); }

@@ -1,17 +1,7 @@
-import type { Pillar } from './catalog.js';
+import type { ActivityIconId, Pillar } from '@money-kids/shared';
 
-/**
- * The closed set of picture ids an activity may carry. Stored as an id, never
- * as the emoji itself, so the art can change without a data migration and the
- * Firestore rules can whitelist exactly these strings.
- */
-export const ACTIVITY_ICONS = [
-  'book', 'teach', 'lion', 'bulb', 'helping', 'broom', 'dishes', 'plant', 'dog', 'cat',
-  'paint', 'music', 'ball', 'bike', 'bed', 'tooth', 'shirt', 'trash', 'cook', 'star',
-  'mic', 'puzzle',
-] as const;
-
-export type ActivityIconId = (typeof ACTIVITY_ICONS)[number];
+export { ACTIVITY_ICONS } from '@money-kids/shared';
+export type { ActivityIconId } from '@money-kids/shared';
 
 export const ICON_EMOJI: Record<ActivityIconId, string> = {
   book: '📚', teach: '🎓', lion: '🦁', bulb: '💡', helping: '🤝',

@@ -67,6 +67,8 @@ interface Setup {
   activities?: Record<string, { titleEs: string; category: string; descriptionEs?: string; repeatable?: boolean }>;
   /** how the kid got here */
   state?: unknown;
+  /** a parent switched AI ideas on */
+  ideas?: boolean;
 }
 
 const THREE: Setup['activities'] = {
@@ -75,7 +77,7 @@ const THREE: Setup['activities'] = {
   brave: { titleEs: 'Haz algo valiente', category: 'courage' },
 };
 
-async function openMap({ steps, shown, avatar, mode = '8-12', invoices = [], activities = {}, state }: Setup) {
+async function openMap({ steps, shown, avatar, mode = '8-12', invoices = [], activities = {}, state, ideas }: Setup) {
   await signInTestParent('mapparent');
   const uid = parentFb.auth.currentUser!.uid;
   const batch = writeBatch(parentFb.db);
@@ -89,6 +91,7 @@ async function openMap({ steps, shown, avatar, mode = '8-12', invoices = [], act
     name: 'Mia', birthYear: 2016, ageModeOverride: mode, deductionsEnabled: false,
     spendableBalance: 0, savingsBalance: 0,
     ...(steps === undefined ? {} : { mapSteps: steps }), ...(avatar ? { avatar } : {}),
+    ...(ideas ? { ideasEnabled: true } : {}),
   });
   for (const [i, inv] of invoices.entries()) {
     await seedDoc(`families/${familyId}/invoices/i${i}`, {
@@ -401,7 +404,7 @@ describe('Ver más', () => {
 
   it('lists every activity Inicio offers, and something else, all leading back here', async () => {
     await openMap({
-      steps: 2, shown: 2, invoices: [{ status: 'approved', activityId: 'once' }],
+      steps: 2, shown: 2, ideas: true, invoices: [{ status: 'approved', activityId: 'once' }],
       activities: {
         ...THREE, idea: { titleEs: 'Inventa algo', category: 'ideas' },
         once: { titleEs: 'Solo una vez', category: 'learn', repeatable: false },
@@ -410,11 +413,20 @@ describe('Ver más', () => {
     const all = within(await openMore()).getAllByRole('link');
     expect(all.map((a) => a.getAttribute('href'))).toEqual([
       '/kid/new?activity=read&from=map', '/kid/new?activity=brave&from=map', '/kid/new?activity=idea&from=map',
-      '/kid/new?activity=cook&from=map', '/kid/new?from=map',
+      '/kid/new?activity=cook&from=map', '/kid/new?from=map', '/kid/ideas',
     ]);
     expect(all[0]).toHaveAttribute('data-speak', 'Lee un libro. Con un adulto');
     expect(all[4]).toHaveTextContent('Hice otra cosa');
+    expect(all[5]).toHaveAccessibleName('Más ideas');
+    expect(all[5]).toHaveTextContent('✨');
     expect(screen.queryByText('Solo una vez')).toBeNull();
+  });
+
+  it('has no ✨ Más ideas while a parent has not turned ideas on', async () => {
+    await openMap({ steps: 2, shown: 2, activities: THREE });
+    const all = within(await openMore()).getAllByRole('link');
+    expect(all.map((a) => a.getAttribute('href'))).not.toContain('/kid/ideas');
+    expect(within(screen.getByRole('dialog')).queryByRole('link', { name: 'Más ideas' })).toBeNull();
   });
 
   it('closes with its button and with Escape, back on the button that opened it', async () => {

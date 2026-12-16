@@ -17,6 +17,7 @@ import styles from './Kids.module.css';
 
 import { avatarEmoji } from '../lib/avatars.js';
 import { HelperFlagBadge, HelperSwitch } from '../helper/HelperSwitch.js';
+import { IdeasSwitch } from '../ideas/IdeasSwitch.js';
 
 interface Kid {
   avatar?: string | null;
@@ -29,6 +30,8 @@ interface Kid {
   savingsBalance: number;
   helperEnabled?: boolean;
   helperConsent?: { byUid: string; textVersion: number } | null;
+  ideasEnabled?: boolean;
+  ideasConsent?: { byUid: string; textVersion: number } | null;
 }
 
 export function Kids() {
@@ -142,6 +145,7 @@ export function Kids() {
             {t('kids.deductions')}
           </label>
           <HelperSwitch familyId={familyId!} kid={kid} />
+          <IdeasSwitch familyId={familyId!} kid={kid} />
           <label htmlFor={`mode-${kid.id}`}>{t('kids.ageMode')}</label>
           <select
             id={`mode-${kid.id}`}

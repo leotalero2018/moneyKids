@@ -7,6 +7,7 @@ import { KidInvoices } from '../screens/kid/KidInvoices.js';
 import { KidProfiles } from '../screens/kid/KidProfiles.js';
 import { KidAvatar } from '../screens/kid/KidAvatar.js';
 import { KidMap } from '../screens/kid/KidMap.js';
+import { KidIdeas } from '../screens/kid/KidIdeas.js';
 
 export interface RouteDef { path: string; element: ReactElement }
 
@@ -33,4 +34,6 @@ export const kidRoutes: RouteDef[] = [
   { path: 'profiles', element: <KidProfiles /> },
   // no tab: reached by tapping your picture on the home screen
   { path: 'avatar', element: <KidAvatar /> },
+  // no tab: reached from "✨ Más ideas" on the home screen and the map
+  { path: 'ideas', element: <KidIdeas /> },
 ];

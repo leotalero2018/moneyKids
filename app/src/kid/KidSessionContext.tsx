@@ -20,6 +20,8 @@ export interface Kid {
   mapSteps?: number;
   /** a parent switched the voice helper on for this kid */
   helperEnabled?: boolean;
+  /** a parent switched AI ideas on for this kid: ✨ Más ideas shows only then */
+  ideasEnabled?: boolean;
 }
 
 export interface KidSession {

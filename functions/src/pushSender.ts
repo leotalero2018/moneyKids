@@ -16,7 +16,8 @@ export function fcmSender(messaging: Pick<Messaging, 'send'>): SendPush {
     try {
       await messaging.send({
         token,
-        data: { ...message },
+        // FCM data values must be strings: leave out the keys a message does not have
+        data: Object.fromEntries(Object.entries(message).filter(([, v]) => typeof v === 'string')) as Record<string, string>,
         webpush: { headers: { TTL: '86400', Urgency: 'high' } },
       });
       return 'sent';

@@ -102,6 +102,18 @@ service cloud.firestore {
                   && request.resource.data.helperConsent.at == request.time
                   && request.resource.data.helperConsent.textVersion is int));
         }
+        // the AI-ideas switch is parent-only too, with the same shape as helperOk
+        function ideasOk() {
+          return (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ideasEnabled'])
+              || request.resource.data.ideasEnabled is bool)
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ideasConsent'])
+              || (request.resource.data.ideasConsent is map
+                  && request.resource.data.ideasConsent.keys().hasOnly(['byUid', 'at', 'textVersion'])
+                  && request.resource.data.ideasConsent.keys().hasAll(['byUid', 'at', 'textVersion'])
+                  && request.resource.data.ideasConsent.byUid == request.auth.uid
+                  && request.resource.data.ideasConsent.at == request.time
+                  && request.resource.data.ideasConsent.textVersion is int));
+        }
         // steps each special avatar needs (app/src/lib/avatars.ts, kept in step
         // by avatars.test.ts)
         function specialAvatarSteps() {
@@ -132,13 +144,14 @@ service cloud.firestore {
           && avatarOk()
           // the helper is off by default and the consent record is written by
           // the acting parent in a later update (helperOk), never forged here
-          && !request.resource.data.keys().hasAny(['helperEnabled', 'helperConsent']);
+          && !request.resource.data.keys().hasAny(['helperEnabled', 'helperConsent', 'ideasEnabled', 'ideasConsent']);
         allow update: if (isFamilyParent()
             && !request.resource.data.diff(resource.data).affectedKeys()
                  .hasAny(['spendableBalance', 'savingsBalance', 'mapSteps'])
             && ageModeOverrideOk()
             && avatarOk()
-            && helperOk())
+            && helperOk()
+            && ideasOk())
           // a kid chooses their own picture, and that is ALL they may change
           || (isFamilyKid() && kidId == authKidId()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar'])
@@ -185,6 +198,23 @@ service cloud.firestore {
             && request.resource.data.at == request.time;
           allow update, delete: if false;
         }
+      }
+
+      // AI activity ideas: searches and requests are written only by the server
+      // (Admin SDK). Parents read all; a kid reads only their own.
+      match /ideaSearches/{searchId} {
+        allow get, list: if isFamilyParent()
+          || (isFamilyKid() && resource.data.kidId == authKidId());
+        allow write: if false;
+      }
+      match /activityRequests/{requestId} {
+        allow get, list: if isFamilyParent()
+          || (isFamilyKid() && resource.data.kidId == authKidId());
+        allow write: if false;
+      }
+      // per-kid daily quota counters: server only
+      match /ideaUsage/{usageId} {
+        allow read, write: if false;
       }
 
       match /activities/{activityId} {

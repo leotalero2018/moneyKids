@@ -57,3 +57,10 @@
 .options { display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-5); }
 /* 5-8: the character button grows to fit its words under the picture */
 .avatarWords { color: var(--c-ink); width: auto; height: auto; min-width: 4rem; padding: var(--s-2) var(--s-3); border-radius: var(--radius); }
+/* ✨ Más ideas: after the activities, a friendly way to find new ones */
+.moreIdeas {
+  display: flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap); margin-bottom: var(--s-4); padding: var(--s-2) var(--s-4);
+  border-radius: var(--radius); background: var(--c-surface); box-shadow: var(--shadow-press);
+  font-weight: 800; text-decoration: none; color: var(--c-ink);
+}

@@ -163,6 +163,10 @@ lockfile consistency) and fails rather than deploying something subtly wrong.
 
 Going live with the "🐷 Ayúdame" voice helper needs a few steps outside CI (secret, IAM, spend limit, legal review, device check): see [`docs/voice-helper-production.md`](docs/voice-helper-production.md).
 
+## AI activity ideas
+
+The "✨ Más ideas" screen lets a kid find new activities with AI and ask a parent for them. Going live needs a few steps outside CI (spend limit, legal review of the consent text, device check): see [`docs/ai-ideas-production.md`](docs/ai-ideas-production.md).
+
 ## Parent notifications
 
 Parents get a push notification when a kid sends an invoice. It needs three public keys (`VITE_FB_APP_ID`, `VITE_FB_MESSAGING_SENDER_ID`, `VITE_FB_VAPID_KEY`) and stays off without them: see [`docs/parent-notifications-production.md`](docs/parent-notifications-production.md).

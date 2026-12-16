@@ -511,5 +511,51 @@
     "noText": "{{minutes}} min, sin texto",
     "unverified": "Este texto lo envía el teléfono del niño: puede faltar algo o no ser exacto. Úsalo como guía, no como prueba.",
     "minutes": "{{count}} min"
+  },
+  "ideas": {
+    "errors": {
+      "pendingLimit": "Ya tienes 3 ideas esperando a mamá o papá",
+      "dailyLimit": "Ya pediste muchas ideas hoy, mañana puedes pedir más",
+      "alreadyRequested": "Ya pediste esta idea",
+      "alreadyDecided": "Otro adulto ya decidió esta idea"
+    },
+    "kid": {
+      "title": "Más ideas",
+      "intro": "Toca un tipo de actividad o escribe algo que te guste.",
+      "topicLabel": "¿Sobre qué? (si quieres)",
+      "topicPlaceholder": "dinosaurios, cocina, fútbol…",
+      "search": "Buscar ideas",
+      "more": "Otras ideas",
+      "request": "Pedir esta actividad",
+      "pending": "⏳ Esperando a mamá o papá",
+      "approved": "✅ ¡Dijeron que sí! Búscala en Inicio",
+      "declined": "No esta vez",
+      "starter": "Estas son ideas para empezar",
+      "limit": "Ya buscaste muchas ideas hoy. Mañana puedes buscar más.",
+      "topic": "Probemos con otra idea",
+      "unavailable": "Las ideas no están disponibles ahora. Intenta más tarde.",
+      "empty": "Ya tienes todas estas ideas. ¡Prueba con otro tipo o tema!",
+      "myRequests": "Mis pedidos"
+    },
+    "parent": {
+      "switch": "Ideas con IA",
+      "consent": "Tu hijo puede pedirle ideas de actividades nuevas a una inteligencia artificial (OpenAI). A OpenAI le enviamos solo el tema que escribe o dice, su grupo de edad, el idioma y los títulos, descripciones y precios de las actividades de tu familia; quitamos los nombres de tu familia. Ninguna idea se vuelve actividad sin que tú la apruebes y le pongas el precio. Puedes apagarlo cuando quieras.",
+      "activate": "Activar",
+      "cancel": "Cancelar",
+      "title": "Ideas que pidieron",
+      "inboxCard": "Ideas que pidieron ({{n}})",
+      "intro": "Tus hijos encontraron estas ideas con ✨ Más ideas. Ajusta lo que quieras y decide: al aprobar, la actividad queda para todos tus hijos.",
+      "empty": "No hay ideas esperando.",
+      "asked": "{{kid}} pidió",
+      "approve": "Aprobar",
+      "decline": "Rechazar",
+      "approved": "Listo: «{{title}}» ya está en Actividades.",
+      "declined": "Rechazaste «{{title}}».",
+      "history": "Ya decididas",
+      "statusApproved": "✅ Aprobada",
+      "statusDeclined": "Rechazada",
+      "alreadyDecided": "Ya lo decidió otro adulto.",
+      "descriptionRequired": "Escribe una descripción."
+    }
   }
 }

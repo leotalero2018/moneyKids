@@ -82,6 +82,15 @@ export function KidHome() {
   );
 
   const title = (a: OfferedActivity) => (isEs ? a.titleEs : a.titleEn);
+  // after the list, and so also under the "no activities yet" note; only once
+  // a parent has switched AI ideas on for this kid
+  const moreIdeas = kid.ideasEnabled === true && (
+    <Link to="/kid/ideas" className={styles.moreIdeas} aria-label={t('ideas.kid.title')}>
+      {ageMode === '5-8'
+        ? <PictureLabel picture="✨" label={t('ideas.kid.title')} />
+        : <><span aria-hidden="true">✨ </span>{t('ideas.kid.title')}</>}
+    </Link>
+  );
 
   if (ageMode === '5-8') {
     const currency = family?.currency ?? 'COP';
@@ -134,6 +143,7 @@ export function KidHome() {
             />
           ))}
         </div>
+        {moreIdeas}
         <Link to="/kid/new" className={styles.camera} aria-label={t('kidHome.showWhatIDid')}>
           <PictureLabel picture="📷" label={t('kidHome.showWhatIDid')} />
         </Link>
@@ -187,6 +197,7 @@ export function KidHome() {
           </Card>
         </Link>
       ))}
+      {moreIdeas}
     </div>
   );
 }
