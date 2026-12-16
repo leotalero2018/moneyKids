@@ -233,3 +233,35 @@ describe('InvoiceDetail reads like a review', () => {
   });
 });
 
+
+describe('sharing with the other parent', () => {
+  const SHARE = { name: /compartir por whatsapp/i };
+  const otherParent = () => seedDoc(`families/${familyId}/members/other`, { role: 'parent', displayName: 'Ana' });
+
+  it('offers a WhatsApp message with a link to this invoice', async () => {
+    await otherParent();
+    await seedInvoice();
+    renderDetail();
+    const link = await screen.findByRole('link', SHARE);
+    const text = new URL(link.getAttribute('href')!).searchParams.get('text');
+    expect(text).toContain('Mia envió una factura: Leí un libro');
+    expect(text).toContain(`${window.location.origin}/invoice/inv1`);
+  });
+
+  it('is not offered when there is no other parent', async () => {
+    await seedInvoice();
+    renderDetail();
+    await screen.findByRole('button', { name: /^aprobar$/i });
+    await new Promise((r) => { setTimeout(r, 500); }); // the list of parents has arrived by now
+    expect(screen.queryByRole('link', SHARE)).toBeNull();
+  });
+
+  it('goes away once the invoice is answered', async () => {
+    await otherParent();
+    await seedInvoice();
+    renderDetail();
+    await screen.findByRole('link', SHARE);
+    await seedInvoice({ status: 'approved' });
+    await waitFor(() => expect(screen.queryByRole('link', SHARE)).toBeNull());
+  });
+});

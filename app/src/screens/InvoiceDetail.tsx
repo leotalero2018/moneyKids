@@ -19,6 +19,7 @@ import { Button } from '../components/Button.js';
 import { Card } from '../components/Card.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
 import { Money } from '../components/Money.js';
+import { ShareInvoice } from '../components/ShareInvoice.js';
 import { Spinner } from '../components/Spinner.js';
 import { MoneyInput } from '../components/MoneyInput.js';
 import { HelperInvoiceCard } from '../helper/HelperConversations.js';
@@ -230,6 +231,12 @@ export function InvoiceDetail() {
           </ul>
           <p><strong>{t('review.net')}: <Money amount={data.netAmount ?? 0} /></strong></p>
         </Card>
+      )}
+
+      {isPending && (
+        <ShareInvoice
+          invoiceId={data.id} kidName={kidName} title={data.description} amount={data.requestedAmount}
+        />
       )}
 
       {isPending && (

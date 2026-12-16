@@ -170,6 +170,11 @@
     "noEvidence": "Sin foto ni voz.",
     "photoN": "Foto {{n}}",
     "reply": "Tu respuesta",
+    "share": {
+      "button": "Compartir por WhatsApp",
+      "message": "🐷 {{name}} envió una factura: {{title}} · {{amount}}",
+      "ask": "¿La revisas tú?"
+    },
     "events": {
       "sent": "{{name}} la envió",
       "returned": "La devolviste con un comentario",
