@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   priceContext, clampAndRoundPrice, normalizeTitle, redactNames, validateIdea,
-  catalogPriceInMinor, IDEAS_CONSENT_VERSION, IDEAS_DAILY_SEARCHES, IDEAS_DAILY_REQUESTS,
+  catalogPriceInMinor, MAX_ACTIVITY_PRICE_MINOR, IDEAS_CONSENT_VERSION, IDEAS_DAILY_SEARCHES, IDEAS_DAILY_REQUESTS,
   IDEAS_MAX_PENDING, IDEAS_MIN, IDEAS_MAX, IDEA_TOPIC_MAX,
 } from './index.js';
 
@@ -111,10 +111,18 @@ describe('validateIdea', () => {
     ['title too long', { titleEs: 'a'.repeat(81) }],
     ['price 0', { suggestedPrice: 0 }],
     ['price 1.5', { suggestedPrice: 1.5 }],
+    ['price 2**53 (not a safe integer)', { suggestedPrice: 2 ** 53 }],
+    ['price 1e20', { suggestedPrice: 1e20 }],
+    ['price over the cap', { suggestedPrice: 1_000_000_001 }],
     ['category sports', { category: 'sports' }],
     ['missing titleEn', { titleEn: undefined }],
   ])('rejects %s', (_n, patch) => {
     expect(validateIdea({ ...idea, ...patch })).toBeNull();
+  });
+  it('accepts a price at the cap', () => {
+    expect(MAX_ACTIVITY_PRICE_MINOR).toBe(1_000_000_000);
+    expect(validateIdea({ ...idea, suggestedPrice: MAX_ACTIVITY_PRICE_MINOR })?.suggestedPrice)
+      .toBe(MAX_ACTIVITY_PRICE_MINOR);
   });
   it('rejects non-objects', () => {
     expect(validateIdea(null)).toBeNull();

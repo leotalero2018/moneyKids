@@ -111,6 +111,13 @@ describe('requestActivityCore', () => {
     expect(await code(request('sk2', 0, kid2Auth))).toBe('ok');
   });
 
+  it('lets only 3 of 4 concurrent requests through', async () => {
+    const results = await Promise.all([0, 1, 2, 3].map((i) => code(request('s1', i))));
+    expect(results.filter((r) => r === 'ok')).toHaveLength(3);
+    expect(results.filter((r) => r.startsWith('resource-exhausted'))).toHaveLength(1);
+    expect((await db.collection('families/fam1/activityRequests').where('kidId', '==', 'k1').get()).size).toBe(3);
+  });
+
   it('refuses a 4th request of the day even when earlier ones were decided', async () => {
     await request('s1', 0);
     await request('s1', 1);
@@ -196,7 +203,7 @@ describe('decideActivityRequestCore', () => {
 
   it('refuses bad edits and leaves the request pending', async () => {
     for (const edits of [
-      { price: 0 }, { price: 1.5 }, { price: '5000' }, { category: 'money' }, { icon: 'rocket' },
+      { price: 0 }, { price: 1.5 }, { price: 2 ** 53 }, { price: 1e20 }, { price: '5000' }, { category: 'money' }, { icon: 'rocket' },
       { title: 'x'.repeat(81) }, { description: 'x'.repeat(501) }, { title: 5 }, 'nope',
     ]) {
       expect(await code(decide('s1_1', 'approve', edits))).toMatch(/^invalid-argument/);

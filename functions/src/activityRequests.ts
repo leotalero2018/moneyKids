@@ -65,7 +65,8 @@ export async function requestActivityCore(
     ]);
     if (existing.exists) throw new HttpsError('already-exists', 'idea already requested');
     if (pending.size >= IDEAS_MAX_PENDING) throw new HttpsError('resource-exhausted', 'pending-limit');
-    const requests = (usage.get('requests') as number | undefined) ?? 0;
+    const counted = usage.get('requests');
+    const requests = typeof counted === 'number' ? counted : 0;
     if (requests >= IDEAS_DAILY_REQUESTS) throw new HttpsError('resource-exhausted', 'daily-limit');
     // merge + increment: the same doc holds searchIdeas' `searches` count
     tx.set(usageRef, { requests: FieldValue.increment(1) }, { merge: true });

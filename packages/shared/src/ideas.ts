@@ -12,6 +12,13 @@ export const IDEAS_MIN = 3;
 export const IDEAS_MAX = 5;
 export const IDEA_TOPIC_MAX = 60;
 
+/**
+ * Highest price an idea or approved activity may carry, in minor units. Keeps
+ * prices far inside safe integers, so the Admin SDK writes them as Firestore
+ * ints (rules' actShapeOk requires `suggestedPrice is int`).
+ */
+export const MAX_ACTIVITY_PRICE_MINOR = 1_000_000_000;
+
 const TITLE_MAX = 80;
 const DESCRIPTION_MAX = 500;
 
@@ -139,7 +146,8 @@ export function validateIdea(raw: unknown): ActivityIdea | null {
   if (!PILLARS.includes(r.category as Pillar)) return null;
   if (!(ACTIVITY_ICONS as readonly unknown[]).includes(r.icon)) return null;
   const price = r.suggestedPrice;
-  if (typeof price !== 'number' || !Number.isInteger(price) || price <= 0) return null;
+  if (typeof price !== 'number' || !Number.isSafeInteger(price) || price <= 0
+      || price > MAX_ACTIVITY_PRICE_MINOR) return null;
   return {
     titleEs, titleEn, descriptionEs, descriptionEn,
     category: r.category as Pillar, icon: r.icon as ActivityIconId, suggestedPrice: price,
