@@ -39,7 +39,9 @@ export const EXTERNALS = ['firebase-admin', 'firebase-functions'];
 
 // Legitimately empty and expected to be: barrels and type-only files.
 // Exempted silently.
-export const SHARED_BARRELS_AND_TYPES = ['src/index.ts'];
+// TEMPORARY: catalog.ts and ideas.ts are only used by the app until the ideas
+// callables import them; remove both entries then so the guard covers them.
+export const SHARED_BARRELS_AND_TYPES = ['src/index.ts', 'src/catalog.ts', 'src/ideas.ts'];
 
 // Modules absent from the bundle because the callables re-implement what they
 // hold. Each prints a warning on every build: a divergence to be closed, not a
