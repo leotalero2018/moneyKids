@@ -66,6 +66,7 @@ function roundingStepMajor(major: number, currency: string): number {
  * Clamps to the family's range, then rounds to its usual step. Minor in, minor out.
  * Rounding never lands above the family max: it steps down one step instead,
  * but never below one step (a max smaller than the step keeps the step).
+ * Edge cases: a range narrower than one step can land below min, and a max below one step returns one step, above max.
  */
 export function clampAndRoundPrice(priceMinor: number, ctx: PriceContext, currency: string): number {
   const unit = 10 ** minorDigits(currency);

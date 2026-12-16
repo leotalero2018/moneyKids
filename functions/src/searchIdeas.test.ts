@@ -158,7 +158,11 @@ describe('searchIdeasCore: consent and quota', () => {
 describe('searchIdeasCore: the ideas', () => {
   it('drops junk and duplicates, then fills from the catalog to 3', async () => {
     await db.doc('families/fam1/activityRequests/r1').set({
-      kidId: 'k2', status: 'pending', titleEs: 'Regar las plantas', titleEn: 'Water the plants',
+      kidId: 'k2', searchId: 's0', index: 0, status: 'pending',
+      idea: {
+        titleEs: 'Regar las plantas', titleEn: 'Water the plants', descriptionEs: 'd', descriptionEn: 'd',
+        category: 'help', icon: 'plant', suggestedPrice: 3000,
+      },
     });
     const deps = makeDeps([
       idea(1),
@@ -196,10 +200,35 @@ describe('searchIdeasCore: the ideas', () => {
     expect(out.ideas.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('catalog filling keeps to the requested pillar', async () => {
+  it('catalog filling takes the requested pillar first, then other pillars, to 3', async () => {
+    await seed({ noActivities: true });
     const out = await searchIdeasCore(db, kidAuth, { ...req, category: 'courage' }, makeDeps([]));
-    expect(out.ideas.length).toBeGreaterThan(0);
-    for (const i of out.ideas) expect(i.category).toBe('courage');
+    expect(out.source).toBe('catalog');
+    expect(out.ideas).toHaveLength(3);
+    expect(out.ideas.slice(0, 2).map((i) => i.category)).toEqual(['courage', 'courage']);
+    expect(out.ideas[2]!.category).not.toBe('courage');
+  });
+
+  it('a pillar fallback (ideas off) also starts with that pillar and reaches 3', async () => {
+    await seed({ kid: { ideasEnabled: false }, noActivities: true });
+    const out = await searchIdeasCore(db, kidAuth, { ...req, category: 'help' }, makeDeps());
+    expect(out.reason).toBe('off');
+    expect(out.ideas.length).toBeGreaterThanOrEqual(3);
+    expect(out.ideas.slice(0, 2).map((i) => i.category)).toEqual(['help', 'help']);
+  });
+
+  it('a family that owns all 8 starters gets 0 fallback ideas, without error', async () => {
+    await seed({ kid: { ideasEnabled: false }, noActivities: true });
+    for (const [n, e] of STARTER_CATALOG.entries()) {
+      await db.doc(`families/fam1/activities/s${n}`).set({
+        titleEs: e.titleEs, titleEn: e.titleEn, descriptionEs: e.descriptionEs, descriptionEn: e.descriptionEn,
+        category: e.category, icon: e.icon, suggestedPrice: 5000, repeatable: true, active: true, createdBy: 'p1',
+      });
+    }
+    const out = await searchIdeasCore(db, kidAuth, { ...req, category: 'learn' }, makeDeps());
+    expect(out).toMatchObject({ source: 'catalog', reason: 'off', ideas: [] });
+    const s = await db.doc(`families/fam1/ideaSearches/${out.searchId}`).get();
+    expect(s.get('ideas')).toEqual([]);
   });
 
   it('clamps and rounds prices to the family range (COP 3.000–8.000)', async () => {

@@ -128,21 +128,29 @@ export async function searchIdeasCore(
   const activities = actsSnap.docs.map((s) => readActivity(s.data())).filter((a): a is Activity => a !== null);
   const active = activities.filter((a) => a.active);
   const ctx = priceContext(active, currency);
+  // a request doc is { kidId, searchId, index, idea: ActivityIdea, status, ... }
   const pendingKeys = pendingSnap.docs.flatMap((s) => ideaKeys({
-    titleEs: String(s.get('titleEs') ?? ''), titleEn: String(s.get('titleEn') ?? ''),
+    titleEs: String(s.get('idea.titleEs') ?? ''), titleEn: String(s.get('idea.titleEn') ?? ''),
   }));
   // AI ideas must not repeat an active activity or a pending request; catalog
   // ideas also skip activities a parent switched off.
   const activeKeys = new Set([...active.flatMap(ideaKeys), ...pendingKeys]);
   const ownedKeys = new Set([...activities.flatMap(ideaKeys), ...pendingKeys]);
 
-  /** Catalog entries the family lacks, in the pillar asked for, priced for the family. */
+  // the requested pillar's entries first, then the other pillars'
+  const catalogOrder = category
+    ? [...STARTER_CATALOG.filter((e) => e.category === category), ...STARTER_CATALOG.filter((e) => e.category !== category)]
+    : STARTER_CATALOG;
+
+  /**
+   * Catalog entries the family lacks (and nobody has pending), priced for the
+   * family. Fewer than asked only when the whole catalog is used up, maybe 0.
+   */
   const catalogFill = (have: ActivityIdea[], upTo: number): ActivityIdea[] => {
     const taken = new Set([...ownedKeys, ...have.flatMap(ideaKeys)]);
     const out: ActivityIdea[] = [];
-    for (const e of STARTER_CATALOG) {
+    for (const e of catalogOrder) {
       if (have.length + out.length >= upTo) break;
-      if (category && e.category !== category) continue;
       if (ideaKeys(e).some((k) => taken.has(k))) continue;
       const idea = validateIdea({
         titleEs: e.titleEs, titleEn: e.titleEn, descriptionEs: e.descriptionEs, descriptionEn: e.descriptionEn,
