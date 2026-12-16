@@ -226,7 +226,10 @@
     "blocked": "Este teléfono tiene bloqueadas las notificaciones de Money Kids. Permítelas en los ajustes del teléfono y vuelve a abrir la app.",
     "install": "En iPhone, primero agrega Money Kids a la pantalla de inicio: toca Compartir y luego \"Agregar a inicio\". Ábrela desde ahí y activa las notificaciones.",
     "unsupported": "Este teléfono no admite notificaciones.",
-    "failed": "No se pudo cambiar. Revisa tu internet e intenta otra vez."
+    "failed": "No se pudo cambiar. Revisa tu internet e intenta otra vez.",
+    "wait": "Si el teléfono te pregunta, toca Permitir. Puede tardar hasta un minuto.",
+    "permissionTimeout": "El navegador no terminó de pedir el permiso. Si viste la pregunta, respóndela e intenta otra vez. Si no apareció (pasa con Samsung Internet), ábrela en Chrome, instálala desde ahí y activa las notificaciones.",
+    "phoneTimeout": "Google no terminó de registrar este teléfono. Apaga la VPN o el bloqueador de anuncios si usas uno, prueba con otra red, reinicia el teléfono e intenta otra vez."
   },
   "pin": {
     "title": "PIN de adulto",
