@@ -1,11 +1,12 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import {
   collection, disableNetwork, doc, enableNetwork, getDocFromServer, getDocsFromServer, writeBatch,
 } from 'firebase/firestore';
-import { auth, db } from '../firebase.js';
+import { auth, db, parentFb } from '../firebase.js';
+import { callables } from '../lib/callables.js';
 import { initI18n } from '../i18n/index.js';
 import { resetActions } from '../lib/actionLoader.js';
 import { parseAmountInput } from '../lib/amountInput.js';
@@ -36,6 +37,7 @@ const requestDoc = (id: string) => getDocFromServer(doc(db, `families/${familyId
 const SLOW = { timeout: 10_000 };
 
 beforeAll(async () => { await initI18n('es'); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 beforeEach(async () => {
   resetActions();
@@ -165,5 +167,94 @@ describe('Ideas (parent)', () => {
   it('says so when nothing is waiting', async () => {
     renderIdeas();
     expect(await screen.findByText(/no hay ideas esperando/i)).toBeInTheDocument();
+  });
+  it('Aprobar and Rechazar on one card are locked together: one decision is sent, no false error', async () => {
+    await seedRequest('r1', 1);
+    const target = callables(parentFb);
+    const real = target.decideActivityRequest;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    // hold the first call open, so the second tap lands while it is in flight
+    const spy = vi.spyOn(target, 'decideActivityRequest').mockImplementation(async (data) => {
+      await gate;
+      return real(data);
+    });
+    renderIdeas();
+    const card = await screen.findByRole('group', { name: /Planta una semilla 1/ });
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Rechazar' }));
+    release();
+    await waitFor(async () => expect((await requestDoc('r1')).get('status')).toBe('approved'), SLOW);
+    await waitFor(() => expect(screen.queryByRole('group', { name: /Planta una semilla 1/ })).toBeNull());
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('an empty title or description is caught before anything is sent', async () => {
+    await seedRequest('r1', 1);
+    const spy = vi.spyOn(callables(parentFb), 'decideActivityRequest');
+    renderIdeas();
+    const card = await screen.findByRole('group', { name: /Planta una semilla 1/ });
+    const title = within(card).getByLabelText(/título/i);
+    await userEvent.clear(title);
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar' }));
+    expect(await within(card).findByRole('alert')).toHaveTextContent(/escribe un título/i);
+    await userEvent.type(title, 'Otra');
+    await userEvent.clear(within(card).getByLabelText(/descripción/i));
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar' }));
+    await waitFor(() => expect(within(card).getByRole('alert')).toHaveTextContent(/escribe una descripción/i));
+    expect(spy).not.toHaveBeenCalled();
+    expect((await requestDoc('r1')).get('status')).toBe('pending');
+  });
+
+  it('history shows the approved activity under the title the parent gave it', async () => {
+    await seedRequest('r1', 1);
+    renderIdeas();
+    const card = await screen.findByRole('group', { name: /Planta una semilla 1/ });
+    const title = within(card).getByLabelText(/título/i);
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Cuida la mata');
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar' }));
+    const history = await screen.findByRole('list', { name: /ya decididas/i }, SLOW);
+    await waitFor(() => expect(history).toHaveTextContent(/Cuida la mata/));
+    expect(history).toHaveTextContent(/aprobada/i);
+  });
+});
+
+describe('Ideas (parent), USD family', () => {
+  beforeEach(async () => {
+    await seedDoc(`families/${familyId}`, {
+      name: 'T', language: 'es', currency: 'USD', createdBy: auth.currentUser!.uid, deductionRules: [],
+    });
+    await seedDoc(`families/${familyId}/activityRequests/r1`, {
+      kidId: 'k1', searchId: 's1', index: 0, idea: { ...idea(1), suggestedPrice: 300 }, status: 'pending',
+      createdAt: new Date(), decidedBy: null, decidedAt: null, activityId: null,
+    });
+  });
+
+  it('a typed "4.50" is sent as 450 minor units', async () => {
+    const spy = vi.spyOn(callables(parentFb), 'decideActivityRequest');
+    renderIdeas();
+    const card = await screen.findByRole('group', { name: /Planta una semilla 1/ });
+    const price = within(card).getByLabelText(/precio/i);
+    expect(price).toHaveValue('3');
+    await userEvent.clear(price);
+    await userEvent.type(price, '4.50');
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar' }));
+    await waitFor(async () => expect((await requestDoc('r1')).get('status')).toBe('approved'), SLOW);
+    expect(spy.mock.calls[0]![0]!.edits).toEqual({ price: 450 });
+    const act = (await getDocsFromServer(collection(db, `families/${familyId}/activities`))).docs[0]!;
+    expect(act.get('suggestedPrice')).toBe(450);
+  });
+
+  it('an untouched USD price is not sent as an edit', async () => {
+    const spy = vi.spyOn(callables(parentFb), 'decideActivityRequest');
+    renderIdeas();
+    const card = await screen.findByRole('group', { name: /Planta una semilla 1/ });
+    await userEvent.click(within(card).getByRole('button', { name: 'Aprobar' }));
+    await waitFor(async () => expect((await requestDoc('r1')).get('status')).toBe('approved'), SLOW);
+    expect(spy.mock.calls[0]![0]!.edits).toBeUndefined();
+    const act = (await getDocsFromServer(collection(db, `families/${familyId}/activities`))).docs[0]!;
+    expect(act.get('suggestedPrice')).toBe(300);
   });
 });

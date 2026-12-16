@@ -553,7 +553,8 @@
       "history": "Ya decididas",
       "statusApproved": "✅ Aprobada",
       "statusDeclined": "Rechazada",
-      "alreadyDecided": "Ya lo decidió otro adulto."
+      "alreadyDecided": "Ya lo decidió otro adulto.",
+      "descriptionRequired": "Escribe una descripción."
     }
   }
 }

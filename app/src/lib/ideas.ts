@@ -55,6 +55,16 @@ export async function setIdeasEnabled(
   });
 }
 
+/**
+ * Switches ideas back on for a kid whose stored consent is already the current
+ * text version: no new consent record, so who agreed (and when) is kept.
+ */
+export async function turnIdeasBackOn(
+  fb: FirebaseBundle, args: { familyId: string; kidId: string },
+): Promise<void> {
+  await updateDoc(doc(fb.db, `families/${args.familyId}/kids/${args.kidId}`), { ideasEnabled: true });
+}
+
 export type IdeaErrorKey =
   | 'ideas.errors.pendingLimit' | 'ideas.errors.dailyLimit'
   | 'ideas.errors.alreadyRequested' | 'ideas.errors.alreadyDecided' | 'common.error';

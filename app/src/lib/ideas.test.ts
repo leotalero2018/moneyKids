@@ -5,7 +5,7 @@ import { IDEAS_CONSENT_VERSION } from '@money-kids/shared';
 import { parentFb, kidBundle } from '../firebase.js';
 import { callables } from './callables.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../test/emulator.js';
-import { ideaErrorKey, requestsQuery, setIdeasEnabled } from './ideas.js';
+import { ideaErrorKey, requestsQuery, setIdeasEnabled, turnIdeasBackOn } from './ideas.js';
 
 const familyId = 'famIdeas';
 const idea = {
@@ -78,6 +78,18 @@ describe('setIdeasEnabled', () => {
     const k = await kidDoc();
     expect(k.get('ideasEnabled')).toBe(false);
     expect(k.get('ideasConsent.textVersion')).toBe(IDEAS_CONSENT_VERSION);
+  });
+
+  it('turning back on with current consent keeps who agreed', async () => {
+    await seedDoc(`families/${familyId}/kids/k1`, {
+      name: 'Mia', birthYear: 2016, deductionsEnabled: false, spendableBalance: 0, savingsBalance: 0,
+      ideasEnabled: false,
+      ideasConsent: { byUid: 'someone', at: new Date(), textVersion: IDEAS_CONSENT_VERSION },
+    });
+    await turnIdeasBackOn(parentFb, { familyId, kidId: 'k1' });
+    const k = await kidDoc();
+    expect(k.get('ideasEnabled')).toBe(true);
+    expect(k.get('ideasConsent.byUid')).toBe('someone');
   });
 });
 

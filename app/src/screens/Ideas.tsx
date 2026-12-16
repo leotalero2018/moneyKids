@@ -44,10 +44,17 @@ export function Ideas() {
   const pending = useCollection<ActivityRequestDoc>(familyId ? requestsQuery.pending(db, familyId) : null);
   const decided = useCollection<ActivityRequestDoc>(familyId ? requestsQuery.decided(db, familyId) : null);
   const kids = useCollection<Kid>(familyId ? query(collection(db, `families/${familyId}/kids`)) : null);
+  // an approved request shows its activity's real title, edits included
+  const activities = useCollection<{ id: string; titleEs: string; titleEn: string }>(
+    familyId ? query(collection(db, `families/${familyId}/activities`)) : null,
+  );
   // what the parent typed, per request; untouched requests show the idea as is
   const [forms, setForms] = useState<Record<string, Form>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
+  // one decision per card at a time: Aprobar and Rechazar both lock while
+  // either is in flight, or the second would come back "already decided"
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
 
   // prices are scaled by the family currency: nothing may render before it loads
   if (!familyId || !family || pending.loading) {
@@ -63,6 +70,11 @@ export function Ideas() {
   };
   const titleOf = (r: ActivityRequestDoc) => (isEs ? r.idea.titleEs : r.idea.titleEn);
   const descriptionOf = (r: ActivityRequestDoc) => (isEs ? r.idea.descriptionEs : r.idea.descriptionEn);
+  const pastTitle = (r: ActivityRequestDoc) => {
+    const act = r.activityId ? activities.docs.find((a) => a.id === r.activityId) : undefined;
+    // a deleted activity falls back to the idea as the kid asked for it
+    return act ? (isEs ? act.titleEs : act.titleEn) : titleOf(r);
+  };
   const formOf = (r: ActivityRequestDoc): Form => forms[r.id] ?? {
     title: titleOf(r), description: descriptionOf(r),
     category: r.idea.category, icon: r.idea.icon,
@@ -84,6 +96,7 @@ export function Ideas() {
     const description = form.description.trim();
     if (title.length === 0) { setError(r.id, t('activities.titleRequired')); return null; }
     if (title.length > 80) { setError(r.id, t('activities.tooLong')); return null; }
+    if (description.length === 0) { setError(r.id, t('ideas.parent.descriptionRequired')); return null; }
     if (description.length > 500) { setError(r.id, t('activities.descriptionTooLong')); return null; }
     let price: number;
     try {
@@ -103,6 +116,7 @@ export function Ideas() {
   }
 
   async function decide(r: ActivityRequestDoc, decision: 'approve' | 'decline') {
+    if (busy[r.id]) return;
     setDone(null);
     let edits: Edits | undefined;
     if (decision === 'approve') {
@@ -112,6 +126,7 @@ export function Ideas() {
     }
     setError(r.id, null);
     const title = decision === 'approve' ? formOf(r).title.trim() : titleOf(r);
+    setBusy((prev) => ({ ...prev, [r.id]: true }));
     try {
       await callables(fb).decideActivityRequest({
         familyId: familyId!, requestId: r.id, decision, ...(edits ? { edits } : {}),
@@ -122,6 +137,8 @@ export function Ideas() {
       // to a parent: theirs says the other adult got there first
       setError(r.id, t(key === 'ideas.errors.alreadyDecided' ? 'ideas.parent.alreadyDecided' : key));
       return;
+    } finally {
+      setBusy((prev) => { const next = { ...prev }; delete next[r.id]; return next; });
     }
     setForms((prev) => { const next = { ...prev }; delete next[r.id]; return next; });
     setDone(t(decision === 'approve' ? 'ideas.parent.approved' : 'ideas.parent.declined', { title }));
@@ -182,13 +199,16 @@ export function Ideas() {
             </div>
             {errors[r.id] && <ErrorBanner message={errors[r.id]} />}
             <div className={styles.actions}>
-              <Button onClick={() => decide(r, 'approve')}>{t('ideas.parent.approve')}</Button>
-              <Button variant="secondary" onClick={() => decide(r, 'decline')}>{t('ideas.parent.decline')}</Button>
+              <Button disabled={busy[r.id]} onClick={() => decide(r, 'approve')}>{t('ideas.parent.approve')}</Button>
+              <Button variant="secondary" disabled={busy[r.id]} onClick={() => decide(r, 'decline')}>
+                {t('ideas.parent.decline')}
+              </Button>
             </div>
           </Card>
         );
       })}
 
+      {decided.error && <ErrorBanner />}
       {decided.docs.length > 0 && (
         <section>
           <h2 id="ideas-history">{t('ideas.parent.history')}</h2>
@@ -197,7 +217,7 @@ export function Ideas() {
               <li key={r.id} className={styles.past}>
                 <ActivityIcon icon={r.idea.icon} category={r.idea.category} />
                 <span className={styles.pastBody}>
-                  <strong>{titleOf(r)}</strong>
+                  <strong>{pastTitle(r)}</strong>
                   <small>{kidName(r.kidId)}</small>
                 </span>
                 <span className={r.status === 'approved' ? styles.yes : styles.no}>

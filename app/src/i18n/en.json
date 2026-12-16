@@ -553,7 +553,8 @@
       "history": "Already decided",
       "statusApproved": "✅ Approved",
       "statusDeclined": "Declined",
-      "alreadyDecided": "Another grown-up already decided this one."
+      "alreadyDecided": "Another grown-up already decided this one.",
+      "descriptionRequired": "Write a description."
     }
   }
 }

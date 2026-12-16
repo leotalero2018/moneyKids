@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { doc, updateDoc } from 'firebase/firestore';
 import { IDEAS_CONSENT_VERSION } from '@money-kids/shared';
 import { ErrorBanner } from '../components/ErrorBanner.js';
 import { Button } from '../components/Button.js';
 import { trackAction } from '../lib/actionLoader.js';
-import { setIdeasEnabled } from '../lib/ideas.js';
+import { setIdeasEnabled, turnIdeasBackOn } from '../lib/ideas.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 // same look as the voice helper's switch and dialog
 import styles from '../helper/HelperSwitch.module.css';
@@ -56,7 +55,7 @@ export function IdeasSwitch({ familyId, kid }: { familyId: string; kid: IdeasKid
     }
     if (kid.ideasConsent?.textVersion === IDEAS_CONSENT_VERSION) {
       // agreed to this text already: switch on without rewriting who agreed
-      void run(() => updateDoc(doc(fb.db, `families/${familyId}/kids/${kid.id}`), { ideasEnabled: true }));
+      void run(() => turnIdeasBackOn(fb, { familyId, kidId: kid.id }));
       return;
     }
     setAsking(true);
