@@ -101,14 +101,14 @@ describe('startHelperSessionCore', () => {
     expect(text).not.toContain('Mia');
   });
 
-  it('the 5th session on the same Bogota day (20 minutes used) is refused with daily-limit; the next Bogota day is allowed', async () => {
+  it('the 6th session on the same Bogota day (25 minutes used) is refused with daily-limit; the next Bogota day is allowed', async () => {
     const deps = makeDeps();
-    for (let i = 0; i < 4; i++) await startHelperSessionCore(db, kidAuth, req, deps);
+    for (let i = 0; i < 5; i++) await startHelperSessionCore(db, kidAuth, req, deps);
     expect(await code(startHelperSessionCore(db, kidAuth, req, deps))).toBe('resource-exhausted:daily-limit');
     const next = { mint: deps.mint, now: () => new Date('2026-12-16T15:00:00Z') };
     expect(await code(startHelperSessionCore(db, kidAuth, req, next))).toBe('ok');
     const sessions = await db.collection('families/fam1/helperSessions').get();
-    expect(sessions.size).toBe(5); // 4 today + 1 tomorrow; the refused one wrote nothing
+    expect(sessions.size).toBe(6); // 5 today + 1 tomorrow; the refused one wrote nothing
   });
 
   it('mint failure throws unavailable and keeps the session', async () => {

@@ -10,7 +10,7 @@ These steps are run by a person, not by CI. The helper is off by default for eve
 | Model | `gpt-realtime-2.1-mini` |
 | Voice | `marin` |
 | `max_output_tokens` | 250 |
-| Sessions | 4 started per kid per day (day = America/Bogota), 5 minutes each (20 minutes a day), ends after 60 s of silence |
+| Sessions | 5 started per kid per day (day = America/Bogota), 5 minutes each (25 minutes a day), ends after 60 s of silence |
 | Secret | `OPENAI_API_KEY` (Functions runtime only; never in the app bundle, Firestore or logs) |
 
 No audio is stored. Only the text of each turn is saved (500 characters at most, 200 turns per session).
