@@ -108,8 +108,8 @@ conversation where the helper sent the kid to an adult.
 - Input `{ familyId, activityId, lang: 'es' | 'en' }` (my call: the helper speaks
   the device's language, which is what the kid sees; validated). Checks: caller is a kid of that family; the
   kid has `helperEnabled`; the activity exists and is active; the daily budget is
-  not spent: **at most 4 started sessions per kid per day** (day =
-  America/Bogota), each reserving a full 5 minutes, so at most the 20 minutes a
+  not spent: **at most 5 started sessions per kid per day** (raised from 4 on 2026-12-15 at the user's request) (day =
+  America/Bogota), each reserving a full 5 minutes, so at most 25 minutes a
   day promised in Cost. The check and the reservation happen in one
   transaction on `helperUsage/{kidId}_{day}`, so two phones cannot both take
   the last slot. 4 is deliberately 4 including failed starts: no refund path a
@@ -212,7 +212,7 @@ conversation where the helper sent the kid to an adult.
   length rests on the app and the OpenAI project's monthly spend limit.
 
 ### Cost
-- Each session is capped at 5 minutes and each kid at 20 minutes/day. The design
+- Each session is capped at 5 minutes and each kid at 25 minutes/day. The design
   doc's builder states the estimated cost per minute from OpenAI's current price
   list in the PR description so the parent can judge the cap.
 

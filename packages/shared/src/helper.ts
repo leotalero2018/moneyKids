@@ -1,8 +1,9 @@
 export const HELPER_CONSENT_VERSION = 1;
 export const HELPER_SESSION_SECONDS = 300;
-// 4 × 5 minutes = the 20 minutes a day the parent was promised. Each start
+// 5 × 5 minutes = at most 25 minutes a day per kid (raised from 4 on
+// 2026-12-15 at the parent's request). Each start
 // reserves a full session inside the same transaction that checks the count.
-export const HELPER_DAILY_SESSIONS = 4;
+export const HELPER_DAILY_SESSIONS = 5;
 /**
  * A conversation attaches to an invoice only if it started this recently
  * before the send. Without a window, an old conversation about a repeatable
