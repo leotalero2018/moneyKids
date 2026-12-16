@@ -1,7 +1,7 @@
 # Taking money away as a punishment — Design
 
 **Date:** 2026-12-16
-**Status:** Waiting for approval
+**Status:** Approved 2026-12-16
 
 ## What and why
 A parent can take money off a kid's balance when the kid does something wrong,
@@ -65,7 +65,7 @@ A calm card at the top of the home screen until they tap **Entendido**:
         👊
 Te quitaron $ 2.000 porque pegaste.
 "Pídele perdón a tu hermano"
-Te quedan $ 10.000.           [🔊]  [ Entendido ]
+Ahora tienes $ 10.000.        [🔊]  [ Entendido ]
 ```
 - **5–8:** big picture, read aloud with the phone's own voice, including the
   note. 🔊 repeats it. If the phone has no voice or is muted, the picture and
@@ -77,7 +77,7 @@ Te quedan $ 10.000.           [🔊]  [ Entendido ]
 - Afterwards they stay listed at the bottom of **Mis facturas**, under
   "Dinero que me quitaron", shown only when there are any.
 - "Seen" is remembered per device, like the approval celebration. On a new
-  device, older punishments go straight to the list.
+  device, punishments more than 7 days old go straight to the list.
 
 ## Money rules (enforced on the server)
 - Two new callable functions: one to punish, one to undo. Only a parent of that
