@@ -19,6 +19,7 @@ describe('generateIdeas', () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://api.openai.com/v1/responses');
     expect(init.method).toBe('POST');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.headers.Authorization).toBe('Bearer k');
     const sent = JSON.parse(init.body);
     expect(sent.model).toBe(IDEAS_MODEL);
@@ -48,6 +49,7 @@ describe('moderate', () => {
     expect(await moderate('k', ['a', 'b'])).toEqual([false, true]);
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://api.openai.com/v1/moderations');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.headers.Authorization).toBe('Bearer k');
     expect(JSON.parse(init.body)).toEqual({ model: 'omni-moderation-latest', input: ['a', 'b'] });
   });

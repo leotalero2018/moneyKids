@@ -7,6 +7,7 @@ import { IDEAS_SCHEMA, ideasInstructions, type IdeasPromptInput } from './ideasP
 // (gpt-5.4-nano is $0.20 / $1.25 if cost ever matters more than quality.)
 export const IDEAS_MODEL = 'gpt-5.4-mini';
 
+const TIMEOUT_MS = 20_000;
 const RESPONSES_URL = 'https://api.openai.com/v1/responses';
 const MODERATIONS_URL = 'https://api.openai.com/v1/moderations';
 
@@ -19,6 +20,7 @@ export async function generateIdeas(apiKey: string, input: IdeasPromptInput): Pr
   const res = await fetch(RESPONSES_URL, {
     method: 'POST',
     headers: headers(apiKey),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify({
       model: IDEAS_MODEL,
       instructions: ideasInstructions(input),
@@ -52,6 +54,7 @@ export async function moderate(apiKey: string, texts: string[]): Promise<boolean
   const res = await fetch(MODERATIONS_URL, {
     method: 'POST',
     headers: headers(apiKey),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify({ model: 'omni-moderation-latest', input: texts }),
   });
   if (!res.ok) throw new Error(`openai ${res.status}`);

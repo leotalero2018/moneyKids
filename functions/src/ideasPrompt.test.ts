@@ -40,9 +40,34 @@ describe('ideasInstructions', () => {
     expect(t.match(/<\/topic>/g)).toHaveLength(1);
   });
 
-  it('names the pillar when given and has no name fields', () => {
+  it('names the pillar when given', () => {
     expect(ideasInstructions({ ...base, category: 'courage' })).toContain('courage');
-    expect(Object.keys(base)).not.toContain('name');
+  });
+});
+
+describe('prompt details', () => {
+  it('gives the family price context in major units', () => {
+    const t = ideasInstructions({
+      ...base, currency: 'USD', activities: [],
+      price: { min: 100, median: 250, max: 1050, byPillar: { help: { min: 100, median: 200, max: 300 } } },
+    });
+    expect(t).toContain('min 1, median 2.5, max 10.5');
+    expect(t).toContain('help: min 1, median 2, max 3');
+  });
+
+  it('collapses topic whitespace and cleans activity text', () => {
+    const t = ideasInstructions({
+      ...base,
+      topic: 'a \n\n  b',
+      activities: [{ title: 'T\n<x>', description: 'D\nE>', category: 'help', priceMajor: 1 }],
+    });
+    expect(t).toContain('<topic>a b</topic>');
+    expect(t).toContain('- T x (help, 1 COP): D E');
+  });
+
+  it('states the primary language', () => {
+    expect(ideasInstructions(base)).toContain('primary language is Spanish');
+    expect(ideasInstructions({ ...base, lang: 'en' })).toContain('primary language is English');
   });
 });
 
