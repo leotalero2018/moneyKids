@@ -19,7 +19,9 @@ const familyId = 'famHome';
 beforeAll(async () => { await initI18n('es'); });
 beforeEach(async () => { await clearFirestoreData(); await signOut(kidBundle().auth); });
 
-async function seedAll(deductionsEnabled: boolean, ageModeOverride?: string, spendable = 7000): Promise<string> {
+async function seedAll(
+  deductionsEnabled: boolean, ageModeOverride?: string, spendable = 7000, ideasEnabled = false,
+): Promise<string> {
   await signInTestParent('homeparent');
   const uid = parentFb.auth.currentUser!.uid;
   const batch = writeBatch(parentFb.db);
@@ -48,7 +50,7 @@ async function seedAll(deductionsEnabled: boolean, ageModeOverride?: string, spe
   });
   await seedDoc(`families/${familyId}/kids/k1`, {
     name: 'Mia', birthYear: 2016, deductionsEnabled, ...(ageModeOverride ? { ageModeOverride } : {}),
-    spendableBalance: spendable, savingsBalance: 2000,
+    spendableBalance: spendable, savingsBalance: 2000, ...(ideasEnabled ? { ideasEnabled } : {}),
   });
   const { data } = await callables(parentFb).createJoinCode({ familyId, kidId: 'k1' });
   return data.code;
@@ -208,8 +210,8 @@ describe('KidHome', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
-  it('offers ✨ Más ideas after the activities, linking to /kid/ideas', async () => {
-    await signInTestKid(await seedAll(true, '8-12'));
+  it('offers ✨ Más ideas after the activities, linking to /kid/ideas, once a parent turned ideas on', async () => {
+    await signInTestKid(await seedAll(true, '8-12', 7000, true));
     renderHome();
     await screen.findByRole('heading', { name: /Lee un libro/ });
     const more = screen.getByRole('link', { name: 'Más ideas' });
@@ -217,8 +219,15 @@ describe('KidHome', () => {
     expect(more).toHaveAttribute('href', '/kid/ideas');
   });
 
+  it('does not offer ✨ Más ideas while a parent has not turned ideas on', async () => {
+    await signInTestKid(await seedAll(true, '8-12'));
+    renderHome();
+    await screen.findByRole('heading', { name: /Lee un libro/ });
+    expect(screen.queryByRole('link', { name: 'Más ideas' })).toBeNull();
+  });
+
   it('offers ✨ Más ideas when there are no activities yet, too', async () => {
-    const code = await seedAll(true, '8-12');
+    const code = await seedAll(true, '8-12', 7000, true);
     await seedDoc(`families/${familyId}/activities/act1`, {
       titleEs: 'Lee un libro', titleEn: 'Read a book', descriptionEs: '', descriptionEn: '',
       suggestedPrice: 5000, category: 'learn', repeatable: true, active: false, createdBy: 'p1', createdAt: new Date(),
@@ -308,7 +317,7 @@ describe('KidHome', () => {
     });
 
     it('offers ✨ Más ideas with its words under the picture', async () => {
-      await signInTestKid(await seedExtra());
+      await signInTestKid(await seedAll(true, '5-8', 7000, true));
       renderHome();
       const more = await screen.findByRole('link', { name: 'Más ideas' });
       expect(more).toHaveTextContent('✨');

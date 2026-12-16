@@ -82,8 +82,9 @@ export function KidHome() {
   );
 
   const title = (a: OfferedActivity) => (isEs ? a.titleEs : a.titleEn);
-  // after the list, and so also under the "no activities yet" note
-  const moreIdeas = (
+  // after the list, and so also under the "no activities yet" note; only once
+  // a parent has switched AI ideas on for this kid
+  const moreIdeas = kid.ideasEnabled === true && (
     <Link to="/kid/ideas" className={styles.moreIdeas} aria-label={t('ideas.kid.title')}>
       {ageMode === '5-8'
         ? <PictureLabel picture="✨" label={t('ideas.kid.title')} />

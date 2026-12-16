@@ -100,7 +100,10 @@ function Journey({ familyId, kidId, kid }: { familyId: string; kidId: string; ki
         )}
       </TrailView>
       {forking && more && (
-        <MoreActivities activities={offeredActivities(activities.docs, invoices.docs)} onClose={() => setMore(false)} />
+        <MoreActivities
+          activities={offeredActivities(activities.docs, invoices.docs)} ideas={kid.ideasEnabled === true}
+          onClose={() => setMore(false)}
+        />
       )}
       {party && <MapParty party={party} teen={teen} onWear={wear} onClose={dismiss} />}
     </div>
