@@ -16,6 +16,7 @@ import { flagFromTurnCore } from './helperFlag.js';
 import { mintClientSecret } from './openaiRealtime.js';
 import { searchIdeasCore, emulatorIdeasDeps } from './searchIdeas.js';
 import { generateIdeas, moderate } from './openaiIdeas.js';
+import { requestActivityCore, decideActivityRequestCore } from './activityRequests.js';
 import { notifyInvoiceSentCore, type SendPush } from './notifyInvoiceSent.js';
 import { fcmSender } from './pushSender.js';
 
@@ -72,6 +73,12 @@ export const searchIdeas = onCall({ secrets: [openaiKey] }, async (req) =>
         generate: (input) => generateIdeas(openaiKey.value(), input),
         moderate: (texts) => moderate(openaiKey.value(), texts),
       }));
+
+export const requestActivity = onCall(async (req) =>
+  requestActivityCore(getFirestore(), req.auth, req.data, () => new Date()));
+
+export const decideActivityRequest = onCall(async (req) =>
+  decideActivityRequestCore(getFirestore(), req.auth, req.data));
 
 export const onHelperTurn = onDocumentCreated(
   'families/{familyId}/helperSessions/{sessionId}/turns/{turnId}',

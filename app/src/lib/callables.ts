@@ -1,5 +1,5 @@
 import { httpsCallable, type HttpsCallable } from 'firebase/functions';
-import type { ActivityIdea, DeductionRule, Pillar } from '@money-kids/shared';
+import type { ActivityIconId, ActivityIdea, DeductionRule, Pillar } from '@money-kids/shared';
 import type { FirebaseBundle } from '../firebase.js';
 
 /**
@@ -40,6 +40,18 @@ export interface Callables {
       reason?: 'off' | 'limit' | 'unavailable' | 'topic';
     }
   >;
+  requestActivity: HttpsCallable<
+    { familyId: string; searchId: string; index: number },
+    { requestId: string }
+  >;
+  decideActivityRequest: HttpsCallable<
+    {
+      familyId: string; requestId: string; decision: 'approve' | 'decline';
+      // price in minor units; an edited title/description is used for both languages
+      edits?: { title?: string; description?: string; category?: Pillar; icon?: ActivityIconId; price?: number };
+    },
+    { activityId: string | null }
+  >;
 }
 
 // memoized per bundle: httpsCallable allocates, and a component may call this
@@ -61,6 +73,8 @@ export function callables(fb: FirebaseBundle): Callables {
     mintKidToken: httpsCallable(fb.fns, 'mintKidToken'),
     startHelperSession: httpsCallable(fb.fns, 'startHelperSession'),
     searchIdeas: httpsCallable(fb.fns, 'searchIdeas'),
+    requestActivity: httpsCallable(fb.fns, 'requestActivity'),
+    decideActivityRequest: httpsCallable(fb.fns, 'decideActivityRequest'),
   };
   cache.set(fb, made);
   return made;
