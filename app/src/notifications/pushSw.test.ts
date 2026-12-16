@@ -27,9 +27,9 @@ function worker(windows: FakeWindow[] = []) {
   return {
     showNotification, openWindow,
     push: (data: unknown) => fire('push', { data }),
-    tap: async (invoiceId: unknown) => {
+    tap: async (invoiceId: unknown, requestId?: unknown) => {
       const close = vi.fn();
-      await fire('notificationclick', { notification: { close, data: { invoiceId } } });
+      await fire('notificationclick', { notification: { close, data: { invoiceId, requestId } } });
       return close;
     },
   };
@@ -73,6 +73,20 @@ describe('push', () => {
   });
 
   // iPhones take push away from an app that receives one and shows nothing
+  it('passes a request id through into the notification data', async () => {
+    const sw = worker();
+    await sw.push(json({ data: { title: 'Mia pidió una actividad nueva', body: 'Ahorra', requestId: 's1_0', tag: 'req-s1_0' } }));
+    const [, options] = sw.showNotification.mock.calls[0] as unknown as [string, { data: unknown }];
+    expect(options.data).toEqual({ invoiceId: null, requestId: 's1_0' });
+  });
+
+  it.each(['../x', 'a/b', 5])('drops the invalid request id %s', async (requestId) => {
+    const sw = worker();
+    await sw.push(json({ data: { title: 't', requestId } }));
+    const [, options] = sw.showNotification.mock.calls[0] as unknown as [string, { data: unknown }];
+    expect(options.data).toEqual({ invoiceId: null });
+  });
+
   it.each([
     ['no data', null],
     ['text that is not JSON', { json: () => { throw new SyntaxError('bad'); } }],
@@ -115,5 +129,27 @@ describe('tap', () => {
     const sw = worker();
     await sw.tap(id);
     expect(sw.openWindow).toHaveBeenCalledWith('/inbox');
+  });
+
+  it('opens the ideas page for a request, in the open app or a new window', async () => {
+    const { win } = openApp();
+    const open = worker([win]);
+    await open.tap(null, 's1_0');
+    expect(win.navigate).toHaveBeenCalledWith('/ideas');
+    const closed = worker();
+    await closed.tap(null, 's1_0');
+    expect(closed.openWindow).toHaveBeenCalledWith('/ideas');
+  });
+
+  it.each(['../kid', 'a/b', '', 5])('ignores the invalid request id %s', async (id) => {
+    const sw = worker();
+    await sw.tap(null, id);
+    expect(sw.openWindow).toHaveBeenCalledWith('/inbox');
+  });
+
+  it('keeps an invoice id first when both are present', async () => {
+    const sw = worker();
+    await sw.tap('inv1', 's1_0');
+    expect(sw.openWindow).toHaveBeenCalledWith('/invoice/inv1');
   });
 });

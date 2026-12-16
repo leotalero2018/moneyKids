@@ -18,6 +18,7 @@ import { searchIdeasCore, emulatorIdeasDeps } from './searchIdeas.js';
 import { generateIdeas, moderate } from './openaiIdeas.js';
 import { requestActivityCore, decideActivityRequestCore } from './activityRequests.js';
 import { notifyInvoiceSentCore, type SendPush } from './notifyInvoiceSent.js';
+import { notifyActivityRequestCore } from './notifyActivityRequest.js';
 import { fcmSender } from './pushSender.js';
 
 initializeApp();
@@ -105,5 +106,17 @@ export const onInvoiceEvent = onDocumentCreated(
       eventId: e.params.eventId,
       to: String(e.data?.get('to') ?? ''),
       at: new Date(e.time),
+    }, () => new Date());
+  });
+
+// retry: same as onInvoiceEvent; a phone that could not be told is tried again
+export const onActivityRequest = onDocumentCreated(
+  { document: 'families/{familyId}/activityRequests/{requestId}', retry: true },
+  async (e) => {
+    const send: SendPush = process.env.FUNCTIONS_EMULATOR === 'true'
+      ? async () => 'sent'
+      : fcmSender(getMessaging());
+    await notifyActivityRequestCore(getFirestore(), send, {
+      familyId: e.params.familyId, requestId: e.params.requestId,
     }, () => new Date());
   });
