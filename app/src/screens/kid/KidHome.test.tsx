@@ -208,6 +208,27 @@ describe('KidHome', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it('offers ✨ Más ideas after the activities, linking to /kid/ideas', async () => {
+    await signInTestKid(await seedAll(true, '8-12'));
+    renderHome();
+    await screen.findByRole('heading', { name: /Lee un libro/ });
+    const more = screen.getByRole('link', { name: 'Más ideas' });
+    expect(more).toHaveTextContent('✨');
+    expect(more).toHaveAttribute('href', '/kid/ideas');
+  });
+
+  it('offers ✨ Más ideas when there are no activities yet, too', async () => {
+    const code = await seedAll(true, '8-12');
+    await seedDoc(`families/${familyId}/activities/act1`, {
+      titleEs: 'Lee un libro', titleEn: 'Read a book', descriptionEs: '', descriptionEn: '',
+      suggestedPrice: 5000, category: 'learn', repeatable: true, active: false, createdBy: 'p1', createdAt: new Date(),
+    });
+    await signInTestKid(code);
+    renderHome();
+    await screen.findByText(/Todavía no hay actividades/);
+    expect(screen.getByRole('link', { name: 'Más ideas' })).toHaveAttribute('href', '/kid/ideas');
+  });
+
   describe('5-8 mode', () => {
     async function seedExtra(): Promise<string> {
       const code = await seedAll(true, '5-8');
@@ -254,7 +275,7 @@ describe('KidHome', () => {
       await screen.findByRole('link', { name: 'Sé valiente' });
       const tiles = screen.getAllByRole('link')
         .map((l) => l.getAttribute('aria-label'))
-        .filter((n) => n !== 'Muestra lo que hiciste' && n !== 'Elige tu personaje');
+        .filter((n) => n !== 'Muestra lo que hiciste' && n !== 'Elige tu personaje' && n !== 'Más ideas');
       // learn, courage, ideas, help — the order the new-invoice pillars use
       expect(tiles).toEqual(['Lee un libro', 'Sé valiente', 'Pasea al perro']);
     });
@@ -284,6 +305,15 @@ describe('KidHome', () => {
       const link = await screen.findByRole('link', { name: /cambiar mi personaje/i }, { timeout: 5000 });
       expect(link).toHaveTextContent('🦖');
       expect(link).toHaveAttribute('href', '/kid/avatar');
+    });
+
+    it('offers ✨ Más ideas with its words under the picture', async () => {
+      await signInTestKid(await seedExtra());
+      renderHome();
+      const more = await screen.findByRole('link', { name: 'Más ideas' });
+      expect(more).toHaveTextContent('✨');
+      expect(within(more).getByText('Más ideas')).toBeInTheDocument();
+      expect(more).toHaveAttribute('href', '/kid/ideas');
     });
 
     it('a zero balance says how to earn', async () => {

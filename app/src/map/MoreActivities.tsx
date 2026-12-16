@@ -46,6 +46,12 @@ export function MoreActivities({ activities, onClose }: { activities: OfferedAct
               <span className={option.title}>{t('map.other')}</span>
             </Link>
           </li>
+          <li>
+            <Link to="/kid/ideas" className={option.option} aria-label={t('ideas.kid.title')}>
+              <span aria-hidden="true" className={styles.camera}>✨</span>
+              <span className={option.title}>{t('ideas.kid.title')}</span>
+            </Link>
+          </li>
         </ul>
         <Button variant="secondary" onClick={() => onClose()}>{t('common.close')}</Button>
       </div>

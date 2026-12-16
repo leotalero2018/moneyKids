@@ -518,6 +518,23 @@
       "dailyLimit": "Ya pediste muchas ideas hoy, mañana puedes pedir más",
       "alreadyRequested": "Ya pediste esta idea",
       "alreadyDecided": "Otro adulto ya decidió esta idea"
+    },
+    "kid": {
+      "title": "Más ideas",
+      "intro": "Toca un tipo de actividad o escribe algo que te guste.",
+      "topicLabel": "¿Sobre qué? (si quieres)",
+      "topicPlaceholder": "dinosaurios, cocina, fútbol…",
+      "search": "Buscar ideas",
+      "more": "Otras ideas",
+      "request": "Pedir esta actividad",
+      "pending": "⏳ Esperando a mamá o papá",
+      "approved": "✅ ¡Dijeron que sí! Búscala en Inicio",
+      "declined": "No esta vez",
+      "starter": "Estas son ideas para empezar",
+      "limit": "Ya buscaste muchas ideas hoy",
+      "topic": "Probemos con otra idea",
+      "empty": "Ya tienes todas estas ideas. ¡Prueba con otro tipo o tema!",
+      "myRequests": "Mis pedidos"
     }
   }
 }

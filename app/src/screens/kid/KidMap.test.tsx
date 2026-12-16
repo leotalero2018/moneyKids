@@ -410,10 +410,12 @@ describe('Ver más', () => {
     const all = within(await openMore()).getAllByRole('link');
     expect(all.map((a) => a.getAttribute('href'))).toEqual([
       '/kid/new?activity=read&from=map', '/kid/new?activity=brave&from=map', '/kid/new?activity=idea&from=map',
-      '/kid/new?activity=cook&from=map', '/kid/new?from=map',
+      '/kid/new?activity=cook&from=map', '/kid/new?from=map', '/kid/ideas',
     ]);
     expect(all[0]).toHaveAttribute('data-speak', 'Lee un libro. Con un adulto');
     expect(all[4]).toHaveTextContent('Hice otra cosa');
+    expect(all[5]).toHaveAccessibleName('Más ideas');
+    expect(all[5]).toHaveTextContent('✨');
     expect(screen.queryByText('Solo una vez')).toBeNull();
   });
 

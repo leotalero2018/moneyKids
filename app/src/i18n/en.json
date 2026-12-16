@@ -518,6 +518,23 @@
       "dailyLimit": "You asked for lots of ideas today, you can ask for more tomorrow",
       "alreadyRequested": "You already asked for this idea",
       "alreadyDecided": "Another grown-up already decided on this idea"
+    },
+    "kid": {
+      "title": "More ideas",
+      "intro": "Tap a kind of activity or type something you like.",
+      "topicLabel": "About what? (if you want)",
+      "topicPlaceholder": "dinosaurs, cooking, soccer…",
+      "search": "Find ideas",
+      "more": "Other ideas",
+      "request": "Ask for this activity",
+      "pending": "⏳ Waiting for mom or dad",
+      "approved": "✅ They said yes! Find it on Home",
+      "declined": "Not this time",
+      "starter": "Here are some ideas to get started",
+      "limit": "You looked for lots of ideas today",
+      "topic": "Let's try another idea",
+      "empty": "You already have all these ideas. Try another kind or topic!",
+      "myRequests": "My requests"
     }
   }
 }

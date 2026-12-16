@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { doc, getDocFromServer, getDocsFromServer, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { IDEAS_CONSENT_VERSION } from '@money-kids/shared';
@@ -92,8 +92,14 @@ describe('ideaErrorKey', () => {
   });
 
   it('anything else is a generic error', () => {
-    expect(ideaErrorKey(err('internal', 'boom'))).toBe('common.error');
-    expect(ideaErrorKey(err('failed-precondition', 'idea is not valid'))).toBe('common.error');
-    expect(ideaErrorKey(null)).toBe('common.error');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(ideaErrorKey(err('internal', 'boom'))).toBe('common.error');
+      expect(ideaErrorKey(err('failed-precondition', 'idea is not valid'))).toBe('common.error');
+      expect(ideaErrorKey(null)).toBe('common.error');
+      expect(warn).toHaveBeenCalledTimes(3);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
