@@ -535,6 +535,25 @@
       "topic": "Let's try another idea",
       "empty": "You already have all these ideas. Try another kind or topic!",
       "myRequests": "My requests"
+    },
+    "parent": {
+      "switch": "AI ideas",
+      "consent": "Your kid can ask an artificial intelligence (OpenAI) for new activity ideas. We send OpenAI only the topic they type or say, their age group, the language, and the titles, descriptions and prices of your family's activities; never names. No idea becomes an activity until you approve it and set its price. You can turn it off anytime.",
+      "activate": "Turn on",
+      "cancel": "Cancel",
+      "title": "Ideas they asked for",
+      "inboxCard": "Ideas they asked for ({{n}})",
+      "intro": "Your kids found these ideas with ✨ More ideas. Adjust anything you like and decide: once approved, the activity is there for all your kids.",
+      "empty": "No ideas waiting.",
+      "asked": "{{kid}} asked for",
+      "approve": "Approve",
+      "decline": "Decline",
+      "approved": "Done: “{{title}}” is now in Activities.",
+      "declined": "You declined “{{title}}”.",
+      "history": "Already decided",
+      "statusApproved": "✅ Approved",
+      "statusDeclined": "Declined",
+      "alreadyDecided": "Another grown-up already decided this one."
     }
   }
 }

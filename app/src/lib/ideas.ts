@@ -1,5 +1,5 @@
 import {
-  collection, doc, orderBy, query, serverTimestamp, updateDoc, where, type Firestore, type Timestamp,
+  collection, doc, limit, orderBy, query, serverTimestamp, updateDoc, where, type Firestore, type Timestamp,
 } from 'firebase/firestore';
 import { IDEAS_CONSENT_VERSION, type ActivityIdea } from '@money-kids/shared';
 import type { FirebaseBundle } from '../firebase.js';
@@ -26,6 +26,12 @@ export const requestsQuery = {
     query(requests(db, familyId), where('kidId', '==', kidId), orderBy('createdAt', 'desc')),
   pending: (db: Firestore, familyId: string) =>
     query(requests(db, familyId), where('status', '==', 'pending'), orderBy('createdAt', 'desc')),
+  /** The parent's history, newest first; same (status, createdAt) index as `pending`. */
+  decided: (db: Firestore, familyId: string, max = 20) =>
+    query(
+      requests(db, familyId), where('status', 'in', ['approved', 'declined']),
+      orderBy('createdAt', 'desc'), limit(max),
+    ),
 };
 
 /**

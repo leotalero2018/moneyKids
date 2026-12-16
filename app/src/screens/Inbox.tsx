@@ -11,6 +11,7 @@ import { ErrorBanner } from '../components/ErrorBanner.js';
 import { NotificationPrompt } from '../components/NotificationPrompt.js';
 import type { InvoiceDoc } from '../lib/invoiceActions.js';
 import { avatarEmoji } from '../lib/avatars.js';
+import { requestsQuery } from '../lib/ideas.js';
 import { displayName } from '../lib/kidName.js';
 import { invoiceTitle, type ActivityRef } from '../lib/kidInvoiceView.js';
 import kidsStyles from './Kids.module.css';
@@ -42,6 +43,8 @@ export function Inbox() {
       : null,
   );
   const kids = useCollection<Kid>(familyId ? query(collection(db, `families/${familyId}/kids`)) : null);
+  // the kids' "✨ Más ideas" requests wait on their own screen; this is the way in
+  const ideas = useCollection<{ id: string }>(familyId ? requestsQuery.pending(db, familyId) : null);
   const activities = useCollection<ActivityRef & { id: string }>(
     familyId ? query(collection(db, `families/${familyId}/activities`)) : null,
   );
@@ -59,6 +62,13 @@ export function Inbox() {
     <div className={kidsStyles.screen}>
       <h1>{t('inbox.title')}</h1>
       <NotificationPrompt />
+      {ideas.docs.length > 0 && (
+        <Link to="/ideas" className={`${styles.card} ${styles.ideas}`}>
+          <span aria-hidden="true" className={styles.pic}>✨</span>
+          <strong className={styles.body}>{t('ideas.parent.inboxCard', { n: ideas.docs.length })}</strong>
+          <span aria-hidden="true">›</span>
+        </Link>
+      )}
       {invoices.docs.length === 0 && (
         <>
           <p>{t('inbox.empty')}</p>

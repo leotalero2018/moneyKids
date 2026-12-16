@@ -70,6 +70,23 @@ describe('Inbox', () => {
     });
     renderAt('/inbox');
     expect(await screen.findByText(/no hay facturas/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /ideas que pidieron/i })).toBeNull();
+  });
+  it('shows a card with the count of ideas the kids asked for, linking to /ideas', async () => {
+    const idea = {
+      titleEs: 'Planta', titleEn: 'Plant', descriptionEs: '', descriptionEn: '',
+      category: 'learn', icon: 'plant', suggestedPrice: 5000,
+    };
+    const request = (status: string, n: number) => ({
+      kidId: 'k1', searchId: `s${n}`, index: 0, idea, status, createdAt: new Date(),
+      decidedBy: null, decidedAt: null, activityId: null,
+    });
+    await seedDoc(`families/${familyId}/activityRequests/r1`, request('pending', 1));
+    await seedDoc(`families/${familyId}/activityRequests/r2`, request('pending', 2));
+    await seedDoc(`families/${familyId}/activityRequests/r3`, request('declined', 3));
+    renderAt('/inbox');
+    const card = await screen.findByRole('link', { name: 'Ideas que pidieron (2)' });
+    expect(card).toHaveAttribute('href', '/ideas');
   });
 });
 

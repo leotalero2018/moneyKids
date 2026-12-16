@@ -16,3 +16,4 @@
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--c-accent); color: var(--c-accent-ink); font-weight: 800; font-size: 1.3rem;
 }
+.ideas { margin-bottom: var(--s-3); }
