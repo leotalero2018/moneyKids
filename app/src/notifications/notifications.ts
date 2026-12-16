@@ -83,8 +83,10 @@ export async function turnOn(
   const answer = await within(push.requestPermission(), limits.askMs, 'permission-timeout');
   if (answer !== 'granted') return notificationState(push, owner.uid);
   const token = await within(push.getToken(), limits.registerMs, 'phone-timeout');
-  await within(save(db, owner, token), limits.saveMs, 'save-timeout');
-  kv().setItem(ON_KEY, owner.uid);
+  // marked on when the save lands, even after the limit: from then on the
+  // server does notify this phone
+  const saved = save(db, owner, token).then(() => kv().setItem(ON_KEY, owner.uid));
+  await within(saved, limits.saveMs, 'save-timeout');
   return notificationState(push, owner.uid);
 }
 

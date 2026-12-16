@@ -95,8 +95,10 @@ describe('turnOn', () => {
     await expect(turnOn(db, push, owner, { ...LIMITS, saveMs: 0 }))
       .rejects.toMatchObject({ code: 'save-timeout' });
     expect(await notificationState(push, owner.uid)).toBe('off');
-    // that save still lands; trying again reuses it
-    await vi.waitFor(async () => expect(await phones()).toHaveLength(1), { timeout: 10_000 });
+    // that save still lands, and then this phone is told: it must say so, or
+    // the parent gets notifications with no way to turn them off
+    await vi.waitFor(async () => expect(await notificationState(push, owner.uid)).toBe('on'), { timeout: 10_000 });
+    expect(await phones()).toHaveLength(1);
     expect(await turnOn(db, push, owner)).toBe('on');
     expect(await phones()).toHaveLength(1);
   });
