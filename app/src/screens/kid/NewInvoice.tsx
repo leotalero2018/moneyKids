@@ -27,6 +27,7 @@ import { HelperButton } from '../../helper/HelperButton.js';
 import { InvoiceVoice } from './InvoiceVoice.js';
 import { PILLARS, type Pillar } from '../../lib/catalog.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
+import { JUST_SENT, useFromMap, withFromMap } from '../../map/fromMap.js';
 import styles from './NewInvoice.module.css';
 
 const PILES = [
@@ -56,6 +57,7 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
   const fb = useFirebase();
   const { familyId, kidId, family, ageMode, status } = useKidSession();
   const navigate = useNavigate();
+  const fromMap = useFromMap();
 
   const [description, setDescription] = useState('');
   const [priceText, setPriceText] = useState('');
@@ -301,7 +303,8 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
                   <div className={styles.options}>
                     {pillarActivities.map((a) => (
                       <ActivityOption
-                        key={a.id} to={`/kid/new?activity=${a.id}`}
+                        key={a.id}
+                        to={fromMap ? withFromMap(`/kid/new?activity=${a.id}`) : `/kid/new?activity=${a.id}`}
                         title={isEn ? a.titleEn : a.titleEs}
                         description={(isEn ? a.descriptionEn : a.descriptionEs) ?? ''}
                         icon={a.icon} category={a.category} price={a.suggestedPrice}
@@ -399,7 +402,8 @@ function InvoiceBuilder({ activityId }: { activityId: string | null }) {
                 invoice: { id: invoiceId, ...snap.data() } as InvoiceDoc,
               });
               void say('sent');
-              navigate('/kid/invoices');
+              if (fromMap) navigate('/kid/map', { state: JUST_SENT, replace: true });
+              else navigate('/kid/invoices');
             })}
           >
             {t('kidNew.send')}

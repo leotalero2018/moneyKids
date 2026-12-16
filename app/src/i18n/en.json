@@ -170,6 +170,11 @@
     "noEvidence": "No photo or voice.",
     "photoN": "Photo {{n}}",
     "reply": "Your reply",
+    "share": {
+      "button": "Share by WhatsApp",
+      "message": "🐷 {{name}} sent an invoice: {{title}} · {{amount}}",
+      "ask": "Can you review it?"
+    },
     "events": {
       "sent": "{{name}} sent it",
       "returned": "You returned it with a comment",
@@ -264,7 +269,16 @@
     "chest": "You opened another chest!",
     "chestLevel": "You leveled up!",
     "wear": "Wear it",
-    "close": "Keep going"
+    "close": "Keep going",
+    "choose": "Choose your path",
+    "finish": "Finish: {{title}}",
+    "unfinished": {
+      "draft": "Not sent yet",
+      "returned": "Sent back to you",
+      "countered": "A new price for you"
+    },
+    "other": "I did something else",
+    "more": "See more"
   },
   "kidNav": {
     "home": "Home",

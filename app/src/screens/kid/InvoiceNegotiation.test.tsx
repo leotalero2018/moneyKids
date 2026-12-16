@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { collection, doc, getDocFromServer, getDocsFromServer, writeBatch } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { parentFb, kidBundle } from '../../firebase.js';
@@ -396,5 +396,95 @@ describe('InvoiceNegotiation', () => {
       // deleting is for invoices the parent never answered
       expect(screen.queryByRole('button', { name: /borrar/i })).toBeNull();
     });
+  });
+});
+
+describe('InvoiceNegotiation opened from the map', () => {
+  function Where() {
+    const { pathname, state } = useLocation();
+    const navigate = useNavigate();
+    return (
+      <>
+        <p data-testid="where">{`${pathname} ${JSON.stringify(state)}`}</p>
+        <button type="button" onClick={() => navigate(-1)}>atrás</button>
+      </>
+    );
+  }
+  async function openFromMap(status: string, search = '?from=map') {
+    const code = await seedFamily();
+    await seedDoc(`families/${familyId}/invoices/inv1`, {
+      kidId: 'k1', activityId: null, category: 'help', description: 'Ordené mi cuarto', photoPaths: [],
+      status, requestedAmount: 4000, eventCount: status === 'draft' ? 0 : 2, createdAt: new Date(),
+    });
+    await signInTestKid(code);
+    render(
+      <MemoryRouter initialEntries={['/before', `/kid/invoice/inv1${search}`]} initialIndex={1}>
+        <KidSessionProvider>
+          <Routes>
+            <Route path="/kid/invoice/:invoiceId" element={<InvoiceNegotiation />} />
+            <Route path="*" element={<Where />} />
+          </Routes>
+        </KidSessionProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByTestId('asked');
+  }
+
+  it('the back link goes to the map', async () => {
+    await openFromMap('draft');
+    expect(screen.getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', '/kid/map');
+    expect(screen.queryByRole('link', { name: /mis facturas/i })).toBeNull();
+  });
+
+  it.each(['draft', 'returned'])('sending a %s goes back to the map', async (status) => {
+    await openFromMap(status);
+    await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
+    expect(await screen.findByTestId('where', {}, { timeout: 5000 })).toHaveTextContent('/kid/map {"justSent":true}');
+    await userEvent.click(screen.getByRole('button', { name: 'atrás' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/before null');
+  });
+
+  it('deleting a draft goes back to the map, with nothing sent', async () => {
+    await openFromMap('draft');
+    await userEvent.click(screen.getByRole('button', { name: /^.*borrar$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /sí, borrar/i }));
+    expect(await screen.findByTestId('where', {}, { timeout: 5000 })).toHaveTextContent('/kid/map null');
+  });
+
+  it('opened anywhere else, a resend stays on the invoice', async () => {
+    await openFromMap('returned', '');
+    await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
+    expect(await screen.findByText(/⏳/)).toBeInTheDocument();
+    expect(screen.queryByTestId('where')).toBeNull();
+  });
+});
+
+describe('InvoiceNegotiation at 5-8: something to review before it can be sent', () => {
+  async function openYoung(extra: Record<string, unknown>) {
+    const code = await seedFamily();
+    await seedDoc(`families/${familyId}/kids/k1`, {
+      name: 'Mia', birthYear: 2020, ageModeOverride: '5-8', deductionsEnabled: false, spendableBalance: 0, savingsBalance: 0,
+    });
+    await seedDoc(`families/${familyId}/invoices/inv1`, {
+      kidId: 'k1', activityId: null, category: 'help', description: 'Cocina algo', photoPaths: [],
+      status: 'draft', requestedAmount: 4000, eventCount: 0, createdAt: new Date(), ...extra,
+    });
+    await signInTestKid(code);
+    renderNegotiation();
+    await screen.findByTestId('asked');
+  }
+
+  it('an empty draft cannot be sent, and says what is missing', async () => {
+    await openYoung({});
+    expect(screen.getByRole('button', { name: /enviar/i })).toBeDisabled();
+    expect(screen.getByText(/agrega una foto/i)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a photo', { photoPaths: [`families/${familyId}/kids/k1/invoices/inv1/a.jpg`] }],
+    ['a voice note', { voicePath: `families/${familyId}/kids/k1/invoices/inv1/v.webm` }],
+  ])('with %s it can', async (_what, extra) => {
+    await openYoung(extra);
+    await waitFor(() => expect(screen.getByRole('button', { name: /enviar/i })).toBeEnabled());
   });
 });

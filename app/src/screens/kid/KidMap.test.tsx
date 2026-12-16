@@ -10,6 +10,7 @@ import { initI18n } from '../../i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '../../test/emulator.js';
 import { KidSessionProvider } from '../../kid/KidSessionContext.js';
 import { VoiceProvider, type VoicePlayer } from '../../voice/VoiceContext.js';
+import { useCollection } from '../../hooks/useCollection.js';
 import { KidMap } from './KidMap.js';
 
 // the real updateDoc, replaceable for one call: an offline save never settles
@@ -18,9 +19,15 @@ vi.mock('firebase/firestore', async (original) => {
   return { ...real, updateDoc: vi.fn(real.updateDoc) };
 });
 
+// the real hook, replaceable for one test: a read that failed for good
+vi.mock('../../hooks/useCollection.js', async (original) => {
+  const real = await original<typeof import('../../hooks/useCollection.js')>();
+  return { ...real, useCollection: vi.fn(real.useCollection) };
+});
+
 const familyId = 'famMap';
 const KEY = `mk.map.${familyId}.k1`;
-const CLIPS = ['map_hop', 'map_chest_near', 'map_unlock', 'map_first'];
+const CLIPS = ['map_hop', 'map_choose', 'map_chest_near', 'map_unlock', 'map_first'];
 
 let store: Map<string, string>;
 let scrollTo: ReturnType<typeof vi.fn>;
@@ -55,10 +62,20 @@ interface Setup {
   shown?: number;
   avatar?: string;
   mode?: '5-8' | '8-12' | '12-16';
-  invoices?: { status: string; category?: string }[];
+  invoices?: { status: string; category?: string; activityId?: string; description?: string }[];
+  /** id -> what differs from a repeatable 5000 activity */
+  activities?: Record<string, { titleEs: string; category: string; descriptionEs?: string; repeatable?: boolean }>;
+  /** how the kid got here */
+  state?: unknown;
 }
 
-async function openMap({ steps, shown, avatar, mode = '8-12', invoices = [] }: Setup) {
+const THREE: Setup['activities'] = {
+  read: { titleEs: 'Lee un libro', category: 'learn', descriptionEs: 'Con un adulto' },
+  cook: { titleEs: 'Cocina algo', category: 'help' },
+  brave: { titleEs: 'Haz algo valiente', category: 'courage' },
+};
+
+async function openMap({ steps, shown, avatar, mode = '8-12', invoices = [], activities = {}, state }: Setup) {
   await signInTestParent('mapparent');
   const uid = parentFb.auth.currentUser!.uid;
   const batch = writeBatch(parentFb.db);
@@ -79,12 +96,18 @@ async function openMap({ steps, shown, avatar, mode = '8-12', invoices = [] }: S
       createdAt: new Date(2026, 0, i + 1), ...inv,
     });
   }
+  for (const [id, a] of Object.entries(activities)) {
+    await seedDoc(`families/${familyId}/activities/${id}`, {
+      titleEn: a.titleEs, descriptionEs: '', descriptionEn: '', suggestedPrice: 5000, icon: null,
+      repeatable: true, active: true, createdBy: uid, createdAt: new Date(), ...a,
+    });
+  }
   if (shown !== undefined) store.set(KEY, JSON.stringify({ shown }));
   const { data } = await callables(parentFb).createJoinCode({ familyId, kidId: 'k1' });
   await signInTestKid(data.code);
   const player: VoicePlayer = { play, stop: vi.fn() };
   ({ unmount } = render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/kid/map', state }]}>
       <VoiceProvider player={player} manifestUrl="/voice/manifest.json">
         <KidSessionProvider><KidMap /></KidSessionProvider>
       </VoiceProvider>
@@ -243,5 +266,170 @@ describe('KidMap', () => {
     await openMap({ steps: 5, shown: 4 });
     expect(avatar()).toHaveAttribute('data-at', '6');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('choosing a path on the map', () => {
+  const fork = () => screen.findByRole('list', { name: 'Elige tu camino' });
+  const noFork = () => expect(screen.queryByRole('list', { name: 'Elige tu camino' })).toBeNull();
+  const links = async () => within(await fork()).getAllByRole('link');
+
+  it('offers three activities, one from Aprender, each leading to its own screen', async () => {
+    await openMap({ steps: 2, shown: 2, activities: { ...THREE, cook2: { titleEs: 'Lava', category: 'help' } } });
+    const all = await links();
+    expect(all.map((a) => a.getAttribute('href'))).toEqual([
+      '/kid/new?activity=read&from=map', '/kid/new?activity=brave&from=map', '/kid/new?activity=cook&from=map',
+    ]);
+    expect(all[0]).toHaveTextContent('Lee un libro');
+    expect(all[0]).toHaveTextContent(/5[.,]000/);
+    expect(all[0]).toHaveAttribute('data-speak', 'Lee un libro. Con un adulto');
+    expect(all[0]).toHaveAttribute('data-pillar', 'learn');
+  });
+
+  it('a returned invoice comes first, marked, and opens that invoice', async () => {
+    await openMap({ steps: 2, shown: 2, activities: THREE, invoices: [{ status: 'returned', activityId: 'cook' }] });
+    const all = await links();
+    expect(all).toHaveLength(3);
+    expect(all[0]).toHaveAttribute('href', '/kid/invoice/i0?from=map');
+    expect(all[0]).toHaveTextContent('Termina: Cocina algo');
+    expect(all[0]).toHaveTextContent('Te la devolvieron');
+    expect(all[0]).toHaveTextContent('✏️');
+    expect(all[0]).toHaveAttribute('data-speak', 'Termina: Cocina algo. Te la devolvieron');
+    expect(all[1]).toHaveAttribute('href', '/kid/new?activity=read&from=map');
+  });
+
+  it('an unfinished free-form invoice is named by its description', async () => {
+    await openMap({ steps: 2, shown: 2, invoices: [{ status: 'draft', description: 'Ordené mi cuarto' }] });
+    const all = await links();
+    expect(all[0]).toHaveTextContent('Termina: Ordené mi cuarto');
+    expect(all[0]).toHaveTextContent('Falta enviarla');
+  });
+
+  it('while one waits for a parent, the paths are still there', async () => {
+    await openMap({ steps: 2, shown: 2, activities: THREE, invoices: [{ status: 'sent', activityId: 'read' }] });
+    expect(await links()).toHaveLength(3);
+    expect(avatar()).toHaveTextContent('⏳');
+  });
+
+  it('no paths during hops or a party; they appear after', async () => {
+    await openMap({ steps: 6, shown: 1, activities: THREE });
+    const seen: boolean[] = [];
+    const party = await waitFor(() => {
+      seen.push(screen.queryByRole('list', { name: 'Elige tu camino' }) !== null);
+      return screen.getByRole('dialog');
+    }, { timeout: 6000 });
+    expect(seen.length).toBeGreaterThan(10);
+    expect(seen).not.toContain(true);
+    noFork();
+    await userEvent.click(within(party).getByRole('button', { name: 'Seguir' }));
+    expect(await links()).toHaveLength(3);
+  }, 15000);
+
+  it('no activities: one path, for something else', async () => {
+    await openMap({ steps: 2, shown: 2 });
+    const all = await links();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toHaveTextContent('📷');
+    expect(all[0]).toHaveTextContent('Hice otra cosa');
+    expect(all[0]).toHaveAttribute('href', '/kid/new?from=map');
+  });
+
+  it('when the activities cannot be read, says so instead of looking empty', async () => {
+    const real = vi.mocked(useCollection).getMockImplementation()!;
+    vi.mocked(useCollection).mockImplementation(((q: never, o: never) => (
+      JSON.stringify(q).includes('activities')
+        ? { docs: [], loading: false, error: new Error('denied'), fromCache: false }
+        : real(q, o))) as typeof useCollection);
+    try {
+      await openMap({ steps: 2, shown: 2 });
+      const card = screen.getByRole('heading', { name: 'Mi camino' }).parentElement!;
+      expect(await within(card).findByRole('alert')).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 300));
+      noFork();
+    } finally { vi.mocked(useCollection).mockImplementation(real); }
+  });
+
+  it('never flashes "something else" before the activities have loaded', async () => {
+    const flashes: string[] = [];
+    const watch = new MutationObserver(() => {
+      if (document.body.textContent?.includes('Hice otra cosa')) flashes.push('flash');
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await openMap({ steps: 2, shown: 2, activities: THREE });
+    expect(await links()).toHaveLength(3);
+    watch.disconnect();
+    expect(flashes).toEqual([]);
+  });
+
+  it('5-8: the pig asks which path', async () => {
+    await openMap({ steps: 1, shown: 1, mode: '5-8', activities: THREE });
+    await fork();
+    await waitFor(() => expect(played()).toEqual(['/voice/es/map_choose.wav']));
+  });
+
+  it('5-8: near a chest, the pig says that instead', async () => {
+    await openMap({ steps: 3, shown: 3, mode: '5-8', activities: THREE });
+    await fork();
+    await waitFor(() => expect(played()).toEqual(['/voice/es/map_chest_near.wav']));
+  });
+
+  it('5-8: back from sending, the pig lets "sent" finish', async () => {
+    await openMap({ steps: 1, shown: 1, mode: '5-8', activities: THREE, state: { justSent: true } });
+    await fork();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('5-8: back from sending, a party is still announced', async () => {
+    await openMap({ steps: 12, mode: '5-8', state: { justSent: true } });
+    await waitFor(() => expect(played()).toEqual(['/voice/es/map_first.wav']));
+  });
+
+  it('12-16: the same paths, no pig', async () => {
+    await openMap({ steps: 2, shown: 2, mode: '12-16', activities: THREE });
+    expect(await links()).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /cerdito/i })).toBeNull();
+    expect(play).not.toHaveBeenCalled();
+  });
+});
+
+describe('Ver más', () => {
+  const openMore = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    return screen.getByRole('dialog', { name: 'Ver más' });
+  };
+
+  it('lists every activity Inicio offers, and something else, all leading back here', async () => {
+    await openMap({
+      steps: 2, shown: 2, invoices: [{ status: 'approved', activityId: 'once' }],
+      activities: {
+        ...THREE, idea: { titleEs: 'Inventa algo', category: 'ideas' },
+        once: { titleEs: 'Solo una vez', category: 'learn', repeatable: false },
+      },
+    });
+    const all = within(await openMore()).getAllByRole('link');
+    expect(all.map((a) => a.getAttribute('href'))).toEqual([
+      '/kid/new?activity=read&from=map', '/kid/new?activity=brave&from=map', '/kid/new?activity=idea&from=map',
+      '/kid/new?activity=cook&from=map', '/kid/new?from=map',
+    ]);
+    expect(all[0]).toHaveAttribute('data-speak', 'Lee un libro. Con un adulto');
+    expect(all[4]).toHaveTextContent('Hice otra cosa');
+    expect(screen.queryByText('Solo una vez')).toBeNull();
+  });
+
+  it('closes with its button and with Escape, back on the button that opened it', async () => {
+    await openMap({ steps: 2, shown: 2, activities: THREE });
+    await userEvent.click(within(await openMore()).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ver más' })).toHaveFocus();
+    await openMore();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('is not offered when something else is the only path', async () => {
+    await openMap({ steps: 2, shown: 2 });
+    await screen.findByText('Hice otra cosa');
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
   });
 });

@@ -170,6 +170,11 @@
     "noEvidence": "Sin foto ni voz.",
     "photoN": "Foto {{n}}",
     "reply": "Tu respuesta",
+    "share": {
+      "button": "Compartir por WhatsApp",
+      "message": "🐷 {{name}} envió una factura: {{title}} · {{amount}}",
+      "ask": "¿La revisas tú?"
+    },
     "events": {
       "sent": "{{name}} la envió",
       "returned": "La devolviste con un comentario",
@@ -264,7 +269,16 @@
     "chest": "¡Abriste otro cofre!",
     "chestLevel": "¡Subiste de nivel!",
     "wear": "Ponérmelo",
-    "close": "Seguir"
+    "close": "Seguir",
+    "choose": "Elige tu camino",
+    "finish": "Termina: {{title}}",
+    "unfinished": {
+      "draft": "Falta enviarla",
+      "returned": "Te la devolvieron",
+      "countered": "Te ofrecen otro precio"
+    },
+    "other": "Hice otra cosa",
+    "more": "Ver más"
   },
   "kidNav": {
     "home": "Inicio",
