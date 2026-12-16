@@ -511,5 +511,13 @@
     "noText": "{{minutes}} min, no text",
     "unverified": "This text is sent by your child's phone: something may be missing or not exact. Use it as a guide, not as proof.",
     "minutes": "{{count}} min"
+  },
+  "ideas": {
+    "errors": {
+      "pendingLimit": "You already have 3 ideas waiting for mom or dad",
+      "dailyLimit": "You asked for lots of ideas today, you can ask for more tomorrow",
+      "alreadyRequested": "You already asked for this idea",
+      "alreadyDecided": "Another grown-up already decided on this idea"
+    }
   }
 }
