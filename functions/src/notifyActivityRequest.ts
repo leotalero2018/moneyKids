@@ -16,7 +16,8 @@ export async function notifyActivityRequestCore(
   const request = (await db.doc(`${base}/activityRequests/${requestId}`).get()).data();
   if (!request || request.status !== 'pending') return; // decided or gone before we ran
   const created = request.createdAt?.toDate?.() as Date | undefined;
-  if (created && now().getTime() - created.getTime() > GIVE_UP_MS) {
+  // the server always writes createdAt; without one the age is unknown, so give up
+  if (!created || now().getTime() - created.getTime() > GIVE_UP_MS) {
     console.warn('gave up notifying', { requestId });
     return;
   }

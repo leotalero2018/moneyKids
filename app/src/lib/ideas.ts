@@ -67,7 +67,8 @@ export async function turnIdeasBackOn(
 
 export type IdeaErrorKey =
   | 'ideas.errors.pendingLimit' | 'ideas.errors.dailyLimit'
-  | 'ideas.errors.alreadyRequested' | 'ideas.errors.alreadyDecided' | 'common.error';
+  | 'ideas.errors.alreadyRequested' | 'ideas.errors.alreadyPending' | 'ideas.errors.alreadyDecided'
+  | 'common.error';
 
 /** Maps the requestActivity / decideActivityRequest failures to a kid-friendly message. */
 export function ideaErrorKey(err: unknown): IdeaErrorKey {
@@ -75,6 +76,8 @@ export function ideaErrorKey(err: unknown): IdeaErrorKey {
   // the client SDK prefixes server codes with "functions/"
   const code = typeof e?.code === 'string' ? e.code.replace(/^functions\//, '') : '';
   const message = typeof e?.message === 'string' ? e.message : '';
+  // the same idea already waiting for a parent (a sibling's, or another search's)
+  if (code === 'already-exists' && message === 'already-pending') return 'ideas.errors.alreadyPending';
   if (code === 'already-exists') return 'ideas.errors.alreadyRequested';
   if (code === 'resource-exhausted' && message === 'pending-limit') return 'ideas.errors.pendingLimit';
   if (code === 'resource-exhausted' && message === 'daily-limit') return 'ideas.errors.dailyLimit';

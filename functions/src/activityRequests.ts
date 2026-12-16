@@ -1,7 +1,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import {
-  IDEAS_DAILY_REQUESTS, IDEAS_MAX_PENDING, bogotaDay, validateId, validateIdea,
+  IDEAS_DAILY_REQUESTS, IDEAS_MAX_PENDING, bogotaDay, normalizeTitle, validateId, validateIdea,
   type ActivityIconId, type ActivityIdea, type Pillar,
 } from '@money-kids/shared';
 import { assertKidCaller, assertParentCaller, checked, type CallerAuth } from './auth.js';
@@ -56,15 +56,22 @@ export async function requestActivityCore(
   const at = now();
   const requestRef = fam.collection('activityRequests').doc(requestId);
   const usageRef = fam.collection('ideaUsage').doc(`${kidId}_${bogotaDay(at)}`);
-  const pendingQuery = fam.collection('activityRequests')
-    .where('kidId', '==', kidId).where('status', '==', 'pending');
+  // every pending request of the family: the kid's own count, and the same
+  // idea already waiting from a sibling (or another search) is not asked twice
+  const pendingQuery = fam.collection('activityRequests').where('status', '==', 'pending');
+  const titles = new Set([normalizeTitle(idea.titleEs), normalizeTitle(idea.titleEn)]);
 
   await db.runTransaction(async (tx) => {
     const [existing, pending, usage] = await Promise.all([
       tx.get(requestRef), tx.get(pendingQuery), tx.get(usageRef),
     ]);
     if (existing.exists) throw new HttpsError('already-exists', 'idea already requested');
-    if (pending.size >= IDEAS_MAX_PENDING) throw new HttpsError('resource-exhausted', 'pending-limit');
+    const waiting = pending.docs.map((doc) => doc.data());
+    if (waiting.some((r) => titles.has(normalizeTitle(String(r.idea?.titleEs ?? '')))
+        || titles.has(normalizeTitle(String(r.idea?.titleEn ?? ''))))) {
+      throw new HttpsError('already-exists', 'already-pending');
+    }
+    if (waiting.filter((r) => r.kidId === kidId).length >= IDEAS_MAX_PENDING) throw new HttpsError('resource-exhausted', 'pending-limit');
     const counted = usage.get('requests');
     const requests = typeof counted === 'number' ? counted : 0;
     if (requests >= IDEAS_DAILY_REQUESTS) throw new HttpsError('resource-exhausted', 'daily-limit');

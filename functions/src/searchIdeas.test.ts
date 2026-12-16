@@ -347,6 +347,13 @@ describe('searchIdeasCore: the ideas', () => {
     expect(JSON.stringify(input).toLowerCase()).not.toContain('carolina');
   });
 
+  it('a one-letter name (an email like a@x.com) does not erase that letter from the topic', async () => {
+    await db.doc('families/fam1/members/p3').set({ role: 'parent', displayName: 'a@example.com' });
+    const deps = makeDeps();
+    await searchIdeasCore(db, kidAuth, { ...req, topic: 'jugar a la pelota' }, deps);
+    expect((deps.generate.mock.calls[0]![0] as IdeasPromptInput).topic).toBe('jugar a la pelota');
+  });
+
   it('uses English replacements for an English family', async () => {
     await seed({ family: { language: 'en' } });
     const deps = makeDeps();
@@ -359,7 +366,10 @@ describe('searchIdeasCore: the ideas', () => {
   it('writes the search doc with exactly what it returned', async () => {
     const out = await searchIdeasCore(db, kidAuth, { ...req, category: 'learn', topic: '  dinosaurios  ' }, makeDeps());
     const s = await db.doc(`families/fam1/ideaSearches/${out.searchId}`).get();
-    expect(Object.keys(s.data()!).sort()).toEqual(['category', 'createdAt', 'ideas', 'kidId', 'source', 'topic']);
+    expect(Object.keys(s.data()!).sort())
+      .toEqual(['category', 'createdAt', 'expiresAt', 'ideas', 'kidId', 'source', 'topic']);
+    // deleted by the TTL policy 30 days later, with the kid's topic
+    expect(s.get('expiresAt').toMillis()).toBe(NOW.getTime() + 30 * 24 * 60 * 60_000);
     expect(s.get('ideas')).toEqual(out.ideas);
     expect(s.get('kidId')).toBe('k1');
     expect(s.get('topic')).toBe('dinosaurios');

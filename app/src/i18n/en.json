@@ -517,6 +517,7 @@
       "pendingLimit": "You already have 3 ideas waiting for mom or dad",
       "dailyLimit": "You asked for lots of ideas today, you can ask for more tomorrow",
       "alreadyRequested": "You already asked for this idea",
+      "alreadyPending": "This idea is already waiting for mom or dad",
       "alreadyDecided": "Another grown-up already decided on this idea"
     },
     "kid": {

@@ -100,6 +100,7 @@ describe('ideaErrorKey', () => {
     expect(ideaErrorKey(err('resource-exhausted', 'pending-limit'))).toBe('ideas.errors.pendingLimit');
     expect(ideaErrorKey(err('resource-exhausted', 'daily-limit'))).toBe('ideas.errors.dailyLimit');
     expect(ideaErrorKey(err('already-exists', 'idea already requested'))).toBe('ideas.errors.alreadyRequested');
+    expect(ideaErrorKey(err('already-exists', 'already-pending'))).toBe('ideas.errors.alreadyPending');
     expect(ideaErrorKey(err('failed-precondition', 'already-decided'))).toBe('ideas.errors.alreadyDecided');
   });
 

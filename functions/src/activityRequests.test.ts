@@ -12,8 +12,8 @@ const parent2Auth = { uid: 'p2', token: {} } as never;
 const NOW = new Date('2026-12-15T15:00:00Z');
 const now = () => NOW;
 
-const idea = (n: number) => ({
-  titleEs: `Idea número ${n}`, titleEn: `Idea number ${n}`,
+const idea = (n: number, tag = '') => ({
+  titleEs: `Idea número ${n}${tag}`, titleEn: `Idea number ${n}${tag}`,
   descriptionEs: `Algo bonito ${n}.`, descriptionEn: `Something nice ${n}.`,
   category: 'learn', icon: 'book', suggestedPrice: 5000,
 });
@@ -24,10 +24,10 @@ beforeAll(() => {
   db = getFirestore();
 });
 
-async function search(id: string, kidId = 'k1', count = 5) {
+async function search(id: string, kidId = 'k1', count = 5, tag = '') {
   await db.doc(`families/fam1/ideaSearches/${id}`).set({
     kidId, topic: 't', category: null, source: 'ai',
-    ideas: Array.from({ length: count }, (_, i) => idea(i)), createdAt: Timestamp.fromDate(NOW),
+    ideas: Array.from({ length: count }, (_, i) => idea(i, tag)), createdAt: Timestamp.fromDate(NOW),
   });
 }
 
@@ -40,7 +40,9 @@ beforeEach(async () => {
   await db.doc('families/fam1/kids/k2').set({ name: 'Tom' });
   await search('s1');
   await search('s2');
-  await search('sk2', 'k2');
+  await search('sk2', 'k2', 5, ' B');
+  // a sibling's search that holds the same ideas as k1's s1
+  await search('sk2same', 'k2');
 });
 
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => `${e.code}:${e.message}`);
@@ -109,6 +111,20 @@ describe('requestActivityCore', () => {
     expect(await code(request('s1', 3))).toBe('resource-exhausted:pending-limit');
     // another kid's pending requests are not counted
     expect(await code(request('sk2', 0, kid2Auth))).toBe('ok');
+  });
+
+  it('refuses an idea already waiting from a sibling, in either language', async () => {
+    await request('s1', 0);
+    expect(await code(request('sk2same', 0, kid2Auth))).toBe('already-exists:already-pending');
+    expect((await db.doc('families/fam1/activityRequests/sk2same_0').get()).exists).toBe(false);
+    // once decided, it may be asked for again
+    await decide('s1_0', 'decline');
+    expect(await code(request('sk2same', 0, kid2Auth))).toBe('ok');
+  });
+
+  it('refuses the same idea from another of the kid\'s own searches while it waits', async () => {
+    await request('s1', 1);
+    expect(await code(request('s2', 1))).toBe('already-exists:already-pending');
   });
 
   it('lets only 3 of 4 concurrent requests through', async () => {

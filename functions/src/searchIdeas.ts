@@ -47,7 +47,7 @@ function nameVariants(names: unknown[]): string[] {
   for (const raw of names) {
     if (typeof raw !== 'string') continue;
     const full = raw.trim().replace(/\s+/g, ' ');
-    if (!full) continue;
+    if (full.length < 2) continue; // "a@x.com" or an initial would erase every "a"
     out.add(full);
     for (const w of full.split(' ')) {
       if (w.length >= 2 && !PARTICLES.has(w.toLowerCase())) out.add(w);
@@ -63,6 +63,9 @@ function parentName(raw: unknown): unknown {
   if (!email) return raw;
   return email[1]!.replace(/[._+\-\d]+/g, ' ').trim();
 }
+
+/** How long a search (with the kid's topic) is kept; requests copy what they need. */
+export const SEARCH_KEEP_MS = 30 * 24 * 60 * 60_000;
 
 type FallbackStage = 'generate' | 'moderate-topic' | 'moderate-ideas';
 
@@ -185,7 +188,11 @@ export async function searchIdeasCore(
   const finish = async (
     source: 'ai' | 'catalog', ideas: ActivityIdea[], reason?: IdeasReason,
   ): Promise<SearchIdeasResult> => {
-    await searchRef.create({ kidId, topic, category, source, ideas, createdAt: Timestamp.fromDate(now) });
+    await searchRef.create({
+      kidId, topic, category, source, ideas, createdAt: Timestamp.fromDate(now),
+      // a kid's topic is not kept: a Firestore TTL policy deletes the search after this
+      expiresAt: Timestamp.fromMillis(now.getTime() + SEARCH_KEEP_MS),
+    });
     return reason ? { searchId: searchRef.id, source, ideas, reason } : { searchId: searchRef.id, source, ideas };
   };
 
