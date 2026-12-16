@@ -43,7 +43,13 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
   const [asking, setAsking] = useState<number | null>(null);
   // asked on this screen, before the request list's snapshot catches up
   const [asked, setAsked] = useState<Set<string>>(new Set());
+  // ideas the server says were already asked for or decided: no button
+  const [taken, setTaken] = useState<Set<string>>(new Set());
+  // a refused request's reason, shown in the card that was tapped
+  const [cardError, setCardError] = useState<{ id: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // a new search while a request is on its way would swap the card it belongs to
+  const busy = searching || asking !== null;
 
   const requests = useCollection<ActivityRequestDoc>(requestsQuery.forKid(fb.db, familyId, kidId));
   const statusOf = new Map<string, Status>(requests.docs.map((r) => [r.id, r.status]));
@@ -53,9 +59,10 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
   const emoji = (idea: ActivityIdea) => ICON_EMOJI[idea.icon] ?? ICON_EMOJI[PILLAR_ICON[idea.category]];
 
   async function search(pillar: Pillar | null) {
-    if (searching) return;
+    if (busy) return;
     setCategory(pillar);
     setError(null);
+    setCardError(null);
     setSearching(true);
     const trimmed = topic.trim();
     try {
@@ -64,22 +71,26 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
       }));
       setResult({ searchId: data.searchId, ideas: data.ideas, reason: data.reason });
     } catch (err) {
-      console.warn('searchIdeas failed:', err);
-      setError(t('common.error'));
+      setError(t(ideaErrorKey(err)));
     } finally {
       setSearching(false);
     }
   }
 
   async function ask(searchId: string, index: number) {
-    if (asking !== null) return;
-    setError(null);
+    if (asking !== null || searching) return;
+    const id = `${searchId}_${index}`;
+    setCardError(null);
     setAsking(index);
     try {
       const { data } = await trackAction(callables(fb).requestActivity({ familyId, searchId, index }));
       setAsked((prev) => new Set(prev).add(data.requestId));
     } catch (err) {
-      setError(t(ideaErrorKey(err)));
+      const key = ideaErrorKey(err);
+      if (key === 'ideas.errors.alreadyRequested' || key === 'ideas.errors.alreadyDecided') {
+        setTaken((prev) => new Set(prev).add(id));
+      }
+      setCardError({ id, message: t(key) });
     } finally {
       setAsking(null);
     }
@@ -91,10 +102,14 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
       : <p className={s === 'pending' ? styles.pending : styles.declined}>{t(`ideas.kid.${s}`)}</p>
   );
 
-  const note = result?.reason === 'limit' ? t('ideas.kid.limit')
-    : result?.reason === 'topic' ? t('ideas.kid.topic')
-      : result?.reason === 'off' || result?.reason === 'unavailable' ? t('ideas.kid.starter')
-        : null;
+  // with no cards the starter note would point at nothing: say why instead
+  const noteFor = (r: Result): string | null => {
+    if (r.reason === 'topic') return t('ideas.kid.topic');
+    if (r.reason === 'limit') return t('ideas.kid.limit');
+    if (r.ideas.length === 0) return t(r.reason === 'unavailable' ? 'ideas.kid.unavailable' : 'ideas.kid.empty');
+    return r.reason === 'off' || r.reason === 'unavailable' ? t('ideas.kid.starter') : null;
+  };
+  const note = result ? noteFor(result) : null;
 
   return (
     <div className={styles.screen}>
@@ -105,7 +120,7 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
       <div className={styles.pillarTiles}>
         {PILLARS.map((pillar) => (
           <button
-            key={pillar} type="button" disabled={searching}
+            key={pillar} type="button" disabled={busy}
             className={`${styles.pillarTile} ${styles[`pillar_${pillar}`]}`}
             onClick={() => { void search(pillar); }}
           >
@@ -128,7 +143,7 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
             onChange={(e) => setTopic(e.target.value)}
           />
         </label>
-        <Button type="submit" disabled={searching}>{t('ideas.kid.search')}</Button>
+        <Button type="submit" disabled={busy}>{t('ideas.kid.search')}</Button>
       </form>
 
       {error && <ErrorBanner message={error} />}
@@ -136,9 +151,6 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
       {result && (
         <section className={styles.results}>
           {note && <p role="status" className={styles.note}>{note}</p>}
-          {result.ideas.length === 0 && result.reason !== 'topic' && (
-            <p role="status" className={styles.note}>{t('ideas.kid.empty')}</p>
-          )}
           <ul className={styles.cards}>
             {result.ideas.map((idea, index) => {
               const id = `${result.searchId}_${index}`;
@@ -150,7 +162,7 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
                     <h3 className={styles.title}>{title(idea)}</h3>
                     <p className={styles.description}>{description(idea)}</p>
                     <p className={styles.price}>~<Money amount={idea.suggestedPrice} /></p>
-                    {s ? statusLine(s) : (
+                    {s ? statusLine(s) : taken.has(id) ? null : (
                       <Button
                         disabled={asking !== null}
                         data-speak={`${spokenActivity(title(idea), description(idea))} ${t('ideas.kid.request')}`}
@@ -159,20 +171,22 @@ function Ideas({ familyId, kidId }: { familyId: string; kidId: string }) {
                         {t('ideas.kid.request')}
                       </Button>
                     )}
+                    {cardError?.id === id && <ErrorBanner message={cardError.message} />}
                   </div>
                 </li>
               );
             })}
           </ul>
-          <Button variant="secondary" disabled={searching} onClick={() => { void search(category); }}>
+          <Button variant="secondary" disabled={busy} onClick={() => { void search(category); }}>
             {t('ideas.kid.more')}
           </Button>
         </section>
       )}
 
-      {requests.docs.length > 0 && (
+      {(requests.docs.length > 0 || requests.error) && (
         <section aria-labelledby="my-requests" className={styles.mine}>
           <h2 id="my-requests">{t('ideas.kid.myRequests')}</h2>
+          {requests.error && <ErrorBanner />}
           <ul className={styles.cards}>
             {requests.docs.map((r) => (
               <li key={r.id} className={styles.card}>

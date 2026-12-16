@@ -531,14 +531,15 @@
       "approved": "✅ They said yes! Find it on Home",
       "declined": "Not this time",
       "starter": "Here are some ideas to get started",
-      "limit": "You looked for lots of ideas today",
+      "limit": "You looked for lots of ideas today. You can look for more tomorrow.",
       "topic": "Let's try another idea",
+      "unavailable": "Ideas aren't available right now. Try again later.",
       "empty": "You already have all these ideas. Try another kind or topic!",
       "myRequests": "My requests"
     },
     "parent": {
       "switch": "AI ideas",
-      "consent": "Your kid can ask an artificial intelligence (OpenAI) for new activity ideas. We send OpenAI only the topic they type or say, their age group, the language, and the titles, descriptions and prices of your family's activities; never names. No idea becomes an activity until you approve it and set its price. You can turn it off anytime.",
+      "consent": "Your kid can ask an artificial intelligence (OpenAI) for new activity ideas. We send OpenAI only the topic they type or say, their age group, the language, and the titles, descriptions and prices of your family's activities; we remove your family's names. No idea becomes an activity until you approve it and set its price. You can turn it off anytime.",
       "activate": "Turn on",
       "cancel": "Cancel",
       "title": "Ideas they asked for",

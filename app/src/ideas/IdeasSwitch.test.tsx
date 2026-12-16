@@ -58,7 +58,7 @@ describe('IdeasSwitch', () => {
     await userEvent.click(await screen.findByRole('switch', { name: 'Ideas con IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ideas con IA' });
     expect(dialog).toHaveTextContent(/OpenAI/);
-    expect(dialog).toHaveTextContent(/nunca nombres/i);
+    expect(dialog).toHaveTextContent(/quitamos los nombres de tu familia/i);
     expect(dialog).toContainElement(document.activeElement as HTMLElement);
     // asking is not agreeing: nothing is written while the dialog is open
     expect((await kidDoc()).get('ideasEnabled')).toBeUndefined();

@@ -531,14 +531,15 @@
       "approved": "✅ ¡Dijeron que sí! Búscala en Inicio",
       "declined": "No esta vez",
       "starter": "Estas son ideas para empezar",
-      "limit": "Ya buscaste muchas ideas hoy",
+      "limit": "Ya buscaste muchas ideas hoy. Mañana puedes buscar más.",
       "topic": "Probemos con otra idea",
+      "unavailable": "Las ideas no están disponibles ahora. Intenta más tarde.",
       "empty": "Ya tienes todas estas ideas. ¡Prueba con otro tipo o tema!",
       "myRequests": "Mis pedidos"
     },
     "parent": {
       "switch": "Ideas con IA",
-      "consent": "Tu hijo puede pedirle ideas de actividades nuevas a una inteligencia artificial (OpenAI). A OpenAI le enviamos solo el tema que escribe o dice, su grupo de edad, el idioma y los títulos, descripciones y precios de las actividades de tu familia; nunca nombres. Ninguna idea se vuelve actividad sin que tú la apruebes y le pongas el precio. Puedes apagarlo cuando quieras.",
+      "consent": "Tu hijo puede pedirle ideas de actividades nuevas a una inteligencia artificial (OpenAI). A OpenAI le enviamos solo el tema que escribe o dice, su grupo de edad, el idioma y los títulos, descripciones y precios de las actividades de tu familia; quitamos los nombres de tu familia. Ninguna idea se vuelve actividad sin que tú la apruebes y le pongas el precio. Puedes apagarlo cuando quieras.",
       "activate": "Activar",
       "cancel": "Cancelar",
       "title": "Ideas que pidieron",
