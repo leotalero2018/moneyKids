@@ -62,13 +62,18 @@ function roundingStepMajor(major: number, currency: string): number {
   return major >= 10000 ? 1000 : 500;
 }
 
-/** Clamps to the family's range, then rounds to its usual step. Minor in, minor out. */
+/**
+ * Clamps to the family's range, then rounds to its usual step. Minor in, minor out.
+ * Rounding never lands above the family max: it steps down one step instead,
+ * but never below one step (a max smaller than the step keeps the step).
+ */
 export function clampAndRoundPrice(priceMinor: number, ctx: PriceContext, currency: string): number {
   const unit = 10 ** minorDigits(currency);
   const clamped = Math.min(Math.max(priceMinor, ctx.min), ctx.max);
   const major = clamped / unit;
   const step = roundingStepMajor(major, currency);
-  const rounded = Math.max(step, Math.round(major / step) * step);
+  let rounded = Math.max(step, Math.round(major / step) * step);
+  if (Math.round(rounded * unit) > ctx.max && rounded - step >= step) rounded -= step;
   return Math.round(rounded * unit);
 }
 

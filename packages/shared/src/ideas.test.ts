@@ -66,6 +66,16 @@ describe('clampAndRoundPrice', () => {
     const usd = priceContext([], 'USD');
     expect(clampAndRoundPrice(460, usd, 'USD')).toBe(500);
   });
+  it('never rounds above the family max: steps down one rounding step', () => {
+    const tight = { ...ctx, max: 12700 };
+    expect(clampAndRoundPrice(12600, tight, 'COP')).toBe(12000);
+    expect(clampAndRoundPrice(99999, { ...ctx, max: 9800 }, 'COP')).toBe(9500);
+    const usd = { ...priceContext([], 'USD'), max: 450 };
+    expect(clampAndRoundPrice(460, usd, 'USD')).toBe(400);
+  });
+  it('keeps at least one rounding step even when the max is below it', () => {
+    expect(clampAndRoundPrice(300, { ...ctx, min: 100, max: 300 }, 'COP')).toBe(500);
+  });
   it('always returns a positive integer', () => {
     const p = clampAndRoundPrice(1, priceContext([{ category: 'help', suggestedPrice: 1 }], 'COP'), 'COP');
     expect(Number.isInteger(p) && p > 0).toBe(true);

@@ -14,6 +14,8 @@ import { createParentInviteCore, acceptParentInviteCore } from './parentInvites.
 import { startHelperSessionCore } from './helperSession.js';
 import { flagFromTurnCore } from './helperFlag.js';
 import { mintClientSecret } from './openaiRealtime.js';
+import { searchIdeasCore, emulatorIdeasDeps } from './searchIdeas.js';
+import { generateIdeas, moderate } from './openaiIdeas.js';
 import { notifyInvoiceSentCore, type SendPush } from './notifyInvoiceSent.js';
 import { fcmSender } from './pushSender.js';
 
@@ -59,6 +61,17 @@ export const startHelperSession = onCall({ secrets: [openaiKey] }, async (req) =
       return mintClientSecret(openaiKey.value(), session, ttlSeconds);
     },
   }));
+
+export const searchIdeas = onCall({ secrets: [openaiKey] }, async (req) =>
+  searchIdeasCore(getFirestore(), req.auth, req.data,
+    // the app and e2e suites run against the emulator and must never reach OpenAI
+    process.env.FUNCTIONS_EMULATOR === 'true'
+      ? emulatorIdeasDeps()
+      : {
+        now: () => new Date(),
+        generate: (input) => generateIdeas(openaiKey.value(), input),
+        moderate: (texts) => moderate(openaiKey.value(), texts),
+      }));
 
 export const onHelperTurn = onDocumentCreated(
   'families/{familyId}/helperSessions/{sessionId}/turns/{turnId}',
