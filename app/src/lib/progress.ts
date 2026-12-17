@@ -21,12 +21,22 @@ export interface ProgressInvoice {
 
 export interface LedgerRow {
   id: string;
-  type: 'credit' | 'savings-credit' | 'payout' | string;
+  type: 'credit' | 'savings-credit' | 'payout' | 'punishment' | 'punishment-undo' | string;
   balance: 'spendable' | 'savings' | string;
   amount: number;
   at: Date;
   invoiceId?: string;
   note?: string;
+  /** why, on a punishment */
+  reason?: string;
+  /** on a punishment-undo: the id of the punishment it returned */
+  undoes?: string;
+  createdBy?: string;
+}
+
+/** Movements that lower a balance; every other type raises it. Amounts are always positive. */
+export function isMoneyOut(type: string): boolean {
+  return type === 'payout' || type === 'punishment';
 }
 
 /** Monday 00:00 of the date's week, in the device's time zone. */
@@ -82,7 +92,7 @@ export function weeklyCounts(
 /**
  * Newest-first ledger rows with the balance of the pile each one touched,
  * right after it. Walks back from today's balances: amounts are positive,
- * credits added and payouts took away.
+ * credits added, payouts and punishments took away.
  */
 export function withRunningBalance(
   entries: LedgerRow[], spendable: number, savings: number,
@@ -91,7 +101,7 @@ export function withRunningBalance(
   return entries.map((e) => {
     const pile = e.balance === 'savings' ? 'savings' : 'spendable';
     const after = now[pile]!;
-    now[pile] = after - (e.type === 'payout' ? -e.amount : e.amount);
+    now[pile] = after - (isMoneyOut(e.type) ? -e.amount : e.amount);
     return { ...e, after };
   });
 }

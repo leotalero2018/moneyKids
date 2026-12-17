@@ -1,5 +1,5 @@
 import { httpsCallable, type HttpsCallable } from 'firebase/functions';
-import type { ActivityIconId, ActivityIdea, DeductionRule, Pillar } from '@money-kids/shared';
+import type { ActivityIconId, ActivityIdea, DeductionRule, Pillar, PunishReason } from '@money-kids/shared';
 import type { FirebaseBundle } from '../firebase.js';
 
 /**
@@ -25,6 +25,11 @@ export interface Callables {
     familyId: string; kidId: string; balance: 'spendable' | 'savings';
     amount: number; note: string; requestId: string;
   }, void>;
+  punishKid: HttpsCallable<{
+    familyId: string; kidId: string; amount: number;
+    reason: PunishReason; note: string; requestId: string;
+  }, void>;
+  undoPunishment: HttpsCallable<{ familyId: string; punishmentId: string }, void>;
   setDeductionRules: HttpsCallable<{ familyId: string; rules: DeductionRule[] }, void>;
   createParentInvite: HttpsCallable<{ familyId: string }, { code: string }>;
   acceptParentInvite: HttpsCallable<{ code: string }, { familyId: string }>;
@@ -67,6 +72,8 @@ export function callables(fb: FirebaseBundle): Callables {
     approveInvoice: httpsCallable(fb.fns, 'approveInvoice'),
     acceptCounterOffer: httpsCallable(fb.fns, 'acceptCounterOffer'),
     recordPayout: httpsCallable(fb.fns, 'recordPayout'),
+    punishKid: httpsCallable(fb.fns, 'punishKid'),
+    undoPunishment: httpsCallable(fb.fns, 'undoPunishment'),
     setDeductionRules: httpsCallable(fb.fns, 'setDeductionRules'),
     createParentInvite: httpsCallable(fb.fns, 'createParentInvite'),
     acceptParentInvite: httpsCallable(fb.fns, 'acceptParentInvite'),

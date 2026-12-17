@@ -195,9 +195,38 @@
     "types": {
       "credit": "Approved invoice",
       "savings-credit": "To savings",
-      "payout": "Payout"
+      "payout": "Payout",
+      "punishment": "Punishment",
+      "punishment-undo": "Punishment returned"
     },
     "insufficient": "The balance isn’t enough for this payout."
+  },
+  "punish": {
+    "title": "Take money away",
+    "heading": "Take money from {{name}}",
+    "what": "What happened?",
+    "reasons": {
+      "hit": "Hit someone",
+      "shout": "Shouted",
+      "mess": "Didn’t tidy up",
+      "ignored": "Didn’t listen",
+      "lie": "Told lies",
+      "other": "Other"
+    },
+    "amount": "How much?",
+    "note": "Note for {{name}} (optional)",
+    "noteOther": "Tell them what happened",
+    "submit": "Take money away",
+    "ask": "Take {{amount}} from {{name}}? They will go from {{before}} to {{after}}.",
+    "yes": "Yes, take it",
+    "needReason": "Choose what happened.",
+    "needNote": "Write what happened.",
+    "tooMuch": "Not enough: {{name}} has {{amount}} to spend.",
+    "nothing": "{{name}} has no money to spend.",
+    "undo": "Give back",
+    "undoAsk": "Give {{amount}} back to {{name}}?",
+    "undoYes": "Yes, give it back",
+    "returned": "Given back"
   },
   "deductions": {
     "title": "Deductions",

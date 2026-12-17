@@ -195,9 +195,38 @@
     "types": {
       "credit": "Factura aprobada",
       "savings-credit": "A ahorro",
-      "payout": "Pago"
+      "payout": "Pago",
+      "punishment": "Castigo",
+      "punishment-undo": "Castigo devuelto"
     },
     "insufficient": "No alcanza el saldo para este pago."
+  },
+  "punish": {
+    "title": "Quitar dinero",
+    "heading": "Quitar dinero a {{name}}",
+    "what": "¿Qué pasó?",
+    "reasons": {
+      "hit": "Pegó",
+      "shout": "Gritó",
+      "mess": "No recogió",
+      "ignored": "No hizo caso",
+      "lie": "Dijo mentiras",
+      "other": "Otro"
+    },
+    "amount": "¿Cuánto?",
+    "note": "Nota para {{name}} (opcional)",
+    "noteOther": "Cuéntale qué pasó",
+    "submit": "Quitar dinero",
+    "ask": "¿Quitar {{amount}} a {{name}}? Pasará de {{before}} a {{after}}.",
+    "yes": "Sí, quitar",
+    "needReason": "Elige qué pasó.",
+    "needNote": "Escribe qué pasó.",
+    "tooMuch": "No alcanza: {{name}} tiene {{amount}} para gastar.",
+    "nothing": "{{name}} no tiene dinero para gastar.",
+    "undo": "Devolver",
+    "undoAsk": "¿Devolver {{amount}} a {{name}}?",
+    "undoYes": "Sí, devolver",
+    "returned": "Devuelto"
   },
   "deductions": {
     "title": "Deducciones",

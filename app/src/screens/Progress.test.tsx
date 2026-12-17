@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { doc, writeBatch } from 'firebase/firestore';
+import { doc, getDocFromServer, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { initI18n } from '../i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestParent } from '../test/emulator.js';
@@ -107,6 +107,51 @@ describe('Progress', () => {
     await waitFor(() => expect(screen.getByTestId('pillar-ideas')).toHaveTextContent('1'));
     await userEvent.click(screen.getByRole('button', { name: /mia talero/i }));
     await waitFor(() => expect(screen.getByTestId('pillar-ideas')).toHaveTextContent('0'));
+  });
+});
+
+describe('punishments in the wallet', () => {
+  async function punished() {
+    await seedDoc(`families/${familyId}/ledger/credit_a`, {
+      kidId: 'k1', type: 'credit', balance: 'spendable', amount: 8000, invoiceId: 'a', at: at(0, 10),
+    });
+    await seedDoc(`families/${familyId}/ledger/punishment_req-0001`, {
+      kidId: 'k1', type: 'punishment', balance: 'spendable', amount: 2000, reason: 'hit',
+      note: 'Pídele perdón', createdBy: auth.currentUser!.uid, at: at(0, 20),
+    });
+  }
+  const spendable = async () => (await getDocFromServer(doc(db, `families/${familyId}/kids/k1`))).get('spendableBalance');
+
+  it('says what it was, why and who did it, and leaves the week\'s earnings alone', async () => {
+    await punished();
+    renderProgress();
+    const row = await screen.findByTestId('entry-punishment_req-0001');
+    expect(row).toHaveTextContent('Castigo: pegó — Pídele perdón');
+    expect(row).toHaveTextContent(/−\s*\$\s*2[.,]000/);
+    await waitFor(() => expect(row).toHaveTextContent('Leo'));
+    expect(within(row).getByTestId('after')).toHaveTextContent(/6[.,]000/);
+    expect(within(screen.getByTestId('entry-credit_a')).getByTestId('after')).toHaveTextContent(/8[.,]000/);
+    expect(within(screen.getByTestId('entry-credit_a')).queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('stat-earned')).not.toHaveTextContent(/2[.,]000/);
+  });
+
+  it('returns it after asking once, and then only says it was returned', async () => {
+    await punished();
+    renderProgress();
+    const row = await screen.findByTestId('entry-punishment_req-0001');
+    await userEvent.click(within(row).getByRole('button', { name: 'Devolver' }));
+    expect(row).toHaveTextContent(/¿Devolver \$\s*2[.,]000 a Mia Talero\?/);
+    await userEvent.click(within(row).getByRole('button', { name: 'Cancelar' }));
+    expect(await spendable()).toBe(6000);
+    await userEvent.click(within(row).getByRole('button', { name: 'Devolver' }));
+    await userEvent.click(within(row).getByRole('button', { name: 'Sí, devolver' }));
+    const back = await screen.findByTestId('entry-undo_punishment_req-0001', {}, { timeout: 5000 });
+    expect(back).toHaveTextContent('Castigo devuelto');
+    expect(back).toHaveTextContent(/\+\s*\$\s*2[.,]000/);
+    expect(await spendable()).toBe(8000);
+    const original = screen.getByTestId('entry-punishment_req-0001');
+    expect(original).toHaveTextContent('Devuelto');
+    expect(within(original).queryByRole('button')).toBeNull();
   });
 });
 

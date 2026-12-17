@@ -73,6 +73,15 @@ describe('withRunningBalance', () => {
       ['p', 2000], ['s', 1000], ['c', 4000],
     ]);
   });
+
+  it('a punishment is money out and its return is money in', () => {
+    const rows: LedgerRow[] = [
+      { id: 'u', type: 'punishment-undo', balance: 'spendable', amount: 2000, at: d('2026-12-16') },
+      { id: 'x', type: 'punishment', balance: 'spendable', amount: 2000, at: d('2026-12-15') },
+      { id: 'c', type: 'credit', balance: 'spendable', amount: 4000, at: d('2026-12-14') },
+    ];
+    expect(withRunningBalance(rows, 4000, 0).map((r) => r.after)).toEqual([4000, 2000, 4000]);
+  });
 });
 
 describe('reasonFor', () => {

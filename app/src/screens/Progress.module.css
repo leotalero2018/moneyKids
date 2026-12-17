@@ -43,6 +43,8 @@
 }
 .entryType { font-weight: 600; }
 .after { grid-column: 2 / 4; font-size: var(--f-small); color: var(--c-ink-soft); text-align: right; }
+.by { font-weight: 400; color: var(--c-ink-soft); }
+.undo { grid-column: 2 / 4; text-align: right; }
 .balances { margin: var(--s-3) 0 0; padding-top: var(--s-3); border-top: 1px solid var(--c-line); }
 /* the payout form: one field per line, as on the old Pagos screen */
 .screen label { display: block; margin-top: var(--s-3); font-size: var(--f-small); color: var(--c-ink-soft); }
