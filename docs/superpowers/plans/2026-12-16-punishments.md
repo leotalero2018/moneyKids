@@ -137,7 +137,7 @@ Copy: title `Quitar dinero`; heading `Quitar dinero a {{name}}`; `¿Qué pasó?`
   - **Review Focus 1:** `punishKid` mocked to call through and then reject with `unavailable`: confirm, see the error, cancel, submit the same again and confirm → one ledger entry, balance 5000
   - **Review Focus 2:** with the confirmation open, seed spendable 1000, confirm → `No alcanza`, balance 1000
 - [ ] **Step 2: Run** `npm run test:app`. Expected: FAIL, no such module.
-- [ ] **Step 3: Implement.** Reasons are a `radiogroup` of big buttons. The request id belongs to the payload `(amount, reason, note)`: the same payload keeps its id until a confirmed success, and a changed payload gets a new one.
+- [ ] **Step 3: Implement.** Reasons are a `radiogroup` of big buttons. One request id per kid is kept until we know what happened to it (at most 10 minutes), whatever is edited meanwhile. (Changed after review: an id per payload charged twice when the note was edited after a lost answer.) If the server says that request was already done, the form says so instead of showing a fresh success.
 - [ ] **Step 4: Run** `npm run test:app` and `npm run typecheck`. Expected: PASS, including the untouched `Payouts.test.tsx`.
 - [ ] **Step 5: Commit** `feat(app): parents can take money away, with a reason and a confirmation`
 

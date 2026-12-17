@@ -113,6 +113,8 @@ describe('PunishForm', () => {
     await submit(form);
     await confirm(form);
     await waitFor(() => expect(form.getByLabelText(/cuánto/i)).toHaveValue(''), { timeout: 5000 });
+    // it took nothing this time, so it must not look like a fresh success
+    expect(form.getByRole('alert')).toHaveTextContent(/El intento anterior sí se hizo/);
     expect(spy).toHaveBeenCalledTimes(2);
     expect(await spendable()).toBe(5000);
     expect(await entries()).toHaveLength(1);

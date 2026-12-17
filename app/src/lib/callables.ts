@@ -28,7 +28,7 @@ export interface Callables {
   punishKid: HttpsCallable<{
     familyId: string; kidId: string; amount: number;
     reason: PunishReason; note: string; requestId: string;
-  }, void>;
+  }, { taken: boolean }>;
   undoPunishment: HttpsCallable<{ familyId: string; punishmentId: string }, void>;
   setDeductionRules: HttpsCallable<{ familyId: string; rules: DeductionRule[] }, void>;
   createParentInvite: HttpsCallable<{ familyId: string }, { code: string }>;

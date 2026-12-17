@@ -5,7 +5,10 @@ import {
 } from '@money-kids/shared';
 import { checked, assertParentCaller, type CallerAuth } from './auth.js';
 
-/** Takes money off what a kid can spend, with the reason they will be shown. */
+/**
+ * Takes money off what a kid can spend, with the reason they will be shown.
+ * `taken` is false when this very request had already been done: nothing moved now.
+ */
 export async function punishKidCore(
   db: Firestore,
   auth: CallerAuth | undefined,
@@ -13,7 +16,7 @@ export async function punishKidCore(
     familyId: string; kidId: string; amount: number;
     reason: PunishReason; note: string; requestId: string;
   },
-): Promise<void> {
+): Promise<{ taken: boolean }> {
   checked(() => {
     validateId(data.familyId, 'familyId');
     validateId(data.kidId, 'kidId');
@@ -28,7 +31,7 @@ export async function punishKidCore(
   if (!Number.isInteger(data.amount) || data.amount <= 0) {
     throw new HttpsError('invalid-argument', 'amount must be a positive integer');
   }
-  await db.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     const entryRef = db.doc(`families/${data.familyId}/ledger/punishment_${data.requestId}`);
     const existing = await tx.get(entryRef);
     if (existing.exists) {
@@ -37,7 +40,7 @@ export async function punishKidCore(
         && existing.get('reason') === data.reason
         && existing.get('note') === data.note
         && existing.get('createdBy') === auth!.uid;
-      if (identical) return; // a retry: already taken, never twice
+      if (identical) return { taken: false }; // a retry: already taken, never twice
       throw new HttpsError('already-exists', 'requestId reused with mismatched payload');
     }
     const kidRef = db.doc(`families/${data.familyId}/kids/${data.kidId}`);
@@ -52,6 +55,7 @@ export async function punishKidCore(
       reason: data.reason, note: data.note, createdBy: auth!.uid, at: FieldValue.serverTimestamp(),
     });
     tx.update(kidRef, { spendableBalance: FieldValue.increment(-data.amount) });
+    return { taken: true };
   });
 }
 

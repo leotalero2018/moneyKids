@@ -62,7 +62,7 @@ export function PunishForm({ familyId, currency, kid }: { familyId: string; curr
     setBusy(true);
     setError(null);
     try {
-      await callables(fb).punishKid({
+      const { data } = await callables(fb).punishKid({
         familyId, kidId: kid.id, amount: asking.minor, reason: asking.reason, note: words,
         requestId: holdRequestId(requestKey),
       });
@@ -71,6 +71,8 @@ export function PunishForm({ familyId, currency, kid }: { familyId: string; curr
       setReason(null);
       setAmount('');
       setNote('');
+      // an earlier try whose answer was lost had done it: nothing moved now
+      if (!data.taken) setError(t('punish.alreadyTaken'));
     } catch (err) {
       const errorKey = callableErrorKey(err, {
         'failed-precondition': 'punish.tooMuch', 'already-exists': 'punish.alreadyTaken',

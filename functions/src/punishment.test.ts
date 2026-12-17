@@ -54,8 +54,8 @@ describe('punishKidCore', () => {
   });
 
   it('the same request twice takes it once, and a different one is refused', async () => {
-    await punishKidCore(db, parent, base);
-    await punishKidCore(db, parent, base);
+    expect(await punishKidCore(db, parent, base)).toEqual({ taken: true });
+    expect(await punishKidCore(db, parent, base)).toEqual({ taken: false });
     expect((await kid()).spendableBalance).toBe(4000);
     for (const other of [{ amount: 100 }, { reason: 'lie' as const }, { note: 'x' }]) {
       await expect(punishKidCore(db, parent, { ...base, ...other })).rejects.toThrow(/mismatch/i);
