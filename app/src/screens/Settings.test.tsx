@@ -114,4 +114,17 @@ describe('Settings sign-out', () => {
     // a different adult signing in next is not locked out by this PIN
     expect(hasPin()).toBe(false);
   });
+
+  it('a sign-out that fails leaves the phone as it was: same adult, same PIN', async () => {
+    await setPin('1234');
+    const fails = vi.spyOn(auth, 'signOut').mockRejectedValueOnce(new Error('nope'));
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, cerrar sesión' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(fails).toHaveBeenCalledOnce();
+    expect(auth.currentUser).not.toBeNull();
+    expect(hasPin()).toBe(true);
+    fails.mockRestore();
+  });
 });

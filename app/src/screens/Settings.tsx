@@ -22,6 +22,8 @@ import { Button } from '../components/Button.js';
 import { Card } from '../components/Card.js';
 import { DeductionSettings } from './DeductionSettings.js';
 import { clearPin, hasPin, setPin } from '../lib/pin.js';
+import { kidLaunchDone } from '../kid/kidLaunch.js';
+import { listKidProfiles } from '../kid/kidProfiles.js';
 import { ProfileSwitcher } from '../components/ProfileSwitcher.js';
 import { ErrorBanner } from '../components/ErrorBanner.js';
 import { NotificationSettings } from '../components/NotificationSettings.js';
@@ -224,10 +226,12 @@ function SignOutCard() {
     try {
       await trackAction((async () => {
         if (user && familyId) await forgetPhoneOnSignOut(db, webPush, { familyId, uid: user.uid });
-        clearPin();
         await signOut(auth);
+        clearPin(); // only once they are out: a failed sign-out must stay locked
       })());
-      navigate('/', { replace: true });
+      // a kid's phone goes back to the kids; from there "/" is an adult's choice
+      kidLaunchDone();
+      navigate(listKidProfiles().length > 0 ? '/kid' : '/', { replace: true });
     } catch {
       setFailed(true);
     }

@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { signOut } from 'firebase/auth';
 import { collection, doc, getDocsFromServer, writeBatch } from 'firebase/firestore';
-import { auth, db } from './firebase.js';
+import { auth, db, kidBundle, parentFb } from './firebase.js';
+import { callables } from './lib/callables.js';
 import { initI18n } from './i18n/index.js';
-import { clearFirestoreData, signInTestParent } from './test/emulator.js';
+import { clearFirestoreData, seedDoc, signInTestKid, signInTestParent } from './test/emulator.js';
+import { forgetKidProfile, rememberKidProfile } from './kid/kidProfiles.js';
 import { turnOn } from './notifications/notifications.js';
 import { fakePush } from './test/fakePush.js';
 import { App } from './App.js';
@@ -52,5 +55,53 @@ describe('App start', () => {
       const devices = await getDocsFromServer(collection(db, `families/famStart/members/${uid}/devices`));
       expect(devices.docs.map((d) => d.get('token'))).toEqual(['renewed']);
     }, { timeout: 5000 });
+  });
+});
+
+describe('an adult signs out of a kid\'s phone', () => {
+  it('the kid keeps working, and the adult can come back to live data', async () => {
+    fake.current = fakePush({ configured: false }).push;
+    await signInTestParent('leaver');
+    const uid = auth.currentUser!.uid;
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'families/famLeave'), {
+      name: 'T', language: 'es', currency: 'COP', createdBy: uid, deductionRules: [],
+    });
+    batch.set(doc(db, 'families/famLeave/members', uid), { role: 'parent', displayName: 'Leo' });
+    batch.set(doc(db, 'parentIndex', uid), { familyId: 'famLeave' });
+    await batch.commit();
+    const kid = { name: 'Mia', birthYear: 2016, deductionsEnabled: false, spendableBalance: 7000, savingsBalance: 0 };
+    await seedDoc('families/famLeave/kids/k1', kid);
+    const { data } = await callables(parentFb).createJoinCode({ familyId: 'famLeave', kidId: 'k1' });
+    await signInTestKid(data.code);
+    const appName = kidBundle().app.name;
+    rememberKidProfile({ appName, kidId: 'k1', familyId: 'famLeave', name: 'Mia' });
+
+    window.history.pushState({}, '', '/settings');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }, { timeout: 5000 }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, cerrar sesión' }));
+    await waitFor(() => expect(auth.currentUser).toBeNull());
+    // the phone is handed over: straight to the kid, not to an adult sign-in
+    await waitFor(() => expect(window.location.pathname).toBe('/kid'));
+    expect(await screen.findByTestId('spendable', {}, { timeout: 5000 })).toHaveTextContent(/7[.,]?000/);
+    cleanup();
+
+    // the same page, without a reload: the adult comes back and sees live data
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: /entrar/i })).toBeInTheDocument();
+    await signInTestParent('leaver');
+    expect(await screen.findByRole('heading', { name: /facturas pendientes/i }, { timeout: 5000 })).toBeInTheDocument();
+    await signOut(auth);
+    cleanup();
+
+    // and the kid, with no adult signed in, still gets fresh numbers
+    window.history.pushState({}, '', '/kid');
+    render(<App />);
+    expect(await screen.findByTestId('spendable', {}, { timeout: 5000 })).toHaveTextContent(/7[.,]?000/);
+    await seedDoc('families/famLeave/kids/k1', { ...kid, spendableBalance: 9000 });
+    await waitFor(() => expect(screen.getByTestId('spendable')).toHaveTextContent(/9[.,]?000/), { timeout: 5000 });
+    forgetKidProfile(appName);
   });
 });
