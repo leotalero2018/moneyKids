@@ -318,7 +318,8 @@
     "wrong": "That PIN is not correct.",
     "invalid": "The PIN must be 4 to 8 digits.",
     "lock": "Lock the adult view",
-    "noPinBanner": "Create a PIN so kids cannot get in here"
+    "noPinBanner": "Create a PIN so kids cannot get in here",
+    "toKids": "Go to the kids' profiles"
   },
   "kidJoin": {
     "title": "Sign in with your code",

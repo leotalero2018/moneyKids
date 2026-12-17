@@ -8,6 +8,8 @@ const launchedAtRoot = typeof location !== 'undefined' && location.pathname === 
 // effects twice in development) must get the same answer, not "already used"
 let decision: Promise<boolean> | null = null;
 let used = false;
+// the same, for a launch where a parent is signed in but the adult view is locked
+let lockedDecision: boolean | null = null;
 
 /**
  * With no parent signed in, an app that opens at "/" on a phone where a kid
@@ -30,13 +32,28 @@ async function decide(): Promise<boolean> {
   return auth.currentUser !== null;
 }
 
+/**
+ * A parent is signed in on this phone but the adult view is locked: the
+ * phone was last handed to a kid. A launch at "/" on a phone where a kid has
+ * joined opens the kid app instead of a PIN the kid cannot pass. Same
+ * once-per-launch rule as shouldOpenKidApp.
+ */
+export function shouldOpenKidAppWhileLocked(): boolean {
+  if (lockedDecision !== null) return lockedDecision;
+  lockedDecision = launchedAtRoot && !used && listKidProfiles().length > 0;
+  if (lockedDecision) used = true;
+  return lockedDecision;
+}
+
 /** Once the app has gone to /kid, a later "/" is a choice, not a launch. */
 export function kidLaunchDone(): void {
   decision = Promise.resolve(false);
+  lockedDecision = false;
 }
 
 /** test seam */
 export function resetKidLaunchForTests(atRoot: boolean): void {
   decision = null;
+  lockedDecision = null;
   used = !atRoot;
 }
