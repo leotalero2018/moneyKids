@@ -8,7 +8,7 @@ import { callables } from './lib/callables.js';
 import { initI18n } from './i18n/index.js';
 import { clearFirestoreData, seedDoc, signInTestKid, signInTestParent } from './test/emulator.js';
 import { forgetKidProfile, rememberKidProfile } from './kid/kidProfiles.js';
-import { turnOn } from './notifications/notifications.js';
+import { forgetPhoneOnSignOut, turnOn } from './notifications/notifications.js';
 import { fakePush } from './test/fakePush.js';
 import { App } from './App.js';
 
@@ -55,6 +55,33 @@ describe('App start', () => {
       const devices = await getDocsFromServer(collection(db, `families/famStart/members/${uid}/devices`));
       expect(devices.docs.map((d) => d.get('token'))).toEqual(['renewed']);
     }, { timeout: 5000 });
+  });
+});
+
+describe('notifications an adult left on this phone', () => {
+  it('are stopped at the next start, or when the internet is back, with nobody signed in', async () => {
+    await signInTestParent('leftover');
+    const owner = { familyId: 'famLeft', uid: auth.currentUser!.uid };
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'families/famLeft'), {
+      name: 'T', language: 'es', currency: 'COP', createdBy: owner.uid, deductionRules: [],
+    });
+    batch.set(doc(db, 'families/famLeft/members', owner.uid), { role: 'parent', displayName: 'Leo' });
+    await batch.commit();
+    const { push, phone } = fakePush();
+    fake.current = push;
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValue(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    await signOut(auth);
+    push.disconnect.mockClear();
+    window.history.pushState({}, '', '/kid');
+    render(<App />);
+    await waitFor(() => expect(push.disconnect).toHaveBeenCalled());
+    expect(phone.subscribed).toBe(true);
+    push.disconnect.mockImplementation(async () => { phone.subscribed = false; });
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(phone.subscribed).toBe(false));
   });
 });
 

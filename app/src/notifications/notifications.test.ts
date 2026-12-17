@@ -5,7 +5,7 @@ import { kv } from '../lib/storage.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { fakePush } from '../test/fakePush.js';
 import {
-  LIMITS, dismissPrompt, forgetPhoneOnSignOut, notificationState, promptDismissed, refresh, turnOff, turnOn,
+  LIMITS, dismissPrompt, finishForgetting, forgetPhoneOnSignOut, notificationState, promptDismissed, refresh, turnOff, turnOn,
   type Owner,
 } from './notifications.js';
 
@@ -15,7 +15,7 @@ const phones = async () => (await getDocsFromServer(
   collection(db, `families/${familyId}/members/${owner.uid}/devices`))).docs;
 
 beforeEach(async () => {
-  for (const key of ['device', 'on', 'dismissed']) kv().removeItem(`mk.notify.${key}`);
+  for (const key of ['device', 'on', 'dismissed', 'drop']) kv().removeItem(`mk.notify.${key}`);
   await clearFirestoreData();
   await signInTestParent('notifyparent');
   const uid = auth.currentUser!.uid;
@@ -244,17 +244,65 @@ describe('forgetPhoneOnSignOut', () => {
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
 
-  it('leaves alone a phone that was never on, and never throws', async () => {
+  it('leaves alone a phone that was never on', async () => {
     const { push } = fakePush();
-    await expect(forgetPhoneOnSignOut(db, push, owner)).resolves.toBeUndefined();
+    await forgetPhoneOnSignOut(db, push, owner);
+    expect(push.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('without internet: the phone itself stops receiving, and it does not take long', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    // Firebase's own removal asks its server first
+    push.deleteToken.mockRejectedValue(new Error('offline'));
     await disableNetwork(db);
+    const started = Date.now();
     try {
-      kv().setItem('mk.notify.on', owner.uid);
-      // offline: it gives up within the limit instead of blocking the sign-out
-      await expect(forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, saveMs: 50, dropMs: 50 }))
-        .resolves.toBeUndefined();
+      await forgetPhoneOnSignOut(db, push, owner);
     } finally {
       await enableNetwork(db);
     }
+    expect(phone.subscribed).toBe(false);
+    expect(await notificationState(push, owner.uid)).toBe('off');
+    expect(Date.now() - started).toBeLessThan(LIMITS.leaveMs + 1000);
+    // done: nothing is left for later
+    await finishForgetting(push);
+    expect(push.disconnect).toHaveBeenCalledOnce();
+  }, 15_000);
+
+  it('a server that never answers does not hold the sign-out', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 0 });
+    await vi.waitFor(() => expect(phone.subscribed).toBe(false));
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('not now'))],
+    ['never answers', () => new Promise<void>(() => {})],
+  ])('when the phone %s, it is tried again until it works', async (_name, answer) => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockImplementationOnce(answer);
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 300 });
+    expect(phone.subscribed).toBe(true);
+    push.disconnect.mockRejectedValueOnce(new Error('not yet'));
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(true);
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(false);
+    push.disconnect.mockClear();
+    await finishForgetting(push);
+    expect(push.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('turning notifications on again cancels what was left to do', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    await turnOn(db, push, owner);
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(true);
   });
 });

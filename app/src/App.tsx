@@ -17,7 +17,7 @@ import { Logo } from './components/Logo.js';
 import { VoiceProvider } from './voice/VoiceContext.js';
 import { ActionLoader } from './components/ActionLoader.js';
 import { webPush } from './notifications/pushClient.js';
-import { useNotificationRenewal } from './notifications/useNotifications.js';
+import { useFinishForgetting, useNotificationRenewal } from './notifications/useNotifications.js';
 
 /**
  * The signed-in shell is its OWN component, not a branch inside Shell.
@@ -89,6 +89,7 @@ function Shell() {
 }
 
 export function App() {
+  useFinishForgetting(webPush);
   return (
     <BrowserRouter>
       <VoiceProvider>
