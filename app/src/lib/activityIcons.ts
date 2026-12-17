@@ -9,6 +9,12 @@ export const ICON_EMOJI: Record<ActivityIconId, string> = {
   paint: '🎨', music: '🎵', ball: '⚽', bike: '🚲', bed: '🛏️',
   tooth: '🪥', shirt: '👕', trash: '🗑️', cook: '🍳', star: '⭐',
   mic: '🎤', puzzle: '🧩',
+  laundry: '🧺', sponge: '🧽', car: '🚗', cart: '🛒', pot: '🪴',
+  leaf: '🍂', pencil: '✏️', math: '🔢', science: '🔬', computer: '💻',
+  globe: '🌍', clock: '⏰', swim: '🏊', run: '🏃', basketball: '🏀',
+  dance: '💃', fish: '🐟', bird: '🐦', rabbit: '🐰', heart: '❤️',
+  gift: '🎁', phone: '📞', camera: '📷', guitar: '🎸', theater: '🎭',
+  scissors: '✂️', bricks: '🧱', apple: '🍎', shower: '🚿', coin: '🪙',
 };
 
 /** Fallback for old activities that were saved without an `icon`. */
