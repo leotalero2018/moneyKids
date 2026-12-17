@@ -23,6 +23,7 @@ import { HelperConversations, useWeekSessions } from '../helper/HelperConversati
 import { PunishmentUndo } from '../components/PunishmentUndo.js';
 import { knownReason } from '../lib/punishments.js';
 import { PayoutForm, type PayoutKid } from './Payouts.js';
+import { PunishForm } from './PunishForm.js';
 import styles from './Progress.module.css';
 
 const PAGE = 20;
@@ -230,6 +231,7 @@ function KidReport({ familyId, currency, language, kid }: {
 
       <h2 className={styles.walletTitle}>{t('progress.wallet')}</h2>
       <PayoutForm familyId={familyId} currency={currency} kid={kid} />
+      <PunishForm familyId={familyId} currency={currency} kid={kid} />
       <Card label={t('progress.movements')}>
         <h3>{t('progress.movements')}</h3>
         {wallet.length === 0 && !rawLedger.loading && <p className={styles.muted}>{t('progress.noMovements')}</p>}
