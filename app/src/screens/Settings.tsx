@@ -8,7 +8,12 @@ import { coinPilesFor, isValidCoinPiles } from '../lib/coinPiles.js';
 import { MoneyInput } from '../components/MoneyInput.js';
 import { CoinPile } from '../components/CoinPile.js';
 import { Money } from '../components/Money.js';
-import { db } from '../firebase.js';
+import { auth, db } from '../firebase.js';
+import { signOut } from 'firebase/auth';
+import { useNavigate } from 'react-router-dom';
+import { webPush } from '../notifications/pushClient.js';
+import { forgetPhoneOnSignOut } from '../notifications/notifications.js';
+import { trackAction } from '../lib/actionLoader.js';
 import { useCollection } from '../hooks/useCollection.js';
 import { useSession } from '../session/SessionContext.js';
 import { callables } from '../lib/callables.js';
@@ -182,6 +187,7 @@ export function Settings() {
       </Card>
 
       <NotificationSettings />
+      <SignOutCard />
 
       <Card label={t('settings.language')}>
         <h2>{t('settings.language')}</h2>
@@ -198,5 +204,49 @@ export function Settings() {
         </select>
       </Card>
     </div>
+  );
+}
+
+/**
+ * The adult leaves this phone (a kid's phone they set up, say). The kids'
+ * sessions are their own and stay. The PIN goes too: the next adult to sign
+ * in here must not meet a PIN they never set.
+ */
+function SignOutCard() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { familyId, user } = useSession();
+  const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const leave = async () => {
+    setFailed(false);
+    try {
+      await trackAction((async () => {
+        if (user && familyId) await forgetPhoneOnSignOut(db, webPush, { familyId, uid: user.uid });
+        clearPin();
+        await signOut(auth);
+      })());
+      navigate('/', { replace: true });
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  return (
+    <Card label={t('signOut.title')}>
+      <h2>{t('signOut.title')}</h2>
+      {failed && <ErrorBanner message={t('common.error')} />}
+      {!confirming && (
+        <Button variant="secondary" onClick={() => setConfirming(true)}>{t('signOut.button')}</Button>
+      )}
+      {confirming && (
+        <div role="alertdialog" aria-label={t('signOut.button')}>
+          <p>{t('signOut.confirm')}</p>
+          <Button variant="danger" onClick={leave}>{t('signOut.yes')}</Button>
+          <Button variant="secondary" onClick={() => setConfirming(false)}>{t('signOut.no')}</Button>
+        </div>
+      )}
+    </Card>
   );
 }

@@ -9,6 +9,7 @@ import { initI18n, savedLanguage } from '../i18n/index.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { SessionProvider } from '../session/SessionContext.js';
 import { Settings } from './Settings.js';
+import { hasPin, lockParentView, setPin } from '../lib/pin.js';
 
 const familyId = 'famS';
 
@@ -94,5 +95,23 @@ describe('Settings errors and language', () => {
       vi.unstubAllGlobals();
       await i18next.changeLanguage('es');
     }
+  });
+});
+
+describe('Settings sign-out', () => {
+  it('signs the adult out of this phone after a confirmation, and drops the PIN', async () => {
+    await setPin('1234');
+    lockParentView();
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: /cerrar sesión/i }));
+    const dialog = screen.getByRole('alertdialog');
+    // "No" keeps the session
+    await userEvent.click(within(dialog).getByRole('button', { name: /^no$/i }));
+    expect(auth.currentUser).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /cerrar sesión/i }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /sí, cerrar/i }));
+    await waitFor(() => expect(auth.currentUser).toBeNull());
+    // a different adult signing in next is not locked out by this PIN
+    expect(hasPin()).toBe(false);
   });
 });
