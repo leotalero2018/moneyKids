@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatMinor, PUNISH_REASONS, type PunishReason } from '@money-kids/shared';
 import { useBusy } from '../lib/actionLoader.js';
@@ -6,6 +6,7 @@ import { callables } from '../lib/callables.js';
 import { callableErrorKey } from '../lib/callableErrors.js';
 import { parseAmountInput } from '../lib/amountInput.js';
 import { displayName } from '../lib/kidName.js';
+import { forgetRequestId, holdRequestId } from '../lib/pendingRequest.js';
 import { REASON_PICTURE } from '../lib/punishments.js';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { useCurrencyAndLocale } from '../components/useCurrency.js';
@@ -30,9 +31,10 @@ export function PunishForm({ familyId, currency, kid }: { familyId: string; curr
   const [asking, setAsking] = useState<{ reason: PunishReason; minor: number; before: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useBusy();
-  // belongs to what is being sent, not to the tap: if an answer is lost after
-  // the server took the money, sending the same again must not take it twice
-  const request = useRef<{ key: string; id: string } | null>(null);
+  // one id until we know what happened to it, whatever is edited meanwhile: if
+  // an answer is lost after the server took the money, trying again must not
+  // take it twice
+  const requestKey = `mk.punishing.${familyId}.${kid.id}`;
 
   const name = displayName(kid.name);
   const money = (minor: number) => formatMinor(minor, currency, locale);
@@ -57,22 +59,28 @@ export function PunishForm({ familyId, currency, kid }: { familyId: string; curr
   async function take() {
     if (!asking) return;
     const words = note.trim();
-    const key = JSON.stringify([asking.minor, asking.reason, words]);
-    if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
     setBusy(true);
     setError(null);
     try {
       await callables(fb).punishKid({
         familyId, kidId: kid.id, amount: asking.minor, reason: asking.reason, note: words,
-        requestId: request.current.id,
+        requestId: holdRequestId(requestKey),
       });
-      request.current = null; // only after a confirmed success
+      forgetRequestId(requestKey);
       setAsking(null);
       setReason(null);
       setAmount('');
       setNote('');
     } catch (err) {
-      const errorKey = callableErrorKey(err, { 'failed-precondition': 'punish.tooMuch' });
+      const errorKey = callableErrorKey(err, {
+        'failed-precondition': 'punish.tooMuch', 'already-exists': 'punish.alreadyTaken',
+      });
+      if (errorKey === 'punish.alreadyTaken') {
+        // the earlier try did go through, and this one is different: say so,
+        // and let a parent who still wants a second one start again
+        forgetRequestId(requestKey);
+        setAsking(null);
+      }
       setError(errorKey === 'punish.tooMuch' ? tooMuch() : t(errorKey));
     } finally {
       setBusy(false);

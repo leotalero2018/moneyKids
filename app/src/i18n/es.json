@@ -222,6 +222,7 @@
     "needReason": "Elige qué pasó.",
     "needNote": "Escribe qué pasó.",
     "tooMuch": "No alcanza: {{name}} tiene {{amount}} para gastar.",
+    "alreadyTaken": "El intento anterior sí se hizo. Míralo en Movimientos antes de quitar más.",
     "nothing": "{{name}} no tiene dinero para gastar.",
     "undo": "Devolver",
     "undoAsk": "¿Devolver {{amount}} a {{name}}?",

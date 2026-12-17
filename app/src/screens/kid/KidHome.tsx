@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { collection, query, where } from 'firebase/firestore';
@@ -36,8 +37,6 @@ export function KidHome() {
 
   const { say, replayCurrent } = useVoice();
   const punishment = usePunishmentNotice(familyId, kidId);
-  // the welcome waits until we know there is nothing more important to say
-  useNarration('home_welcome', { auto: ageMode === '5-8' && !punishment.loading && !punishment.notice });
 
   const activities = useCollection<OfferedActivity>(
     familyId
@@ -60,6 +59,18 @@ export function KidHome() {
   const { pending, dismiss } = useApprovalCelebration({
     familyId: familyId ?? '', kidId: kidId ?? '', invoices: mine.docs, loading: mine.loading, fromCache: mine.fromCache,
   });
+
+  // the welcome waits until there is nothing more important to say. One tick
+  // late on purpose: a celebration settles one render after its data arrives
+  const calm = !mine.loading && !pending && !punishment.loading && !punishment.notice;
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if (!calm) { setWelcome(false); return; }
+    const timer = setTimeout(() => setWelcome(true), 0);
+    return () => clearTimeout(timer);
+  }, [calm]);
+  useNarration('home_welcome', { auto: ageMode === '5-8' && welcome });
+
   const celebration = pending && (
     <Celebrate
       net={pending.net} savings={pending.savings}
@@ -68,8 +79,12 @@ export function KidHome() {
   );
 
   // one thing at a time: a celebration first, and only then this
-  const punished = punishment.notice && !mine.loading && !pending && kid && (
+  const showPunishment = punishment.notice !== null && !mine.loading && !pending && status === 'ready' && !!kid;
+  const { markShown } = punishment;
+  useEffect(() => { if (showPunishment) markShown(); }, [showPunishment, markShown]);
+  const punished = showPunishment && punishment.notice && kid && (
     <PunishmentCard
+      key={punishment.notice.id}
       entry={punishment.notice} balance={kid.spendableBalance} currency={family?.currency ?? 'COP'}
       autoSpeak={ageMode === '5-8'} onDone={punishment.dismiss}
     />

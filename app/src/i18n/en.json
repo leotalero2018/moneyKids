@@ -222,6 +222,7 @@
     "needReason": "Choose what happened.",
     "needNote": "Write what happened.",
     "tooMuch": "Not enough: {{name}} has {{amount}} to spend.",
+    "alreadyTaken": "The earlier try did go through. Check Movements before taking more.",
     "nothing": "{{name}} has no money to spend.",
     "undo": "Give back",
     "undoAsk": "Give {{amount}} back to {{name}}?",

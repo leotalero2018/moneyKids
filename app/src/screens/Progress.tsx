@@ -21,7 +21,7 @@ import {
 } from '../lib/progress.js';
 import { HelperConversations, useWeekSessions } from '../helper/HelperConversations.js';
 import { PunishmentUndo } from '../components/PunishmentUndo.js';
-import { knownReason } from '../lib/punishments.js';
+import { knownReason, REASON_PICTURE } from '../lib/punishments.js';
 import { PayoutForm, type PayoutKid } from './Payouts.js';
 import { PunishForm } from './PunishForm.js';
 import styles from './Progress.module.css';
@@ -244,6 +244,7 @@ function KidReport({ familyId, currency, language, kid }: {
             <li key={e.id} data-testid={`entry-${e.id}`}>
               <span className={styles.muted}>{fmtDay(e.at, { day: 'numeric', month: 'short' })}</span>
               <span className={styles.entryType}>
+                {e.type === 'punishment' && <span aria-hidden="true">{REASON_PICTURE[reason ?? 'other']} </span>}
                 {t(`payouts.types.${e.type}`)}
                 {reason && `: ${t(`punish.reasons.${reason}`).toLocaleLowerCase(locale)}`}
                 {e.note ? ` — ${e.note}` : ''}

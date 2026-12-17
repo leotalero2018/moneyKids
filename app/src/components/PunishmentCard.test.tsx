@@ -77,6 +77,40 @@ describe('PunishmentCard', () => {
     await waitFor(() => expect(speech.spoken).toHaveLength(1));
   });
 
+  it('a phone that blocks speech until a tap: the first tap reads the card instead of closing it', async () => {
+    const speech = installFakeSpeech({ blocked: true });
+    const onDone = vi.fn();
+    render(card(entry(), true, onDone));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(speech.spoken).toHaveLength(0);
+    speech.blocked = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(speech.spoken).toHaveLength(1);
+    expect(speech.spoken[0]!.text).toContain('porque pegaste');
+    expect(onDone).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('a phone whose voice never starts costs one tap at most', async () => {
+    installFakeSpeech({ blocked: true });
+    const onDone = vi.fn();
+    render(card(entry(), true, onDone));
+    await new Promise((r) => setTimeout(r, 400));
+    await userEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('stops talking when it closes', async () => {
+    const speech = installFakeSpeech();
+    const { unmount } = render(card(entry(), true));
+    await waitFor(() => expect(speech.spoken).toHaveLength(1));
+    const before = speech.cancelCount;
+    unmount();
+    expect(speech.cancelCount).toBeGreaterThan(before);
+  });
+
   it('without autoSpeak it stays quiet, and without a voice there is no Escuchar', async () => {
     const speech = installFakeSpeech();
     const { unmount } = render(card(entry()));

@@ -34,31 +34,43 @@ export function usePunishments(familyId: string | null, kidId: string | null): {
 
 /** What the kid has not been told yet, one at a time. */
 export function usePunishmentNotice(familyId: string | null, kidId: string | null): {
-  notice: PunishmentEntry | null; loading: boolean; dismiss(): void;
+  notice: PunishmentEntry | null; loading: boolean;
+  /** the notice is on screen: if it is returned before they close it, they must hear that too */
+  markShown(): void;
+  dismiss(): void;
 } {
   const { entries, loading, error, fromCache } = usePunishments(familyId, kidId);
   const key = familyId && kidId ? `mk.punishments.${familyId}.${kidId}` : null;
-  const [held, setHeld] = useState<{ key: string; ids: string[] } | null>(null);
-  const seen = held && held.key === key ? held.ids : null;
+  const [state, setState] = useState<{ key: string; seen: string[]; shown: string[] } | null>(null);
+  const held = state && state.key === key ? state : null;
 
   useEffect(() => {
-    if (loading || error || !key || seen) return;
+    if (loading || error || !key || held) return;
     const stored = readSeen(key);
-    if (Array.isArray(stored)) { setHeld({ key, ids: stored }); return; }
+    const onScreen = readSeen(`${key}.shown`);
+    const shown = Array.isArray(onScreen) ? onScreen : [];
+    if (Array.isArray(stored)) { setState({ key, seen: stored, shown }); return; }
     if (fromCache) return; // only the server knows the whole history
-    const ids = entries.filter((e) => Date.now() - e.at.getTime() > NEWS_MS).map((e) => e.id);
-    writeSeen(key, ids);
-    setHeld({ key, ids }); // kept here too: storage may refuse it
-  }, [loading, error, key, seen, fromCache, entries]);
+    const seen = entries.filter((e) => Date.now() - e.at.getTime() > NEWS_MS).map((e) => e.id);
+    writeSeen(key, seen);
+    setState({ key, seen, shown }); // kept here too: storage may refuse it
+  }, [loading, error, key, held, fromCache, entries]);
 
-  const notice = useMemo(() => (seen ? nextNotice(entries, seen) : null), [entries, seen]);
+  const notice = useMemo(() => (held ? nextNotice(entries, held.seen, held.shown) : null), [entries, held]);
+
+  const markShown = useCallback(() => {
+    if (!held || !notice || held.shown.includes(notice.id)) return;
+    const shown = [...held.shown, notice.id];
+    writeSeen(`${held.key}.shown`, shown);
+    setState({ ...held, shown });
+  }, [held, notice]);
 
   const dismiss = useCallback(() => {
-    if (!key || !seen || !notice) return;
-    const ids = [...seen, notice.id];
-    writeSeen(key, ids);
-    setHeld({ key, ids });
-  }, [key, seen, notice]);
+    if (!held || !notice) return;
+    const seen = [...held.seen, notice.id];
+    writeSeen(held.key, seen);
+    setState({ ...held, seen });
+  }, [held, notice]);
 
-  return { notice, loading: loading || (key !== null && !seen && !error && !fromCache), dismiss };
+  return { notice, loading: loading || (key !== null && !held && !error && !fromCache), markShown, dismiss };
 }

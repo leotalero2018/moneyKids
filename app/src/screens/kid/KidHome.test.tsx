@@ -239,6 +239,37 @@ describe('KidHome', () => {
       await waitFor(() => expect(speech.spoken).toHaveLength(1));
     });
 
+    it('5-8: given back while the card is open, the kid is told', async () => {
+      const code = await seedAll(false, '5-8');
+      await punish();
+      await signInTestKid(code);
+      renderHome();
+      expect(await screen.findByTestId('punishment-card')).toHaveTextContent(/Te quitaron/);
+      await waitFor(() => expect(speech.spoken).toHaveLength(1));
+      await seedDoc(`families/${familyId}/ledger/undo_punishment_req-0001`, {
+        kidId: 'k1', type: 'punishment-undo', balance: 'spendable', amount: 2000, undoes: 'punishment_req-0001',
+        createdBy: 'p1', at: new Date(),
+      });
+      await waitFor(() => expect(screen.getByTestId('punishment-card')).toHaveTextContent(/Te devolvieron/));
+      await waitFor(() => expect(speech.spoken.at(-1)!.text).toContain('Te devolvieron'));
+    });
+
+    it('5-8: the welcome does not talk over a celebration', async () => {
+      const code = await seedAll(false, '5-8');
+      await seedDoc(`families/${familyId}/invoices/new1`, {
+        kidId: 'k1', activityId: null, description: 'ya', photoPaths: [], status: 'approved',
+        requestedAmount: 1000, approvedAmount: 1000, netAmount: 1000, deductions: [], eventCount: 2, createdAt: new Date(),
+      });
+      localStorage.setItem('mk.celebrated.famHome.k1', '[]');
+      await signInTestKid(code);
+      renderHome();
+      await screen.findByTestId('celebrate');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(said()).not.toContain('home_welcome');
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+      await waitFor(() => expect(said()).toContain('home_welcome'));
+    });
+
     it.each(['8-12', '12-16'])('%s: shows it and says nothing by itself', async (mode) => {
       const code = await seedAll(false, mode);
       await punish();

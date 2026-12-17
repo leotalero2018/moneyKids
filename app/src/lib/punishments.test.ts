@@ -26,6 +26,10 @@ describe('nextNotice', () => {
   it('returned before the kid saw it: nothing to say', () => {
     expect(nextNotice([took('a', 10), back('a', 11)], [])).toBeNull();
   });
+  it('returned while the card was open, before Entendido: the good news too', () => {
+    expect(nextNotice([took('a', 10), back('a', 11)], [], ['a'])?.id).toBe('undo_a');
+    expect(nextNotice([took('a', 10), back('a', 11)], ['undo_a'], ['a'])).toBeNull();
+  });
   it('returned after the kid saw it: the good news', () => {
     expect(nextNotice([took('a', 10), back('a', 11)], ['a'])?.id).toBe('undo_a');
     expect(nextNotice([took('a', 10), back('a', 11)], ['a', 'undo_a'])).toBeNull();

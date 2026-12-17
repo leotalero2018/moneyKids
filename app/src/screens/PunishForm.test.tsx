@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { collection, doc, getDocFromServer, getDocsFromServer, writeBatch } from 'firebase/firestore';
@@ -33,6 +33,7 @@ beforeEach(async () => {
 });
 
 async function openForm() {
+  cleanup();
   render(<MemoryRouter><SessionProvider><Progress /></SessionProvider></MemoryRouter>);
   return within(await screen.findByRole('group', { name: 'Quitar dinero' }));
 }
@@ -113,6 +114,50 @@ describe('PunishForm', () => {
     await confirm(form);
     await waitFor(() => expect(form.getByLabelText(/cuánto/i)).toHaveValue(''), { timeout: 5000 });
     expect(spy).toHaveBeenCalledTimes(2);
+    expect(await spendable()).toBe(5000);
+    expect(await entries()).toHaveLength(1);
+  });
+
+  function loseNextAnswer() {
+    const real = callables(parentFb).punishKid;
+    vi.spyOn(callables(parentFb), 'punishKid').mockImplementationOnce((async (data: never) => {
+      await real(data);
+      throw Object.assign(new Error('lost'), { code: 'functions/unavailable' });
+    }) as never);
+  }
+
+  it('an answer lost, then the note changed: says the first one went through, charges once', async () => {
+    loseNextAnswer();
+    const form = await openForm();
+    await fill(form);
+    await submit(form);
+    await confirm(form);
+    await form.findByRole('alert', {}, { timeout: 5000 });
+    await userEvent.click(form.getByRole('button', { name: 'Cancelar' }));
+    await userEvent.type(form.getByLabelText(/nota para/i), 'Pídele perdón');
+    await submit(form);
+    await confirm(form);
+    await waitFor(() => expect(form.getByRole('alert')).toHaveTextContent(/El intento anterior sí se hizo/), { timeout: 5000 });
+    expect(await spendable()).toBe(5000);
+    expect(await entries()).toHaveLength(1);
+    // told, a parent who really wants a second one can do it
+    await submit(form);
+    await confirm(form);
+    await waitFor(async () => expect(await spendable()).toBe(3000), { timeout: 5000 });
+  });
+
+  it('an answer lost, then leaving the screen and doing it again: charges once', async () => {
+    loseNextAnswer();
+    const first = await openForm();
+    await fill(first);
+    await submit(first);
+    await confirm(first);
+    await first.findByRole('alert', {}, { timeout: 5000 });
+    const again = await openForm();
+    await fill(again);
+    await submit(again);
+    await confirm(again);
+    await waitFor(() => expect(again.getByLabelText(/cuánto/i)).toHaveValue(''), { timeout: 5000 });
     expect(await spendable()).toBe(5000);
     expect(await entries()).toHaveLength(1);
   });

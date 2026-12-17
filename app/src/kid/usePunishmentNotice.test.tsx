@@ -81,6 +81,21 @@ describe('usePunishmentNotice', () => {
     expect(again.result.current.notice).toBeNull();
   });
 
+  it('returned after it was on screen but not closed: says so, also after reopening the app', async () => {
+    await took('a', daysAgo(1));
+    const first = run();
+    await waitFor(() => expect(first.result.current.notice?.id).toBe('a'));
+    act(() => first.result.current.markShown());
+    first.unmount();
+    await seedDoc(`families/${familyId}/ledger/undo_a`, {
+      kidId: 'k1', type: 'punishment-undo', balance: 'spendable', amount: 2000, undoes: 'a', createdBy: 'p1', at: new Date(),
+    });
+    const again = run();
+    await waitFor(() => expect(again.result.current.notice?.id).toBe('undo_a'));
+    act(() => again.result.current.dismiss());
+    expect(again.result.current.notice).toBeNull();
+  });
+
   it('one that arrives while the app is open shows', async () => {
     const { result } = run();
     await waitFor(() => expect(result.current.loading).toBe(false));

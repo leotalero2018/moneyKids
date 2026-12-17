@@ -23,12 +23,13 @@ export interface PunishmentEntry {
 }
 
 /**
- * The next thing to tell the kid, oldest first. A punishment returned before
- * they saw it is never mentioned, and neither is its return.
+ * The next thing to tell the kid, oldest first. `seen` are the ones they
+ * closed, `shown` the ones that were on screen. A punishment returned before
+ * it was ever shown is not mentioned, and neither is its return.
  */
-export function nextNotice(entries: PunishmentEntry[], seen: string[]): PunishmentEntry | null {
+export function nextNotice(entries: PunishmentEntry[], seen: string[], shown: string[] = []): PunishmentEntry | null {
   const returned = new Set(entries.map((e) => e.undoes).filter(Boolean));
   const news = entries.filter((e) => !seen.includes(e.id)
-    && (e.type === 'punishment' ? !returned.has(e.id) : e.undoes !== undefined && seen.includes(e.undoes)));
+    && (e.type === 'punishment' ? !returned.has(e.id) : e.undoes !== undefined && (seen.includes(e.undoes) || shown.includes(e.undoes))));
   return news.reduce<PunishmentEntry | null>((first, e) => (first && first.at <= e.at ? first : e), null);
 }

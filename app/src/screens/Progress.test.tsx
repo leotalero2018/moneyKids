@@ -126,7 +126,7 @@ describe('punishments in the wallet', () => {
     await punished();
     renderProgress();
     const row = await screen.findByTestId('entry-punishment_req-0001');
-    expect(row).toHaveTextContent('Castigo: pegó — Pídele perdón');
+    expect(row).toHaveTextContent('👊 Castigo: pegó — Pídele perdón');
     expect(row).toHaveTextContent(/−\s*\$\s*2[.,]000/);
     await waitFor(() => expect(row).toHaveTextContent('Leo'));
     expect(within(row).getByTestId('after')).toHaveTextContent(/6[.,]000/);

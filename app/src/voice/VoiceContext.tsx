@@ -21,8 +21,11 @@ export interface Voice {
   unlock(): void;
   /** Say the line the current screen registered through useNarration. */
   replayCurrent(): void;
-  /** Read any text with the phone's own voice (for words no clip covers). */
-  speak(text: string): void;
+  /**
+   * Read any text with the phone's own voice (for words no clip covers).
+   * onStart runs once it really sounds: some phones stay silent until a tap.
+   */
+  speak(text: string, onStart?: () => void): void;
   /** False when muted, or the phone has no speech or no voice for the app language. */
   canSpeak: boolean;
   /** Stop the phone's voice mid-sentence (the pig's clips are not touched). */
@@ -213,7 +216,7 @@ export function VoiceProvider(
   voiceRef.current = voice;
 
 
-  const speak = useCallback((text: string) => {
+  const speak = useCallback((text: string, onStart?: () => void) => {
     try {
       const s = synth();
       const v = voiceRef.current;
@@ -226,10 +229,12 @@ export function VoiceProvider(
       if (!Utterance) return;
       const u = new Utterance(text) as InstanceType<typeof Utterance> & {
         onerror: ((e: { error?: string }) => void) | null;
+        onstart: (() => void) | null;
       };
       u.lang = v.lang;
       u.voice = v;
       u.rate = 0.9;
+      if (onStart) u.onstart = onStart;
       u.onerror = (e) => { if (e.error && FATAL_SPEECH_ERRORS.has(e.error)) setBroken(true); };
       s.resume?.(); // Chrome can leave the engine paused after the tab was hidden
       s.speak(u);
