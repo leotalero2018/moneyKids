@@ -8,7 +8,10 @@ import { minorDigits } from './money.js';
 export const ACTIVITY_ICONS = [
   'book', 'teach', 'lion', 'bulb', 'helping', 'broom', 'dishes', 'plant', 'dog', 'cat',
   'paint', 'music', 'ball', 'bike', 'bed', 'tooth', 'shirt', 'trash', 'cook', 'star',
-  'mic', 'puzzle',
+  'mic', 'puzzle', 'laundry', 'sponge', 'car', 'cart', 'pot', 'leaf', 'pencil', 'math', 'science',
+  'computer', 'globe', 'clock', 'swim', 'run', 'basketball', 'dance', 'fish', 'bird', 'rabbit',
+  'heart', 'gift', 'phone', 'camera', 'guitar', 'theater', 'scissors', 'bricks', 'apple', 'shower',
+  'coin',
 ] as const;
 
 export type ActivityIconId = (typeof ACTIVITY_ICONS)[number];

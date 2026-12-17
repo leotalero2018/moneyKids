@@ -113,6 +113,9 @@ describe('activities', () => {
     await assertFails(setDoc(doc(pdb, 'families/fam1/activities/ic3'), { ...valid, icon: 'unicorn' }));
     await assertFails(setDoc(doc(pdb, 'families/fam1/activities/ic4'), { ...valid, icon: 7 }));
     await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/activities/ic1'), { icon: 'cat' }));
+    // icons added later (the everyday set) are accepted too
+    await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/activities/ic1'), { icon: 'coin' }));
+    await assertSucceeds(updateDoc(doc(pdb, 'families/fam1/activities/ic1'), { icon: 'basketball' }));
     await assertFails(updateDoc(doc(pdb, 'families/fam1/activities/ic1'), { icon: 'unicorn' }));
   });
 });
