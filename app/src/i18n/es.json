@@ -308,6 +308,13 @@
     "permissionTimeout": "El navegador no terminó de pedir el permiso. Si viste la pregunta, respóndela e intenta otra vez. Si no apareció (pasa con Samsung Internet), ábrela en Chrome, instálala desde ahí y activa las notificaciones.",
     "phoneTimeout": "Google no terminó de registrar este teléfono. Apaga la VPN o el bloqueador de anuncios si usas uno, prueba con otra red, reinicia el teléfono e intenta otra vez."
   },
+  "signOut": {
+    "title": "Sesión de adulto",
+    "button": "Cerrar sesión",
+    "confirm": "¿Cerrar la sesión de adulto en este teléfono? Los niños siguen con sus perfiles. Para volver necesitarás tu correo y contraseña.",
+    "yes": "Sí, cerrar sesión",
+    "no": "No"
+  },
   "pin": {
     "title": "PIN de adulto",
     "help": "Sirve para que el niño no entre por accidente a la vista de adulto. No es una contraseña de seguridad.",

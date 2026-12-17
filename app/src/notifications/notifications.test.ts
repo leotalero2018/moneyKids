@@ -5,7 +5,8 @@ import { kv } from '../lib/storage.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { fakePush } from '../test/fakePush.js';
 import {
-  LIMITS, dismissPrompt, notificationState, promptDismissed, refresh, turnOff, turnOn, type Owner,
+  LIMITS, dismissPrompt, forgetPhoneOnSignOut, notificationState, promptDismissed, refresh, turnOff, turnOn,
+  type Owner,
 } from './notifications.js';
 
 const familyId = 'famN';
@@ -230,5 +231,30 @@ describe('the inbox card', () => {
     expect(promptDismissed()).toBe(false);
     dismissPrompt();
     expect(promptDismissed()).toBe(true);
+  });
+});
+
+describe('forgetPhoneOnSignOut', () => {
+  it('stops this phone getting the parent\'s notifications', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    expect(await phones()).toHaveLength(1);
+    await forgetPhoneOnSignOut(db, push, owner);
+    expect(await phones()).toHaveLength(0);
+    expect(await notificationState(push, owner.uid)).toBe('off');
+  });
+
+  it('leaves alone a phone that was never on, and never throws', async () => {
+    const { push } = fakePush();
+    await expect(forgetPhoneOnSignOut(db, push, owner)).resolves.toBeUndefined();
+    await disableNetwork(db);
+    try {
+      kv().setItem('mk.notify.on', owner.uid);
+      // offline: it gives up within the limit instead of blocking the sign-out
+      await expect(forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, saveMs: 50, dropMs: 50 }))
+        .resolves.toBeUndefined();
+    } finally {
+      await enableNetwork(db);
+    }
   });
 });

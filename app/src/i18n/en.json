@@ -308,6 +308,13 @@
     "permissionTimeout": "The browser did not finish asking for permission. If you saw the question, answer it and try again. If it never appeared (it happens with Samsung Internet), open the app in Chrome, install it from there and turn on notifications.",
     "phoneTimeout": "Google did not finish registering this phone. Turn off your VPN or ad blocker if you use one, try another network, restart the phone and try again."
   },
+  "signOut": {
+    "title": "Adult session",
+    "button": "Sign out",
+    "confirm": "Sign the adult out of this phone? The kids keep their profiles. To come back you'll need your email and password.",
+    "yes": "Yes, sign out",
+    "no": "No"
+  },
   "pin": {
     "title": "Adult PIN",
     "help": "Keeps a kid from wandering into the adult view by accident. It is not a security password.",

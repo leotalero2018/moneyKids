@@ -100,6 +100,22 @@ export async function turnOff(
 }
 
 /**
+ * Signing out: this phone must stop getting this parent's pushes (on a kid's
+ * phone they would land with the kid). Never throws and never waits past the
+ * limits, so it cannot block the sign-out itself.
+ */
+export async function forgetPhoneOnSignOut(
+  db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
+): Promise<void> {
+  if (!isOn(owner.uid)) return;
+  try {
+    await within(turnOff(db, push, owner, limits), limits.saveMs + limits.dropMs, 'save-timeout');
+  } catch {
+    console.warn('could not remove this phone from notifications at sign-out');
+  }
+}
+
+/**
  * Keeps this phone reachable: tokens change, and only an open app learns the
  * new one. Runs unasked, so it never throws; the next start tries again.
  */
