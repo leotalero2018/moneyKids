@@ -72,11 +72,14 @@ const es: Guide = {
       id: 'money', icon: '🐷', title: 'Saldo, ahorro y deducciones',
       body: [
         'Cada niño tiene dos saldos: "para gastar" y "ahorro". Solo el servidor de la app puede cambiarlos, ' +
-        'y solo al aprobar una factura o registrar un pago; nadie puede editarlos a mano.',
+        'y solo al aprobar una factura, registrar un pago o al quitar dinero por un castigo; nadie puede editarlos a mano.',
         'Las deducciones (⚙️ Ajustes) imitan un sueldo de verdad: por ejemplo, el paquete inicial manda 20% al ahorro ' +
         'y retiene 10% como "impuesto familiar". Se encienden por niño en 🧒 Niños: conviene empezar sin ' +
         'ellas con los más pequeños y activarlas cuando entiendan la idea.',
         'En su recibo, tu hijo ve lo que le aprobaste, lo que fue al ahorro, lo retenido y lo que le quedó para gastar.',
+        'Quitar dinero (📈 Progreso → Billetera) sirve como castigo. Eliges qué pasó y cuánto, y tu hijo ve el motivo; ' +
+        'a los pequeños la app se lo lee. Sale solo de lo que tiene para gastar: nunca toca su ahorro ni su mapa. ' +
+        'Espera a estar en calma antes de hacerlo, y si te equivocaste, toca Devolver en Movimientos.',
       ],
     },
     {
@@ -176,11 +179,14 @@ const en: Guide = {
       id: 'money', icon: '🐷', title: 'Balance, savings and deductions',
       body: [
         'Each kid has two balances: "to spend" and "savings". Only the app\'s server can change them, and only ' +
-        'when an invoice is approved or a payout recorded; nobody can edit them by hand.',
+        'when an invoice is approved, a payout is recorded, or money is taken away as a punishment; nobody can edit them by hand.',
         'Deductions (⚙️ Settings) mimic a real paycheck: the starter pack sends 20% to savings and withholds 10% ' +
         'as a "family tax". Turn them on per kid in 🧒 Kids: start without them for the youngest and switch ' +
         'them on once the idea clicks.',
         'On their pay stub, your kid sees what you approved, what went to savings, what was withheld, and what is left to spend.',
+        'Take money away (📈 Progress → Wallet) works as a punishment. You choose what happened and how much, and your kid sees ' +
+        'why; for young kids the app reads it aloud. It only comes out of what they can spend: never their savings or their map. ' +
+        'Wait until you are calm, and if you got it wrong, tap Give back under Movements.',
       ],
     },
     {

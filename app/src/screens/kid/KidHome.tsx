@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { collection, query, where } from 'firebase/firestore';
@@ -16,6 +17,8 @@ import { useNarration, useVoice } from '../../voice/VoiceContext.js';
 import { amountClips } from '../../voice/amountClips.js';
 import { Celebrate } from '../../components/Celebrate.js';
 import { useApprovalCelebration, type CelebrationInvoice } from '../../kid/useApprovalCelebration.js';
+import { usePunishmentNotice } from '../../kid/usePunishmentNotice.js';
+import { PunishmentCard } from '../../components/PunishmentCard.js';
 import { Spinner } from '../../components/Spinner.js';
 import { formatMinor } from '@money-kids/shared';
 import { coinPilesFor } from '../../lib/coinPiles.js';
@@ -33,7 +36,7 @@ export function KidHome() {
   const { locale } = useCurrencyAndLocale();
 
   const { say, replayCurrent } = useVoice();
-  useNarration('home_welcome', { auto: ageMode === '5-8' });
+  const punishment = usePunishmentNotice(familyId, kidId);
 
   const activities = useCollection<OfferedActivity>(
     familyId
@@ -56,10 +59,34 @@ export function KidHome() {
   const { pending, dismiss } = useApprovalCelebration({
     familyId: familyId ?? '', kidId: kidId ?? '', invoices: mine.docs, loading: mine.loading, fromCache: mine.fromCache,
   });
+
+  // the welcome waits until there is nothing more important to say. One tick
+  // late on purpose: a celebration settles one render after its data arrives
+  const calm = !mine.loading && !pending && !punishment.loading && !punishment.notice;
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if (!calm) { setWelcome(false); return; }
+    const timer = setTimeout(() => setWelcome(true), 0);
+    return () => clearTimeout(timer);
+  }, [calm]);
+  useNarration('home_welcome', { auto: ageMode === '5-8' && welcome });
+
   const celebration = pending && (
     <Celebrate
       net={pending.net} savings={pending.savings}
       currency={family?.currency ?? 'COP'} onDone={dismiss}
+    />
+  );
+
+  // one thing at a time: a celebration first, and only then this
+  const showPunishment = punishment.notice !== null && !mine.loading && !pending && status === 'ready' && !!kid;
+  const { markShown } = punishment;
+  useEffect(() => { if (showPunishment) markShown(); }, [showPunishment, markShown]);
+  const punished = showPunishment && punishment.notice && kid && (
+    <PunishmentCard
+      key={punishment.notice.id}
+      entry={punishment.notice} balance={kid.spendableBalance} currency={family?.currency ?? 'COP'}
+      autoSpeak={ageMode === '5-8'} onDone={punishment.dismiss}
     />
   );
 
@@ -103,6 +130,7 @@ export function KidHome() {
     return (
       <div className={styles.screen}>
         {celebration}
+        {punished}
         <div className={styles.pigTop}>
           <Pig size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </div>
@@ -154,6 +182,7 @@ export function KidHome() {
   return (
     <div className={ageMode === '12-16' ? `${styles.screen} ${styles.dense}` : styles.screen}>
       {celebration}
+      {punished}
       {heading}
 
       <div className={styles.balances}>

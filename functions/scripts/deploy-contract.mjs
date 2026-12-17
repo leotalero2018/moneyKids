@@ -21,12 +21,14 @@ export const EXPECTED_CALLABLES = [
   'onHelperTurn',
   'onActivityRequest',
   'onInvoiceEvent',
+  'punishKid',
   'recordPayout',
   'requestActivity',
   'revokeKidAccess',
   'searchIdeas',
   'setDeductionRules',
   'startHelperSession',
+  'undoPunishment',
 ];
 
 // Anything NOT listed here must be inlined into the bundle. Adding an entry

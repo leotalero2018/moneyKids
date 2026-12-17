@@ -65,6 +65,56 @@ function renderHistory() {
   );
 }
 
+describe('money taken away', () => {
+  const ledger = (id: string, data: object) => seedDoc(`families/${familyId}/ledger/${id}`, {
+    kidId: 'k1', type: 'punishment', balance: 'spendable', amount: 2000, note: '', createdBy: 'p1', ...data,
+  });
+
+  it('listed after the invoices, newest first, saying which came back; never a sibling’s', async () => {
+    await seedHistory(2016);
+    await ledger('p_old', { reason: 'hit', note: 'Pídele perdón', at: new Date('2026-09-05T12:00:00') });
+    await ledger('p_new', { reason: 'xyz', amount: 500, note: 'Algo nuevo', at: new Date('2026-09-09T12:00:00') });
+    await ledger('undo_p_old', { type: 'punishment-undo', undoes: 'p_old', at: new Date('2026-09-06T12:00:00') });
+    await ledger('p_sib', { kidId: 'k2', reason: 'lie', note: 'De mi hermano', at: new Date('2026-09-07T12:00:00') });
+    renderHistory();
+    const heading = await screen.findByRole('heading', { name: 'Dinero que me quitaron' });
+    const invoice = await screen.findByTestId('invoice-appr1');
+    expect(invoice.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const rows = screen.getAllByTestId(/^punishment-/);
+    expect(rows.map((r) => r.dataset.testid)).toEqual(['punishment-p_new', 'punishment-p_old']);
+    expect(rows[1]).toHaveTextContent('👊');
+    expect(rows[1]).toHaveTextContent(/porque pegaste/i);
+    expect(rows[1]).toHaveTextContent('“Pídele perdón”');
+    expect(rows[1]).toHaveTextContent(/5.*sept?/);
+    expect(rows[1]).toHaveTextContent(/−\s*\$\s*2\.000/);
+    expect(rows[1]).toHaveTextContent('Te lo devolvieron');
+    expect(rows[0]).toHaveTextContent('“Algo nuevo”');
+    expect(rows[0]).not.toHaveTextContent(/Te lo devolvieron|kidPunish/);
+    expect(screen.queryByText(/De mi hermano/)).toBeNull();
+  });
+
+  it('nothing taken: no section at all', async () => {
+    await seedHistory(2016);
+    renderHistory();
+    await screen.findByTestId('invoice-appr1');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.queryByText('Dinero que me quitaron')).toBeNull();
+  });
+
+  it('no invoices yet, but a punishment: both the invitation and the list', async () => {
+    await seedHistory(2016);
+    for (const id of ['appr1', 'sent1']) {
+      await seedDoc(`families/${familyId}/invoices/${id}`, {
+        kidId: 'k2', activityId: null, description: 'x', photoPaths: [], status: 'sent', requestedAmount: 1, eventCount: 1, createdAt: new Date(),
+      });
+    }
+    await ledger('p1', { reason: 'mess', at: new Date() });
+    renderHistory();
+    expect(await screen.findByTestId('punishment-p1')).toHaveTextContent('🧸');
+    expect(screen.getByRole('link', { name: /⭐|actividad|ganar/i })).toBeInTheDocument();
+  });
+});
+
 describe('KidInvoices', () => {
   it('lists only this kid’s invoices, newest first', async () => {
     await seedHistory(2016);

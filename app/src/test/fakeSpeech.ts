@@ -10,6 +10,8 @@ export interface FakeSpeech {
   spoken: Spoken[];
   cancelCount: number;
   resumeCount: number;
+  /** true: speak() is accepted but nothing sounds, as before the first tap on some phones */
+  blocked: boolean;
   setVoices(v: FakeVoice[]): void;
   /** Fire the last utterance's error event, as a failing engine would. */
   fail(error: string): void;
@@ -17,7 +19,7 @@ export interface FakeSpeech {
 
 let installed: { prevSynth: unknown; prevUtter: unknown } | null = null;
 
-export function installFakeSpeech(opts?: { voices?: FakeVoice[] }): FakeSpeech {
+export function installFakeSpeech(opts?: { voices?: FakeVoice[]; blocked?: boolean }): FakeSpeech {
   uninstallFakeSpeech();
   let voices: FakeVoice[] = opts?.voices ?? [{ lang: 'es-CO', name: 'es' }, { lang: 'en-US', name: 'en' }];
   const target = new EventTarget();
@@ -25,14 +27,17 @@ export function installFakeSpeech(opts?: { voices?: FakeVoice[] }): FakeSpeech {
     spoken: [],
     cancelCount: 0,
     resumeCount: 0,
+    blocked: opts?.blocked ?? false,
     setVoices(v) { voices = v; target.dispatchEvent(new Event('voiceschanged')); },
     fail(error) { last?.onerror?.({ error }); },
   };
   let last: { onerror?: ((e: { error: string }) => void) | null } | null = null;
   const synth = {
     getVoices: () => voices,
-    speak: (u: { text: string; lang: string; rate: number; onerror?: ((e: { error: string }) => void) | null }) => {
+    speak: (u: { text: string; lang: string; rate: number; onstart?: (() => void) | null; onerror?: ((e: { error: string }) => void) | null }) => {
       last = u;
+      if (fake.blocked) return;
+      u.onstart?.();
       fake.spoken.push({ text: u.text, lang: u.lang, rate: u.rate });
     },
     resume: () => { fake.resumeCount++; },

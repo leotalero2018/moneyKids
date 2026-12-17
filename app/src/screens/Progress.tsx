@@ -16,11 +16,14 @@ import { avatarEmoji } from '../lib/avatars.js';
 import { displayName } from '../lib/kidName.js';
 import { PILLARS, type Pillar } from '../lib/catalog.js';
 import {
-  addWeeks, reasonFor, weekStart, weekSummary, weeklyCounts, withRunningBalance,
+  addWeeks, isMoneyOut, reasonFor, weekStart, weekSummary, weeklyCounts, withRunningBalance,
   type LedgerRow, type ProgressInvoice,
 } from '../lib/progress.js';
 import { HelperConversations, useWeekSessions } from '../helper/HelperConversations.js';
+import { PunishmentUndo } from '../components/PunishmentUndo.js';
+import { knownReason, REASON_PICTURE } from '../lib/punishments.js';
 import { PayoutForm, type PayoutKid } from './Payouts.js';
+import { PunishForm } from './PunishForm.js';
 import styles from './Progress.module.css';
 
 const PAGE = 20;
@@ -91,6 +94,11 @@ function KidReport({ familyId, currency, language, kid }: {
   ));
   const activities = useCollection<Activity>(query(collection(db, `families/${familyId}/activities`)));
 
+  // both parents can punish and return: the history says who did
+  const members = useCollection<{ displayName?: string }>(query(collection(db, `families/${familyId}/members`)));
+  // a parent who signed up by email has the whole address as their name
+  const memberName = (uid?: string) => members.docs.find((m) => m.id === uid)?.displayName?.split('@')[0];
+
   // "Ver más" changes the ledger query, and for that render the hook has no
   // docs yet: keep showing the previous page instead of an empty wallet
   const lastLedger = useRef<RawLedger[]>([]);
@@ -115,6 +123,8 @@ function KidReport({ familyId, currency, language, kid }: {
   const trend = weeklyCounts(invoices, ledgerAt, week);
   const maxCount = Math.max(1, ...trend.map((w) => w.count));
   const wallet = withRunningBalance(ledger, kid.spendableBalance, kid.savingsBalance);
+  // a return is always newer than its punishment, so it is always loaded with it
+  const returned = new Set(ledger.map((e) => e.undoes).filter(Boolean));
   const activityFor = (id: string | null) => activities.docs.find((a) => a.id === id);
   const fmtDay = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString(locale, opts);
   const delta = summary.count - previous.count;
@@ -222,24 +232,40 @@ function KidReport({ familyId, currency, language, kid }: {
 
       <h2 className={styles.walletTitle}>{t('progress.wallet')}</h2>
       <PayoutForm familyId={familyId} currency={currency} kid={kid} />
+      <PunishForm familyId={familyId} currency={currency} kid={kid} />
       <Card label={t('progress.movements')}>
         <h3>{t('progress.movements')}</h3>
         {wallet.length === 0 && !rawLedger.loading && <p className={styles.muted}>{t('progress.noMovements')}</p>}
         <ul className={styles.ledger} data-testid="wallet">
-          {wallet.map((e) => (
+          {wallet.map((e) => {
+            const reason = e.type === 'punishment' ? knownReason(e.reason) : null;
+            const by = e.type === 'punishment' || e.type === 'punishment-undo' ? memberName(e.createdBy) : undefined;
+            return (
             <li key={e.id} data-testid={`entry-${e.id}`}>
               <span className={styles.muted}>{fmtDay(e.at, { day: 'numeric', month: 'short' })}</span>
               <span className={styles.entryType}>
-                {t(`payouts.types.${e.type}`)}{e.note ? ` — ${e.note}` : ''}
+                {e.type === 'punishment' && <span aria-hidden="true">{REASON_PICTURE[reason ?? 'other']} </span>}
+                {t(`payouts.types.${e.type}`)}
+                {reason && `: ${t(`punish.reasons.${reason}`).toLocaleLowerCase(locale)}`}
+                {e.note ? ` — ${e.note}` : ''}
+                {by && <span className={styles.by}> · {by}</span>}
               </span>
-              <span className={e.type === 'payout' ? styles.minus : styles.plus}>
-                {e.type === 'payout' ? '−' : '+'}<Money amount={e.amount} />
+              <span className={isMoneyOut(e.type) ? styles.minus : styles.plus}>
+                {isMoneyOut(e.type) ? '−' : '+'}<Money amount={e.amount} />
               </span>
               <span className={styles.after} data-testid="after">
                 {t(e.balance === 'savings' ? 'progress.savingsAfter' : 'progress.spendableAfter')} <Money amount={e.after} />
               </span>
+              {e.type === 'punishment' && (
+                <div className={styles.undo}>
+                  {returned.has(e.id)
+                    ? <span className={styles.muted}>{t('punish.returned')}</span>
+                    : <PunishmentUndo familyId={familyId} punishmentId={e.id} amount={e.amount} kidName={displayName(kid.name)} />}
+                </div>
+              )}
             </li>
-          ))}
+            );
+          })}
         </ul>
         {ledgerDocs.length >= PAGE * pages && (
           <Button variant="secondary" onClick={() => setPages(pages + 1)}>{t('progress.more')}</Button>

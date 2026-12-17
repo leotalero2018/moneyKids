@@ -9,6 +9,7 @@ import { Money } from '../../components/Money.js';
 import { Spinner } from '../../components/Spinner.js';
 import { ErrorBanner } from '../../components/ErrorBanner.js';
 import { ActivityIcon } from '../../components/ActivityIcon.js';
+import { PunishmentList } from '../../components/PunishmentList.js';
 import { Pig } from '../../components/Pig.js';
 import type { InvoiceDoc } from '../../lib/invoiceActions.js';
 import { STATUS_ICON, invoiceTitle, type ActivityRef } from '../../lib/kidInvoiceView.js';
@@ -149,6 +150,7 @@ export function KidInvoices() {
           );
         })}
       </ul>
+      {familyId && kidId && <PunishmentList familyId={familyId} kidId={kidId} />}
     </div>
   );
 }
