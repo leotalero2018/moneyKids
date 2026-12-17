@@ -39,6 +39,18 @@ describe('ledger', () => {
     }));
     await assertFails(updateDoc(doc(pdb, 'families/fam1/ledger/credit_inv1'), { amount: 999999 }));
   });
+  it('punishments: only the server writes them; a kid lists their own', async () => {
+    const entry = {
+      kidId: 'k1', type: 'punishment', balance: 'spendable', amount: 100, reason: 'hit', note: '', createdBy: 'p1', at: new Date(),
+    };
+    const kdb = kidCtx(env, 'fam1', 'k1').firestore();
+    await assertFails(setDoc(doc(parentCtx(env, 'p1').firestore(), 'families/fam1/ledger/punishment_x'), entry));
+    await assertFails(setDoc(doc(kdb, 'families/fam1/ledger/punishment_x'), entry));
+    const of = (kidId: string) => getDocs(query(collection(kdb, 'families/fam1/ledger'),
+      where('kidId', '==', kidId), where('type', 'in', ['punishment', 'punishment-undo'])));
+    await assertSucceeds(of('k1'));
+    await assertFails(of('k2'));
+  });
 });
 
 describe('joinCodes', () => {

@@ -9,6 +9,7 @@ import { createJoinCodeCore, mintKidTokenCore, revokeKidAccessCore } from './joi
 import { approveInvoiceCore } from './approval.js';
 import { acceptCounterOfferCore } from './counterOffer.js';
 import { recordPayoutCore } from './payout.js';
+import { punishKidCore, undoPunishmentCore } from './punishment.js';
 import { setDeductionRulesCore } from './deductionRules.js';
 import { createParentInviteCore, acceptParentInviteCore } from './parentInvites.js';
 import { startHelperSessionCore } from './helperSession.js';
@@ -40,6 +41,12 @@ export const acceptCounterOffer = onCall(async (req) =>
 
 export const recordPayout = onCall(async (req) =>
   recordPayoutCore(getFirestore(), req.auth, req.data));
+
+export const punishKid = onCall(async (req) =>
+  punishKidCore(getFirestore(), req.auth, req.data));
+
+export const undoPunishment = onCall(async (req) =>
+  undoPunishmentCore(getFirestore(), req.auth, req.data));
 
 export const setDeductionRules = onCall(async (req) =>
   setDeductionRulesCore(getFirestore(), req.auth, req.data));

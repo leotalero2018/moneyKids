@@ -6,3 +6,4 @@ export * from './ageMode.js';
 export * from './helper.js';
 export * from './catalog.js';
 export * from './ideas.js';
+export * from './punishment.js';
