@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { signOut } from 'firebase/auth';
 import { kidBundle } from '../firebase.js';
 import { forgetKidProfile, listKidProfiles, rememberKidProfile } from './kidProfiles.js';
-import { kidLaunchDone, resetKidLaunchForTests, shouldOpenKidApp } from './kidLaunch.js';
+import { kidLaunchDone, resetKidLaunchForTests, shouldOpenKidApp, shouldOpenKidAppWhileLocked } from './kidLaunch.js';
 
 afterEach(() => { for (const p of listKidProfiles()) forgetKidProfile(p.appName); });
 
@@ -34,5 +34,24 @@ describe('shouldOpenKidApp', () => {
     resetKidLaunchForTests(false);
     rememberKidProfile({ appName: 'kid', kidId: 'k1', familyId: 'f1', name: 'Mia' });
     expect(await shouldOpenKidApp()).toBe(false);
+  });
+});
+
+describe('shouldOpenKidAppWhileLocked (a parent is signed in, the adult view locked)', () => {
+  it('opens the kid app at a launch at / when a kid has joined, once', () => {
+    resetKidLaunchForTests(true);
+    rememberKidProfile({ appName: 'kid', kidId: 'k1', familyId: 'f1', name: 'Mia' });
+    expect(shouldOpenKidAppWhileLocked()).toBe(true);
+    expect(shouldOpenKidAppWhileLocked()).toBe(true); // same answer when asked twice
+    kidLaunchDone();
+    expect(shouldOpenKidAppWhileLocked()).toBe(false); // a later "/" is a choice
+  });
+
+  it('stays put with no kid on this phone, or when not launched at /', () => {
+    resetKidLaunchForTests(true);
+    expect(shouldOpenKidAppWhileLocked()).toBe(false);
+    resetKidLaunchForTests(false);
+    rememberKidProfile({ appName: 'kid', kidId: 'k1', familyId: 'f1', name: 'Mia' });
+    expect(shouldOpenKidAppWhileLocked()).toBe(false);
   });
 });
