@@ -1,0 +1,14 @@
+.card {
+  padding: var(--s-4); margin-bottom: var(--s-4); text-align: center;
+  border: 2px solid var(--c-line); border-radius: var(--radius);
+  background: var(--c-surface); box-shadow: var(--shadow);
+}
+.card p { margin: var(--s-2) 0; }
+.picture { font-size: 3rem; line-height: 1.2; }
+.what { font-size: var(--f-title); font-weight: 700; }
+.note { color: var(--c-ink-soft); overflow-wrap: anywhere; }
+.actions { display: flex; justify-content: center; align-items: center; gap: var(--s-3); margin-top: var(--s-3); }
+.listen {
+  min-width: var(--tap); min-height: var(--tap); font-size: 1.5rem; cursor: pointer;
+  border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-surface);
+}

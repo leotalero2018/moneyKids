@@ -228,6 +228,23 @@
     "undoYes": "Sí, devolver",
     "returned": "Devuelto"
   },
+  "kidPunish": {
+    "takenWhy": "Te quitaron {{amount}} {{why}}.",
+    "taken": "Te quitaron {{amount}}.",
+    "returned": "Te devolvieron {{amount}}.",
+    "why": {
+      "hit": "porque pegaste",
+      "shout": "porque gritaste",
+      "mess": "porque no recogiste",
+      "ignored": "porque no hiciste caso",
+      "lie": "porque dijiste mentiras"
+    },
+    "now": "Ahora tienes {{amount}}.",
+    "ok": "Entendido",
+    "listen": "Escuchar",
+    "listTitle": "Dinero que me quitaron",
+    "givenBack": "Te lo devolvieron"
+  },
   "deductions": {
     "title": "Deducciones",
     "help": "Se aplican cuando apruebas una factura. Se pueden apagar por niño.",

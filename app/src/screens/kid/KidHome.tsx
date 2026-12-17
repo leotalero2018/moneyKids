@@ -16,6 +16,8 @@ import { useNarration, useVoice } from '../../voice/VoiceContext.js';
 import { amountClips } from '../../voice/amountClips.js';
 import { Celebrate } from '../../components/Celebrate.js';
 import { useApprovalCelebration, type CelebrationInvoice } from '../../kid/useApprovalCelebration.js';
+import { usePunishmentNotice } from '../../kid/usePunishmentNotice.js';
+import { PunishmentCard } from '../../components/PunishmentCard.js';
 import { Spinner } from '../../components/Spinner.js';
 import { formatMinor } from '@money-kids/shared';
 import { coinPilesFor } from '../../lib/coinPiles.js';
@@ -33,7 +35,9 @@ export function KidHome() {
   const { locale } = useCurrencyAndLocale();
 
   const { say, replayCurrent } = useVoice();
-  useNarration('home_welcome', { auto: ageMode === '5-8' });
+  const punishment = usePunishmentNotice(familyId, kidId);
+  // the welcome waits until we know there is nothing more important to say
+  useNarration('home_welcome', { auto: ageMode === '5-8' && !punishment.loading && !punishment.notice });
 
   const activities = useCollection<OfferedActivity>(
     familyId
@@ -60,6 +64,14 @@ export function KidHome() {
     <Celebrate
       net={pending.net} savings={pending.savings}
       currency={family?.currency ?? 'COP'} onDone={dismiss}
+    />
+  );
+
+  // one thing at a time: a celebration first, and only then this
+  const punished = punishment.notice && !mine.loading && !pending && kid && (
+    <PunishmentCard
+      entry={punishment.notice} balance={kid.spendableBalance} currency={family?.currency ?? 'COP'}
+      autoSpeak={ageMode === '5-8'} onDone={punishment.dismiss}
     />
   );
 
@@ -103,6 +115,7 @@ export function KidHome() {
     return (
       <div className={styles.screen}>
         {celebration}
+        {punished}
         <div className={styles.pigTop}>
           <Pig size={96} label={t('voice.pigReplay')} onTap={replayCurrent} />
         </div>
@@ -154,6 +167,7 @@ export function KidHome() {
   return (
     <div className={ageMode === '12-16' ? `${styles.screen} ${styles.dense}` : styles.screen}>
       {celebration}
+      {punished}
       {heading}
 
       <div className={styles.balances}>

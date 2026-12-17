@@ -228,6 +228,23 @@
     "undoYes": "Yes, give it back",
     "returned": "Given back"
   },
+  "kidPunish": {
+    "takenWhy": "{{amount}} was taken away {{why}}.",
+    "taken": "{{amount}} was taken away.",
+    "returned": "You got {{amount}} back.",
+    "why": {
+      "hit": "because you hit someone",
+      "shout": "because you shouted",
+      "mess": "because you didn’t tidy up",
+      "ignored": "because you didn’t listen",
+      "lie": "because you told lies"
+    },
+    "now": "Now you have {{amount}}.",
+    "ok": "Got it",
+    "listen": "Listen",
+    "listTitle": "Money taken away",
+    "givenBack": "You got it back"
+  },
   "deductions": {
     "title": "Deductions",
     "help": "Applied when you approve an invoice. Can be switched off per kid.",

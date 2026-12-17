@@ -11,6 +11,7 @@ import { clearFirestoreData, seedDoc, signInTestParent, signInTestKid } from '..
 import { KidSessionProvider } from '../../kid/KidSessionContext.js';
 import { VoiceProvider, type VoicePlayer } from '../../voice/VoiceContext.js';
 import { amountClips } from '../../voice/amountClips.js';
+import { installFakeSpeech, uninstallFakeSpeech, type FakeSpeech } from '../../test/fakeSpeech.js';
 import { KidHome } from './KidHome.js';
 import { KidAvatar } from './KidAvatar.js';
 
@@ -191,6 +192,62 @@ describe('KidHome', () => {
     renderHome();
     expect(await screen.findByRole('heading', { name: /Lee un libro/ })).toBeInTheDocument();
     expect(screen.queryByTestId('celebrate')).toBeNull();
+  });
+
+  describe('a punishment', () => {
+    beforeEach(() => { speech = installFakeSpeech(); });
+    afterEach(() => { uninstallFakeSpeech(); });
+    let speech: FakeSpeech;
+
+    const punish = () => seedDoc(`families/${familyId}/ledger/punishment_req-0001`, {
+      kidId: 'k1', type: 'punishment', balance: 'spendable', amount: 2000, reason: 'hit', note: 'Pídele perdón',
+      createdBy: 'p1', at: new Date(),
+    });
+    const said = () => play.mock.calls.flatMap(([urls]) => urls).join(' ');
+
+    it('5-8: shows and reads it instead of the welcome, which comes after Entendido', async () => {
+      const code = await seedAll(false, '5-8');
+      await punish();
+      await signInTestKid(code);
+      renderHome();
+      const card = await screen.findByTestId('punishment-card');
+      expect(card).toHaveTextContent(/porque pegaste/);
+      expect(card).toHaveTextContent(/Ahora tienes \$\s*7\.000/);
+      await waitFor(() => expect(speech.spoken).toHaveLength(1));
+      expect(said()).not.toContain('home_welcome');
+      await userEvent.click(within(card).getByRole('button', { name: 'Entendido' }));
+      expect(screen.queryByTestId('punishment-card')).toBeNull();
+      await waitFor(() => expect(said()).toContain('home_welcome'));
+    });
+
+    it('5-8: waits for a celebration to finish before showing or talking', async () => {
+      const code = await seedAll(false, '5-8');
+      await punish();
+      await seedDoc(`families/${familyId}/invoices/new1`, {
+        kidId: 'k1', activityId: null, description: 'ya', photoPaths: [], status: 'approved',
+        requestedAmount: 1000, approvedAmount: 1000, netAmount: 1000, deductions: [], eventCount: 2, createdAt: new Date(),
+      });
+      localStorage.setItem('mk.celebrated.famHome.k1', '[]');
+      await signInTestKid(code);
+      renderHome();
+      await screen.findByTestId('celebrate');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(screen.queryByTestId('punishment-card')).toBeNull();
+      expect(speech.spoken).toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+      expect(await screen.findByTestId('punishment-card')).toBeInTheDocument();
+      await waitFor(() => expect(speech.spoken).toHaveLength(1));
+    });
+
+    it.each(['8-12', '12-16'])('%s: shows it and says nothing by itself', async (mode) => {
+      const code = await seedAll(false, mode);
+      await punish();
+      await signInTestKid(code);
+      renderHome();
+      expect(await screen.findByTestId('punishment-card')).toHaveTextContent('“Pídele perdón”');
+      await new Promise((r) => setTimeout(r, 500));
+      expect(speech.spoken).toHaveLength(0);
+    });
   });
 
   it('lists only active activities, with their suggested price', async () => {
