@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { trackAction } from '../lib/actionLoader.js';
 import { useTranslation } from 'react-i18next';
 import { collection, deleteDoc, doc, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
@@ -50,6 +50,8 @@ export function Activities() {
   const [category, setCategory] = useState<Pillar>('learn');
   // null until the parent picks one, so the icon keeps following the pillar
   const [pickedIcon, setPickedIcon] = useState<ActivityIconId | null>(null);
+  /** counts edits to the new-activity form, to tell whether one came after a save */
+  const edits = useRef(0);
   const icon = pickedIcon ?? PILLAR_ICON[category];
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editIcon, setEditIcon] = useState<ActivityIconId>('book');
@@ -96,6 +98,7 @@ export function Activities() {
     }
     setCreateError(null);
     const uid = auth.currentUser!.uid;
+    const sentAt = edits.current;
     try {
       await setDoc(doc(collection(db, `families/${familyId}/activities`)), {
         titleEs: title.trim(), titleEn: title.trim(),
@@ -109,6 +112,10 @@ export function Activities() {
     }
     // the form just resetting looked like nothing happened
     setCreated(true);
+    // the list shows the new activity before the server confirms it, so the
+    // parent may already be filling in the next one: never clear the form
+    // under their fingers
+    if (edits.current !== sentAt) return;
     setTitle('');
     setDescription('');
     setPrice('');
@@ -222,6 +229,9 @@ export function Activities() {
       )}
 
       <Card label={t('activities.create')}>
+        {/* change events bubble here from every field; display: contents keeps
+            the card's layout exactly as it was */}
+        <div style={{ display: 'contents' }} onChange={() => { edits.current += 1; }}>
         <label htmlFor="act-title">{t('activities.titleField')}</label>
         <input id="act-title" value={title} onChange={(e) => setTitle(e.target.value)} />
         <label htmlFor="act-desc">{t('activities.description')}</label>
@@ -256,6 +266,7 @@ export function Activities() {
           />
           {t('activities.repeatable')}
         </label>
+        </div>
         {createError && <ErrorBanner message={createError} />}
         {created && <p role="status">{t('activities.created')}</p>}
         <Button onClick={create}>{t('activities.create')}</Button>

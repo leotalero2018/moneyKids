@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { addDoc, collection, doc, getDocsFromServer, serverTimestamp, writeBatch } from 'firebase/firestore';
+import {
+  addDoc, collection, disableNetwork, doc, enableNetwork, getDocsFromServer, serverTimestamp, writeBatch,
+} from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { initI18n } from '../i18n/index.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
@@ -91,12 +93,40 @@ describe('Activities', () => {
     expect(activities.size).toBe(0);
   });
 
+  it('keeps what the parent typed next while the last save is still confirming', async () => {
+    renderScreen();
+    const titleBox = await screen.findByLabelText(/título/i);
+    await userEvent.type(titleBox, 'Primera');
+    await userEvent.type(screen.getByLabelText(/precio/i), '3000');
+    // offline, the save waits for the server, but the list already shows it
+    await disableNetwork(db);
+    try {
+      await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
+      expect(await screen.findByRole('heading', { name: 'Primera' })).toBeInTheDocument();
+      // the parent goes on to the next one before the server confirms
+      await userEvent.clear(titleBox);
+      await userEvent.type(titleBox, 'Segunda');
+    } finally {
+      await enableNetwork(db);
+    }
+    await waitFor(async () => {
+      expect((await getDocsFromServer(collection(db, `families/${familyId}/activities`))).size).toBe(1);
+    });
+    await screen.findByRole('status'); // the first save has settled
+    // nothing changes under the parent's fingers, not even the price they kept
+    expect(titleBox).toHaveValue('Segunda');
+    expect(screen.getByLabelText(/precio/i)).toHaveValue('3000');
+  });
+
   it('confirms when an activity was created', async () => {
     renderScreen();
     await userEvent.type(await screen.findByLabelText(/título/i), 'Lava los platos');
     await userEvent.type(screen.getByLabelText(/precio/i), '2000');
     await userEvent.click(screen.getByRole('button', { name: /crear actividad/i }));
     expect(await screen.findByRole('status')).toHaveTextContent(/actividad creada/i);
+    // left untouched, the form clears for the next one
+    expect(screen.getByLabelText(/título/i)).toHaveValue('');
+    expect(screen.getByLabelText(/precio/i)).toHaveValue('');
   });
 
   it('offers an icon radio group that follows the pillar until one is picked', async () => {
