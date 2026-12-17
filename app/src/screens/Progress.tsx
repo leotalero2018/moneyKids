@@ -96,7 +96,8 @@ function KidReport({ familyId, currency, language, kid }: {
 
   // both parents can punish and return: the history says who did
   const members = useCollection<{ displayName?: string }>(query(collection(db, `families/${familyId}/members`)));
-  const memberName = (uid?: string) => members.docs.find((m) => m.id === uid)?.displayName;
+  // a parent who signed up by email has the whole address as their name
+  const memberName = (uid?: string) => members.docs.find((m) => m.id === uid)?.displayName?.split('@')[0];
 
   // "Ver más" changes the ledger query, and for that render the hook has no
   // docs yet: keep showing the previous page instead of an empty wallet

@@ -135,6 +135,15 @@ describe('punishments in the wallet', () => {
     expect(screen.getByTestId('stat-earned')).not.toHaveTextContent(/2[.,]000/);
   });
 
+  it('a parent known only by their email shows without the address', async () => {
+    await punished();
+    await seedDoc(`families/${familyId}/members/${auth.currentUser!.uid}`, { role: 'parent', displayName: 'leo@example.test' });
+    renderProgress();
+    const row = await screen.findByTestId('entry-punishment_req-0001');
+    await waitFor(() => expect(row).toHaveTextContent(/· leo/));
+    expect(row).not.toHaveTextContent('example.test');
+  });
+
   it('returns it after asking once, and then only says it was returned', async () => {
     await punished();
     renderProgress();
