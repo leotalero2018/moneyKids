@@ -288,17 +288,18 @@ describe('forgetPhoneOnSignOut', () => {
     expect(push.disconnect).not.toHaveBeenCalled();
   });
 
-  it('a turn-off that answers late never stops notifications turned on meanwhile', async () => {
+  it('while a turn-off is stuck, turning on says so; once it ends, turning on stays on', async () => {
     const { push, phone } = fakePush();
     await turnOn(db, push, owner);
     let release!: () => void;
-    push.disconnect.mockImplementationOnce((stillWanted = () => true) => new Promise<void>((r) => {
+    push.disconnect.mockImplementationOnce((stillWanted) => new Promise<void>((r) => {
       release = () => { if (stillWanted()) phone.subscribed = false; r(); };
     }));
     await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 50 });
-    await turnOn(db, push, owner);
+    await expect(turnOn(db, push, owner, { ...LIMITS, leaveMs: 50 })).rejects.toMatchObject({ code: 'phone-timeout' });
     release();
     await new Promise((r) => setTimeout(r, 20));
+    expect(await turnOn(db, push, owner)).toBe('on');
     expect(phone.subscribed).toBe(true);
     await finishForgetting(push);
     expect(phone.subscribed).toBe(true);
@@ -320,6 +321,31 @@ describe('forgetPhoneOnSignOut', () => {
     release();
     expect(await on).toBe('on');
     expect(phone.subscribed).toBe(true);
+  });
+
+  it('turning on first finishes a turn-off left undone, so the old subscription is gone', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    expect(phone.subscribed).toBe(true);
+    const order: string[] = [];
+    push.disconnect.mockImplementationOnce(async () => { order.push('stop'); phone.subscribed = false; });
+    push.getToken.mockImplementationOnce(async () => { order.push('token'); phone.subscribed = true; return 'tok2'; });
+    expect(await turnOn(db, push, owner)).toBe('on');
+    expect(order).toEqual(['stop', 'token']);
+  });
+
+  it('when the phone still cannot let go, turning on says so instead of keeping the old one', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValue(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    push.getToken.mockClear();
+    await expect(turnOn(db, push, owner)).rejects.toMatchObject({ code: 'phone-timeout' });
+    expect(push.getToken).not.toHaveBeenCalled();
+    expect(await notificationState(push, owner.uid)).toBe('off');
+    push.disconnect.mockReset();
   });
 
   it('turning notifications on again cancels what was left to do', async () => {

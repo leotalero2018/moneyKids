@@ -25,6 +25,18 @@ describe('webPush.disconnect', () => {
     expect(other.isSubscribed()).toBe(false);
   });
 
+  it('one worker failing does not stop the others letting go, and it still says it failed', async () => {
+    const stuck = registration(true);
+    (stuck.reg.pushManager.getSubscription as unknown as () => Promise<unknown>) = async () => ({ unsubscribe: async () => false });
+    const other = registration(true);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      serviceWorker: { getRegistration: async () => stuck.reg, getRegistrations: async () => [stuck.reg, other.reg] },
+    });
+    await expect(webPush.disconnect(() => true)).rejects.toThrow();
+    expect(other.isSubscribed()).toBe(false);
+  });
+
   it('touches nothing once it is no longer wanted', async () => {
     const one = registration(true);
     vi.stubGlobal('navigator', {

@@ -63,13 +63,19 @@ export const webPush: PushClient = {
     if (!('serviceWorker' in navigator)) return;
     // every worker of this app, not just the page's: whichever one holds the
     // subscription must let go. Not `ready`, which never settles with none
+    let stuck = 0;
     for (const registration of await navigator.serviceWorker.getRegistrations()) {
-      const manager = registration.pushManager;
-      const subscription = await manager?.getSubscription();
-      if (!subscription) continue;
-      if (!stillWanted()) return;
-      await subscription.unsubscribe();
-      if (stillWanted() && await manager.getSubscription()) throw new Error('still subscribed');
+      try {
+        const manager = registration.pushManager;
+        const subscription = await manager?.getSubscription();
+        if (!subscription) continue;
+        if (!stillWanted()) return;
+        const done = await subscription.unsubscribe();
+        if (stillWanted() && (!done || await manager.getSubscription())) stuck += 1;
+      } catch {
+        stuck += 1; // the others must still let go
+      }
     }
+    if (stuck > 0) throw new Error('still subscribed');
   },
 };

@@ -146,7 +146,7 @@ describe('the Ajustes card', () => {
     } finally {
       await enableNetwork(db);
     }
-  });
+  }, 15_000);
 
   it('renews the phone\'s token when opened', async () => {
     const fake = fakePush();

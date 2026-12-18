@@ -86,10 +86,14 @@ export async function turnOn(
   // a parent who answers later than this just taps again: it is remembered
   const answer = await within(push.requestPermission(), limits.askMs, 'permission-timeout');
   if (answer !== 'granted') return notificationState(push, owner.uid);
-  kv().removeItem(DROP_KEY); // wanted again: a late clean-up must not undo this
-  // a turn-off already unsubscribing cannot be stopped: let it finish first,
-  // or it would take away the subscription the new token rides on
-  await within(stopping ?? Promise.resolve(), limits.leaveMs, 'phone-timeout').catch(() => undefined);
+  // A turn-off already unsubscribing cannot be stopped: let it finish, or it
+  // would take away the subscription the new token rides on. One left undone
+  // is finished first: reusing that subscription would bring back the token
+  // of the parent who left, with their record maybe still on the server.
+  if (stopping) await within(stopping, limits.leaveMs, 'phone-timeout').catch(() => undefined);
+  const pending = kv().getItem(DROP_KEY);
+  if (pending !== null) await within(disconnect(push, pending), limits.leaveMs, 'phone-timeout').catch(() => undefined);
+  if (running > 0 || kv().getItem(DROP_KEY) !== null) throw new NotificationsTimeoutError('phone-timeout');
   const token = await within(push.getToken(), limits.registerMs, 'phone-timeout');
   // marked on when the save lands, even after the limit: from then on the
   // server does notify this phone
@@ -126,13 +130,20 @@ export async function turnOff(
 
 /** The phone's part in flight, if any: turning on waits for it (a few seconds at most). */
 let stopping: Promise<void> | null = null;
+/** how many are still running: one stuck past the wait may yet unsubscribe */
+let running = 0;
 
 /** The phone's part. Its mark is cleared only if it is still the current one. */
 function disconnect(push: PushClient, mark: string): Promise<void> {
   const wanted = () => kv().getItem(DROP_KEY) === mark;
   const run = (async () => {
-    await push.disconnect(wanted);
-    if (wanted()) kv().removeItem(DROP_KEY);
+    running += 1;
+    try {
+      await push.disconnect(wanted);
+      if (wanted()) kv().removeItem(DROP_KEY);
+    } finally {
+      running -= 1;
+    }
   })();
   const mine: Promise<void> = run.catch(() => undefined).finally(() => { if (stopping === mine) stopping = null; });
   stopping = mine;
@@ -140,7 +151,7 @@ function disconnect(push: PushClient, mark: string): Promise<void> {
 }
 
 /** test seam: a phone that never answers would hold the next test's turn-on */
-export function forgetStoppingForTests(): void { stopping = null; }
+export function forgetStoppingForTests(): void { stopping = null; running = 0; }
 
 /**
  * Signing out: this phone must stop getting this parent's pushes (on a kid's
