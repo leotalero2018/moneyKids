@@ -10,7 +10,8 @@ export interface Owner { familyId: string; uid: string }
 const DEVICE_KEY = 'mk.notify.device';
 /** holds the uid that turned it on: another parent on this phone is still "off" */
 const ON_KEY = 'mk.notify.on';
-/** a sign-out still has to stop this phone receiving */
+/** a turn-off still has to stop this phone receiving. One per phone, not per
+ *  parent like ON_KEY: the browser has one subscription for the whole app */
 const DROP_KEY = 'mk.notify.drop';
 const DISMISSED_KEY = 'mk.notify.dismissed';
 
@@ -59,11 +60,11 @@ async function remove(db: Firestore, owner: Owner): Promise<void> {
  * No step here is sure to end, or to fail.
  * ask: Samsung Internet's installed app never shows the question nor answers
  *   (v31, seen on a real phone with notifications allowed in Android).
- * register, drop: they go through Google Play Services; registering took 10
+ * register: it goes through Google Play Services; registering took 10
  *   seconds on a healthy Android.
  * leave: a parent signing out is waiting, maybe with no internet.
  */
-export const LIMITS = { askMs: 30_000, registerMs: 60_000, saveMs: 20_000, dropMs: 10_000, leaveMs: 5_000 };
+export const LIMITS = { askMs: 30_000, registerMs: 60_000, saveMs: 20_000, leaveMs: 5_000 };
 
 /** The step that never finished. `code` is shown, so a parent can tell us which. */
 export class NotificationsTimeoutError extends Error {
@@ -94,50 +95,54 @@ export async function turnOn(
   return notificationState(push, owner.uid);
 }
 
+/**
+ * Turns this phone off: by hand, or because the parent is leaving it. The
+ * phone stops receiving first, which needs no internet; the record is only
+ * tidied up, and if it stays, the server drops it when the next push bounces.
+ * Never throws, and waits a few seconds at most.
+ */
 export async function turnOff(
   db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
 ): Promise<void> {
-  // the record first: it is what makes the server send
-  await remove(db, owner);
+  // a fresh mark each time: work from an older turn-off that answers late
+  // must neither stop a phone turned on since, nor clear this one's mark
+  const mark = crypto.randomUUID();
+  kv().setItem(DROP_KEY, mark);
   kv().removeItem(ON_KEY);
-  await within(push.deleteToken(), limits.dropMs, 'phone-timeout').catch(() => undefined);
+  const [phone] = await Promise.allSettled([
+    within(disconnect(push, mark), limits.leaveMs, 'phone-timeout'),
+    within(remove(db, owner), limits.leaveMs, 'save-timeout'),
+  ]);
+  // the record failing is routine offline; the phone failing is retried
+  if (phone.status === 'rejected') console.warn('this phone did not stop receiving yet; it will try again');
 }
 
-/** The phone's part of forgetting; done once it works, however late. */
-async function disconnect(push: PushClient): Promise<void> {
-  await push.disconnect();
-  kv().removeItem(DROP_KEY);
+/** The phone's part. Its mark is cleared only if it is still the current one. */
+async function disconnect(push: PushClient, mark: string): Promise<void> {
+  const wanted = () => kv().getItem(DROP_KEY) === mark;
+  await push.disconnect(wanted);
+  if (wanted()) kv().removeItem(DROP_KEY);
 }
 
 /**
  * Signing out: this phone must stop getting this parent's pushes (on a kid's
- * phone they would land with the kid), also without internet. So the phone
- * stops receiving first, which needs no server; the record is only tidied up,
- * and if it stays, the server drops it when the next push bounces. Never
- * throws, and waits a few seconds at most.
+ * phone they would land with the kid), also without internet.
  */
 export async function forgetPhoneOnSignOut(
   db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
 ): Promise<void> {
   if (!isOn(owner.uid)) return;
-  kv().setItem(DROP_KEY, '1'); // until the phone has done it: see finishForgetting
-  kv().removeItem(ON_KEY);
-  const parts = await Promise.allSettled([
-    within(disconnect(push), limits.leaveMs, 'phone-timeout'),
-    within(remove(db, owner), limits.leaveMs, 'save-timeout'),
-  ]);
-  if (parts.some((p) => p.status === 'rejected')) {
-    console.warn('this phone was not fully removed from notifications at sign-out');
-  }
+  await turnOff(db, push, owner, limits);
 }
 
 /**
- * Finishes what a sign-out could not. Needs nobody signed in. Never throws:
- * the next start, or the internet coming back, tries again.
+ * Finishes what a turn-off could not. Needs nobody signed in. Never throws:
+ * the next start, a return to the app or the internet coming back tries again.
  */
 export async function finishForgetting(push: PushClient): Promise<void> {
-  if (kv().getItem(DROP_KEY) === null) return;
-  await disconnect(push).catch(() => undefined);
+  const mark = kv().getItem(DROP_KEY);
+  if (mark === null) return;
+  await disconnect(push, mark).catch(() => undefined);
 }
 
 /**

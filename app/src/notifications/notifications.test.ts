@@ -178,49 +178,42 @@ describe('refresh', () => {
 });
 
 describe('turnOff', () => {
-  it('removes the phone, then its token', async () => {
-    const { push } = fakePush();
+  it('stops the phone receiving and removes its record', async () => {
+    const { push, phone } = fakePush();
     await turnOn(db, push, owner);
     await turnOff(db, push, owner);
     expect(await phones()).toHaveLength(0);
-    expect(push.deleteToken).toHaveBeenCalledOnce();
+    expect(phone.subscribed).toBe(false);
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
 
-  it('does not wait forever for the phone to drop its token', async () => {
+  it('does not wait forever for the phone', async () => {
     const { push } = fakePush();
     await turnOn(db, push, owner);
-    push.deleteToken.mockReturnValueOnce(new Promise(() => {}));
-    await turnOff(db, push, owner, { ...LIMITS, dropMs: 50 });
+    push.disconnect.mockReturnValueOnce(new Promise(() => {}));
+    await turnOff(db, push, owner, { ...LIMITS, leaveMs: 50 });
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
 
-  it('stays on when the phone could not be removed', async () => {
-    const { push } = fakePush();
-    await turnOn(db, push, owner);
-    // another family's path: the rules refuse the delete
-    await expect(turnOff(db, push, { ...owner, familyId: 'someone-else' })).rejects.toThrow();
-    expect(push.deleteToken).not.toHaveBeenCalled();
-    expect(await notificationState(push, owner.uid)).toBe('on');
-  });
-
-  it('says so when there is no internet, instead of waiting for it', async () => {
-    const { push } = fakePush();
+  it('without internet the phone still stops receiving, quickly', async () => {
+    const { push, phone } = fakePush();
     await turnOn(db, push, owner);
     await disableNetwork(db);
+    const started = Date.now();
     try {
-      await expect(turnOff(db, push, owner)).rejects.toThrow();
+      await turnOff(db, push, owner);
     } finally {
       await enableNetwork(db);
     }
-    expect(await notificationState(push, owner.uid)).toBe('on');
-    expect(await phones()).toHaveLength(1);
-  }, 8000);
+    expect(phone.subscribed).toBe(false);
+    expect(await notificationState(push, owner.uid)).toBe('off');
+    expect(Date.now() - started).toBeLessThan(LIMITS.leaveMs + 1000);
+  }, 15_000);
 
-  it('is off even if the token outlives it', async () => {
+  it('is off even if the phone could not stop yet (it tries again later)', async () => {
     const { push } = fakePush();
     await turnOn(db, push, owner);
-    push.deleteToken.mockRejectedValueOnce(new Error('offline'));
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
     await turnOff(db, push, owner);
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
@@ -253,8 +246,6 @@ describe('forgetPhoneOnSignOut', () => {
   it('without internet: the phone itself stops receiving, and it does not take long', async () => {
     const { push, phone } = fakePush();
     await turnOn(db, push, owner);
-    // Firebase's own removal asks its server first
-    push.deleteToken.mockRejectedValue(new Error('offline'));
     await disableNetwork(db);
     const started = Date.now();
     try {
@@ -294,6 +285,22 @@ describe('forgetPhoneOnSignOut', () => {
     push.disconnect.mockClear();
     await finishForgetting(push);
     expect(push.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('a turn-off that answers late never stops notifications turned on meanwhile', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    let release!: () => void;
+    push.disconnect.mockImplementationOnce((stillWanted = () => true) => new Promise<void>((r) => {
+      release = () => { if (stillWanted()) phone.subscribed = false; r(); };
+    }));
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 50 });
+    await turnOn(db, push, owner);
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(phone.subscribed).toBe(true);
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(true);
   });
 
   it('turning notifications on again cancels what was left to do', async () => {

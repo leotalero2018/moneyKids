@@ -77,8 +77,13 @@ export function useNotificationRenewal(push: PushClient): void {
 export function useFinishForgetting(push: PushClient): void {
   useEffect(() => {
     const finish = () => { void finishForgetting(push); };
+    const back = () => { if (document.visibilityState === 'visible') finish(); };
     finish();
     window.addEventListener('online', finish);
-    return () => window.removeEventListener('online', finish);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.removeEventListener('online', finish);
+      document.removeEventListener('visibilitychange', back);
+    };
   }, [push]);
 }
