@@ -10,6 +10,8 @@ export function fakePush(over: {
     configured: true, supported: true, needsInstall: false,
     permission: 'default' as NotificationPermission, answer: 'granted' as NotificationPermission,
     token: 'tok1', ...over,
+    /** whether the browser still receives pushes */
+    subscribed: false,
   };
   const push = {
     configured: vi.fn(() => phone.configured),
@@ -17,8 +19,8 @@ export function fakePush(over: {
     needsInstall: vi.fn(() => phone.needsInstall),
     permission: vi.fn(() => phone.permission),
     requestPermission: vi.fn(async () => { phone.permission = phone.answer; return phone.answer; }),
-    getToken: vi.fn(async () => phone.token),
-    deleteToken: vi.fn(async () => undefined),
+    getToken: vi.fn(async () => { phone.subscribed = true; return phone.token; }),
+    disconnect: vi.fn(async (stillWanted: () => boolean) => { if (stillWanted()) phone.subscribed = false; }),
   } satisfies PushClient;
   return { phone, push };
 }

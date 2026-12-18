@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { disableNetwork, doc, enableNetwork, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
@@ -132,7 +132,7 @@ describe('the Ajustes card', () => {
     expect(await screen.findByRole('button', TURN_ON)).toBeInTheDocument();
   });
 
-  it('says a failed turn-off failed, and that it is still on', async () => {
+  it('turns off without internet too: the phone stops receiving', async () => {
     const fake = fakePush();
     await turnOn(db, fake.push, owner());
     settings(fake);
@@ -140,12 +140,13 @@ describe('the Ajustes card', () => {
     await disableNetwork(db);
     try {
       await userEvent.click(off);
-      expect(await screen.findByRole('alert')).toHaveTextContent(/no se pudo cambiar/i);
-      expect(screen.getByText(ON)).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText(ON)).toBeNull(), { timeout: 8000 });
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(fake.phone.subscribed).toBe(false);
     } finally {
       await enableNetwork(db);
     }
-  });
+  }, 15_000);
 
   it('renews the phone\'s token when opened', async () => {
     const fake = fakePush();

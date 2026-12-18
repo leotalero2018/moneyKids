@@ -10,7 +10,11 @@ export interface PushClient {
   permission(): NotificationPermission;
   requestPermission(): Promise<NotificationPermission>;
   getToken(): Promise<string>;
-  deleteToken(): Promise<void>;
+  /**
+   * Stops receiving without asking any server (Firebase's deleteToken fails
+   * offline). Does nothing once `stillWanted` says no: it may answer late.
+   */
+  disconnect(stillWanted: () => boolean): Promise<void>;
 }
 
 const vapidKey = import.meta.env.VITE_FB_VAPID_KEY as string | undefined;
@@ -55,8 +59,23 @@ export const webPush: PushClient = {
     if (!token) throw new Error('no push token');
     return token;
   },
-  deleteToken: async () => {
-    const { sdk, instance } = await messaging();
-    await sdk.deleteToken(instance);
+  disconnect: async (stillWanted) => {
+    if (!('serviceWorker' in navigator)) return;
+    // every worker of this app, not just the page's: whichever one holds the
+    // subscription must let go. Not `ready`, which never settles with none
+    let stuck = 0;
+    for (const registration of await navigator.serviceWorker.getRegistrations()) {
+      try {
+        const manager = registration.pushManager;
+        const subscription = await manager?.getSubscription();
+        if (!subscription) continue;
+        if (!stillWanted()) return;
+        const done = await subscription.unsubscribe();
+        if (stillWanted() && (!done || await manager.getSubscription())) stuck += 1;
+      } catch {
+        stuck += 1; // the others must still let go
+      }
+    }
+    if (stuck > 0) throw new Error('still subscribed');
   },
 };

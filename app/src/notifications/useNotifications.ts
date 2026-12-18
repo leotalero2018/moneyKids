@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useFirebase } from '../firebase/FirebaseContext.js';
 import { useSession } from '../session/SessionContext.js';
-import { notificationState, refresh, turnOff, turnOn, type NotificationState } from './notifications.js';
+import { finishForgetting, notificationState, refresh, turnOff, turnOn, type NotificationState } from './notifications.js';
 import type { PushClient } from './pushClient.js';
 
 const codeOf = (e: unknown): string => String((e as { code?: unknown } | null)?.code || 'unknown');
@@ -71,4 +71,19 @@ export function useNotificationRenewal(push: PushClient): void {
   useEffect(() => {
     if (uid && familyId) void refresh(db, push, { familyId, uid });
   }, [db, push, familyId, uid]);
+}
+
+/** For the whole app, kids' screens too: the adult it is about has already left. */
+export function useFinishForgetting(push: PushClient): void {
+  useEffect(() => {
+    const finish = () => { void finishForgetting(push); };
+    const back = () => { if (document.visibilityState === 'visible') finish(); };
+    finish();
+    window.addEventListener('online', finish);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.removeEventListener('online', finish);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [push]);
 }

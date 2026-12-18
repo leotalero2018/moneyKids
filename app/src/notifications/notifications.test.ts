@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { collection, deleteDoc, doc, disableNetwork, enableNetwork, getDocsFromServer, writeBatch } from 'firebase/firestore';
+import {
+  collection, deleteDoc, doc, disableNetwork, enableNetwork, getDocsFromServer, waitForPendingWrites, writeBatch,
+} from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { kv } from '../lib/storage.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { fakePush } from '../test/fakePush.js';
 import {
-  LIMITS, dismissPrompt, forgetPhoneOnSignOut, notificationState, promptDismissed, refresh, turnOff, turnOn,
+  LIMITS, dismissPrompt, finishForgetting, forgetPhoneOnSignOut, forgetStoppingForTests, notificationState, promptDismissed, refresh, turnOff, turnOn,
   type Owner,
 } from './notifications.js';
 
@@ -15,7 +17,8 @@ const phones = async () => (await getDocsFromServer(
   collection(db, `families/${familyId}/members/${owner.uid}/devices`))).docs;
 
 beforeEach(async () => {
-  for (const key of ['device', 'on', 'dismissed']) kv().removeItem(`mk.notify.${key}`);
+  for (const key of ['device', 'on', 'dismissed', 'drop']) kv().removeItem(`mk.notify.${key}`);
+  forgetStoppingForTests();
   await clearFirestoreData();
   await signInTestParent('notifyparent');
   const uid = auth.currentUser!.uid;
@@ -178,51 +181,72 @@ describe('refresh', () => {
 });
 
 describe('turnOff', () => {
-  it('removes the phone, then its token', async () => {
-    const { push } = fakePush();
+  it('stops the phone receiving and removes its record', async () => {
+    const { push, phone } = fakePush();
     await turnOn(db, push, owner);
     await turnOff(db, push, owner);
     expect(await phones()).toHaveLength(0);
-    expect(push.deleteToken).toHaveBeenCalledOnce();
+    expect(phone.subscribed).toBe(false);
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
 
-  it('does not wait forever for the phone to drop its token', async () => {
+  it('does not wait forever for the phone', async () => {
     const { push } = fakePush();
     await turnOn(db, push, owner);
-    push.deleteToken.mockReturnValueOnce(new Promise(() => {}));
-    await turnOff(db, push, owner, { ...LIMITS, dropMs: 50 });
+    push.disconnect.mockReturnValueOnce(new Promise(() => {}));
+    await turnOff(db, push, owner, { ...LIMITS, leaveMs: 50 });
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
 
-  it('stays on when the phone could not be removed', async () => {
+  it('without internet the phone still stops receiving, quickly', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    await disableNetwork(db);
+    const started = Date.now();
+    try {
+      await turnOff(db, push, owner);
+    } finally {
+      await enableNetwork(db);
+    }
+    expect(phone.subscribed).toBe(false);
+    expect(await notificationState(push, owner.uid)).toBe('off');
+    expect(Date.now() - started).toBeLessThan(LIMITS.leaveMs + 1000);
+  }, 15_000);
+
+  it('is off even if the phone could not stop yet (it tries again later)', async () => {
     const { push } = fakePush();
     await turnOn(db, push, owner);
-    // another family's path: the rules refuse the delete
-    await expect(turnOff(db, push, { ...owner, familyId: 'someone-else' })).rejects.toThrow();
-    expect(push.deleteToken).not.toHaveBeenCalled();
-    expect(await notificationState(push, owner.uid)).toBe('on');
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await turnOff(db, push, owner);
+    expect(await notificationState(push, owner.uid)).toBe('off');
   });
+});
 
-  it('says so when there is no internet, instead of waiting for it', async () => {
+describe('turnOff, what it leaves behind', () => {
+  it('offline it queues nothing to send later, when nobody may be signed in', async () => {
     const { push } = fakePush();
     await turnOn(db, push, owner);
     await disableNetwork(db);
     try {
-      await expect(turnOff(db, push, owner)).rejects.toThrow();
+      await turnOff(db, push, owner);
     } finally {
       await enableNetwork(db);
     }
-    expect(await notificationState(push, owner.uid)).toBe('on');
+    await waitForPendingWrites(db);
+    // still there: no delete was waiting in the queue to replay
     expect(await phones()).toHaveLength(1);
-  }, 8000);
+  }, 15_000);
 
-  it('is off even if the token outlives it', async () => {
+  it('a phone whose storage refuses writes can still sign out', async () => {
     const { push } = fakePush();
     await turnOn(db, push, owner);
-    push.deleteToken.mockRejectedValueOnce(new Error('offline'));
-    await turnOff(db, push, owner);
-    expect(await notificationState(push, owner.uid)).toBe('off');
+    const store = kv();
+    const setItem = vi.spyOn(store, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    try {
+      await expect(forgetPhoneOnSignOut(db, push, owner)).resolves.toBeUndefined();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });
 
@@ -244,17 +268,163 @@ describe('forgetPhoneOnSignOut', () => {
     expect(await notificationState(push, owner.uid)).toBe('off');
   });
 
-  it('leaves alone a phone that was never on, and never throws', async () => {
+  it('leaves alone a phone that was never on', async () => {
     const { push } = fakePush();
-    await expect(forgetPhoneOnSignOut(db, push, owner)).resolves.toBeUndefined();
+    await forgetPhoneOnSignOut(db, push, owner);
+    expect(push.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('without internet: the phone itself stops receiving, and it does not take long', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
     await disableNetwork(db);
+    const started = Date.now();
     try {
-      kv().setItem('mk.notify.on', owner.uid);
-      // offline: it gives up within the limit instead of blocking the sign-out
-      await expect(forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, saveMs: 50, dropMs: 50 }))
-        .resolves.toBeUndefined();
+      await forgetPhoneOnSignOut(db, push, owner);
     } finally {
       await enableNetwork(db);
     }
+    expect(phone.subscribed).toBe(false);
+    expect(await notificationState(push, owner.uid)).toBe('off');
+    expect(Date.now() - started).toBeLessThan(LIMITS.leaveMs + 1000);
+    // done: nothing is left for later
+    await finishForgetting(push);
+    expect(push.disconnect).toHaveBeenCalledOnce();
+  }, 15_000);
+
+  it('a server that never answers does not hold the sign-out', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 0 });
+    await vi.waitFor(() => expect(phone.subscribed).toBe(false));
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('not now'))],
+    ['never answers', () => new Promise<void>(() => {})],
+  ])('when the phone %s, it is tried again until it works', async (_name, answer) => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockImplementationOnce(answer);
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 300 });
+    expect(phone.subscribed).toBe(true);
+    forgetStoppingForTests(); // the next start: one stuck in this run is not piled on
+    push.disconnect.mockRejectedValueOnce(new Error('not yet'));
+    await finishForgetting(push, { ...LIMITS, leaveMs: 300 });
+    expect(phone.subscribed).toBe(true);
+    await finishForgetting(push, { ...LIMITS, leaveMs: 300 });
+    expect(phone.subscribed).toBe(false);
+    push.disconnect.mockClear();
+    await finishForgetting(push, { ...LIMITS, leaveMs: 300 });
+    expect(push.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('while a turn-off is stuck, turning on says so; once it ends, turning on stays on', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    let release!: () => void;
+    push.disconnect.mockImplementationOnce((stillWanted) => new Promise<void>((r) => {
+      release = () => { if (stillWanted()) phone.subscribed = false; r(); };
+    }));
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 50 });
+    await expect(turnOn(db, push, owner, { ...LIMITS, leaveMs: 50 })).rejects.toMatchObject({ code: 'phone-timeout' });
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await turnOn(db, push, owner)).toBe('on');
+    expect(phone.subscribed).toBe(true);
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(true);
+  });
+
+  it('turning on waits for a turn-off still finishing, so the new one stays', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    let release!: () => void;
+    // a real browser checks first and then unsubscribes: it cannot look again
+    push.disconnect.mockImplementationOnce(() => new Promise<void>((r) => {
+      release = () => { phone.subscribed = false; r(); };
+    }));
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 50 });
+    push.getToken.mockClear();
+    const on = turnOn(db, push, owner);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(push.getToken).not.toHaveBeenCalled();
+    release();
+    expect(await on).toBe('on');
+    expect(phone.subscribed).toBe(true);
+  });
+
+  it('turning on first finishes a turn-off left undone, so the old subscription is gone', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    expect(phone.subscribed).toBe(true);
+    const order: string[] = [];
+    push.disconnect.mockImplementationOnce(async () => { order.push('stop'); phone.subscribed = false; });
+    push.getToken.mockImplementationOnce(async () => { order.push('token'); phone.subscribed = true; return 'tok2'; });
+    expect(await turnOn(db, push, owner)).toBe('on');
+    expect(order).toEqual(['stop', 'token']);
+  });
+
+  it('when the phone still cannot let go, turning on says so instead of keeping the old one', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValue(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    push.getToken.mockClear();
+    await expect(turnOn(db, push, owner)).rejects.toMatchObject({ code: 'phone-timeout' });
+    expect(push.getToken).not.toHaveBeenCalled();
+    expect(await notificationState(push, owner.uid)).toBe('off');
+    push.disconnect.mockReset();
+  });
+
+  it('turning notifications on again cancels what was left to do', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    await turnOn(db, push, owner);
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(true);
+  });
+});
+
+describe('the pending turn-off mark', () => {
+  it('a new start reads what storage kept', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    expect(kv().getItem('mk.notify.drop')).not.toBeNull();
+    forgetStoppingForTests(); // as after a reload: memory is empty
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(false);
+    expect(kv().getItem('mk.notify.drop')).toBeNull();
+  });
+});
+
+describe('the pending turn-off mark, more', () => {
+  it('another tab clearing it is seen here', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    kv().removeItem('mk.notify.drop'); // the other tab finished it
+    push.getToken.mockClear();
+    expect(await turnOn(db, push, owner)).toBe('on');
+    expect(push.disconnect).toHaveBeenCalledOnce(); // nothing left to do here
+  });
+
+  it('a stuck one is not piled on by every return to the app', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockImplementation(() => new Promise<void>(() => {}));
+    const fast = { ...LIMITS, leaveMs: 20 };
+    await forgetPhoneOnSignOut(db, push, owner, fast);
+    await finishForgetting(push, fast);
+    await finishForgetting(push, fast);
+    expect(push.disconnect).toHaveBeenCalledOnce();
+    push.disconnect.mockReset();
   });
 });
