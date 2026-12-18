@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { collection, deleteDoc, doc, disableNetwork, enableNetwork, getDocsFromServer, writeBatch } from 'firebase/firestore';
+import {
+  collection, deleteDoc, doc, disableNetwork, enableNetwork, getDocsFromServer, waitForPendingWrites, writeBatch,
+} from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 import { kv } from '../lib/storage.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
@@ -220,6 +222,34 @@ describe('turnOff', () => {
   });
 });
 
+describe('turnOff, what it leaves behind', () => {
+  it('offline it queues nothing to send later, when nobody may be signed in', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    await disableNetwork(db);
+    try {
+      await turnOff(db, push, owner);
+    } finally {
+      await enableNetwork(db);
+    }
+    await waitForPendingWrites(db);
+    // still there: no delete was waiting in the queue to replay
+    expect(await phones()).toHaveLength(1);
+  }, 15_000);
+
+  it('a phone whose storage refuses writes can still sign out', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    const store = kv();
+    const setItem = vi.spyOn(store, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    try {
+      await expect(forgetPhoneOnSignOut(db, push, owner)).resolves.toBeUndefined();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+});
+
 describe('the inbox card', () => {
   it('stays dismissed', () => {
     expect(promptDismissed()).toBe(false);
@@ -356,5 +386,19 @@ describe('forgetPhoneOnSignOut', () => {
     await turnOn(db, push, owner);
     await finishForgetting(push);
     expect(phone.subscribed).toBe(true);
+  });
+});
+
+describe('the pending turn-off mark', () => {
+  it('a new start reads what storage kept', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    expect(kv().getItem('mk.notify.drop')).not.toBeNull();
+    forgetStoppingForTests(); // as after a reload: memory is empty
+    await finishForgetting(push);
+    expect(phone.subscribed).toBe(false);
+    expect(kv().getItem('mk.notify.drop')).toBeNull();
   });
 });

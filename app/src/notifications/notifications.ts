@@ -15,6 +15,27 @@ const ON_KEY = 'mk.notify.on';
 const DROP_KEY = 'mk.notify.drop';
 const DISMISSED_KEY = 'mk.notify.dismissed';
 
+/**
+ * The pending turn-off's mark. Kept in memory too: a phone that refuses
+ * storage writes must still be able to turn off and sign out. undefined means
+ * "not known in memory yet", so a new start reads what storage kept.
+ */
+let memoryMark: string | null | undefined;
+function readMark(): string | null {
+  if (memoryMark !== undefined) return memoryMark;
+  try { return kv().getItem(DROP_KEY); } catch { return null; }
+}
+function writeMark(mark: string | null): void {
+  memoryMark = mark;
+  try {
+    if (mark === null) kv().removeItem(DROP_KEY);
+    else kv().setItem(DROP_KEY, mark);
+  } catch { /* memory has it for this run */ }
+}
+/** a generation stamp, not a secret: older phones lack randomUUID */
+const newMark = (): string => (typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+
 const isOn = (uid: string): boolean => kv().getItem(ON_KEY) === uid;
 
 function deviceId(): string {
@@ -91,9 +112,9 @@ export async function turnOn(
   // is finished first: reusing that subscription would bring back the token
   // of the parent who left, with their record maybe still on the server.
   if (stopping) await within(stopping, limits.leaveMs, 'phone-timeout').catch(() => undefined);
-  const pending = kv().getItem(DROP_KEY);
+  const pending = readMark();
   if (pending !== null) await within(disconnect(push, pending), limits.leaveMs, 'phone-timeout').catch(() => undefined);
-  if (running > 0 || kv().getItem(DROP_KEY) !== null) throw new NotificationsTimeoutError('phone-timeout');
+  if (running > 0 || readMark() !== null) throw new NotificationsTimeoutError('phone-timeout');
   const token = await within(push.getToken(), limits.registerMs, 'phone-timeout');
   // marked on when the save lands, even after the limit: from then on the
   // server does notify this phone
@@ -115,9 +136,9 @@ export async function turnOff(
   // so nothing is left to replay after the sign-out
   // a fresh mark each time: work from an older turn-off that answers late
   // must neither stop a phone turned on since, nor clear this one's mark
-  const mark = crypto.randomUUID();
-  kv().setItem(DROP_KEY, mark);
-  kv().removeItem(ON_KEY);
+  const mark = newMark();
+  writeMark(mark);
+  try { kv().removeItem(ON_KEY); } catch { /* it reads as off only if this works */ }
   const [phone, record] = await Promise.allSettled([
     within(disconnect(push, mark), limits.leaveMs, 'phone-timeout'),
     within(remove(db, owner), limits.leaveMs, 'save-timeout'),
@@ -135,12 +156,12 @@ let running = 0;
 
 /** The phone's part. Its mark is cleared only if it is still the current one. */
 function disconnect(push: PushClient, mark: string): Promise<void> {
-  const wanted = () => kv().getItem(DROP_KEY) === mark;
+  const wanted = () => readMark() === mark;
   const run = (async () => {
     running += 1;
     try {
       await push.disconnect(wanted);
-      if (wanted()) kv().removeItem(DROP_KEY);
+      if (wanted()) writeMark(null);
     } finally {
       running -= 1;
     }
@@ -151,7 +172,7 @@ function disconnect(push: PushClient, mark: string): Promise<void> {
 }
 
 /** test seam: a phone that never answers would hold the next test's turn-on */
-export function forgetStoppingForTests(): void { stopping = null; running = 0; }
+export function forgetStoppingForTests(): void { stopping = null; running = 0; memoryMark = undefined; }
 
 /**
  * Signing out: this phone must stop getting this parent's pushes (on a kid's
@@ -160,8 +181,13 @@ export function forgetStoppingForTests(): void { stopping = null; running = 0; }
 export async function forgetPhoneOnSignOut(
   db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
 ): Promise<void> {
-  if (!isOn(owner.uid)) return;
-  await turnOff(db, push, owner, limits);
+  try {
+    if (!isOn(owner.uid)) return;
+    await turnOff(db, push, owner, limits);
+  } catch {
+    // nothing here may keep a parent from signing out
+    console.warn('could not turn notifications off at sign-out');
+  }
 }
 
 /**
@@ -172,7 +198,7 @@ export async function finishForgetting(push: PushClient, limits = LIMITS): Promi
   // start, online and focus can come together: let one that is running end,
   // and try again only if it is stuck
   if (stopping) await within(stopping, limits.leaveMs, 'phone-timeout').catch(() => undefined);
-  const mark = kv().getItem(DROP_KEY);
+  const mark = readMark();
   if (mark === null) return;
   await disconnect(push, mark).catch(() => undefined);
 }
