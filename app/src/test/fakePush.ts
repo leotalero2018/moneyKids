@@ -20,7 +20,7 @@ export function fakePush(over: {
     permission: vi.fn(() => phone.permission),
     requestPermission: vi.fn(async () => { phone.permission = phone.answer; return phone.answer; }),
     getToken: vi.fn(async () => { phone.subscribed = true; return phone.token; }),
-    disconnect: vi.fn(async (stillWanted: () => boolean = () => true) => { if (stillWanted()) phone.subscribed = false; }),
+    disconnect: vi.fn(async (stillWanted: () => boolean) => { if (stillWanted()) phone.subscribed = false; }),
   } satisfies PushClient;
   return { phone, push };
 }

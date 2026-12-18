@@ -5,7 +5,7 @@ import { kv } from '../lib/storage.js';
 import { clearFirestoreData, signInTestParent } from '../test/emulator.js';
 import { fakePush } from '../test/fakePush.js';
 import {
-  LIMITS, dismissPrompt, finishForgetting, forgetPhoneOnSignOut, notificationState, promptDismissed, refresh, turnOff, turnOn,
+  LIMITS, dismissPrompt, finishForgetting, forgetPhoneOnSignOut, forgetStoppingForTests, notificationState, promptDismissed, refresh, turnOff, turnOn,
   type Owner,
 } from './notifications.js';
 
@@ -16,6 +16,7 @@ const phones = async () => (await getDocsFromServer(
 
 beforeEach(async () => {
   for (const key of ['device', 'on', 'dismissed', 'drop']) kv().removeItem(`mk.notify.${key}`);
+  forgetStoppingForTests();
   await clearFirestoreData();
   await signInTestParent('notifyparent');
   const uid = auth.currentUser!.uid;
@@ -278,12 +279,12 @@ describe('forgetPhoneOnSignOut', () => {
     await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 300 });
     expect(phone.subscribed).toBe(true);
     push.disconnect.mockRejectedValueOnce(new Error('not yet'));
-    await finishForgetting(push);
+    await finishForgetting(push, { ...LIMITS, leaveMs: 300 });
     expect(phone.subscribed).toBe(true);
-    await finishForgetting(push);
+    await finishForgetting(push, { ...LIMITS, leaveMs: 300 });
     expect(phone.subscribed).toBe(false);
     push.disconnect.mockClear();
-    await finishForgetting(push);
+    await finishForgetting(push, { ...LIMITS, leaveMs: 300 });
     expect(push.disconnect).not.toHaveBeenCalled();
   });
 
@@ -300,6 +301,24 @@ describe('forgetPhoneOnSignOut', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(phone.subscribed).toBe(true);
     await finishForgetting(push);
+    expect(phone.subscribed).toBe(true);
+  });
+
+  it('turning on waits for a turn-off still finishing, so the new one stays', async () => {
+    const { push, phone } = fakePush();
+    await turnOn(db, push, owner);
+    let release!: () => void;
+    // a real browser checks first and then unsubscribes: it cannot look again
+    push.disconnect.mockImplementationOnce(() => new Promise<void>((r) => {
+      release = () => { phone.subscribed = false; r(); };
+    }));
+    await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 50 });
+    push.getToken.mockClear();
+    const on = turnOn(db, push, owner);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(push.getToken).not.toHaveBeenCalled();
+    release();
+    expect(await on).toBe('on');
     expect(phone.subscribed).toBe(true);
   });
 

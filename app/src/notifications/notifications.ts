@@ -87,6 +87,9 @@ export async function turnOn(
   const answer = await within(push.requestPermission(), limits.askMs, 'permission-timeout');
   if (answer !== 'granted') return notificationState(push, owner.uid);
   kv().removeItem(DROP_KEY); // wanted again: a late clean-up must not undo this
+  // a turn-off already unsubscribing cannot be stopped: let it finish first,
+  // or it would take away the subscription the new token rides on
+  await within(stopping ?? Promise.resolve(), limits.leaveMs, 'phone-timeout').catch(() => undefined);
   const token = await within(push.getToken(), limits.registerMs, 'phone-timeout');
   // marked on when the save lands, even after the limit: from then on the
   // server does notify this phone
@@ -104,25 +107,40 @@ export async function turnOn(
 export async function turnOff(
   db: Firestore, push: PushClient, owner: Owner, limits = LIMITS,
 ): Promise<void> {
+  // offline, remove() fails at its server read before any delete is queued,
+  // so nothing is left to replay after the sign-out
   // a fresh mark each time: work from an older turn-off that answers late
   // must neither stop a phone turned on since, nor clear this one's mark
   const mark = crypto.randomUUID();
   kv().setItem(DROP_KEY, mark);
   kv().removeItem(ON_KEY);
-  const [phone] = await Promise.allSettled([
+  const [phone, record] = await Promise.allSettled([
     within(disconnect(push, mark), limits.leaveMs, 'phone-timeout'),
     within(remove(db, owner), limits.leaveMs, 'save-timeout'),
   ]);
-  // the record failing is routine offline; the phone failing is retried
+  // the phone failing is retried. The record failing is routine offline, and
+  // the server drops it at the next bounce; a refusal is still worth seeing
   if (phone.status === 'rejected') console.warn('this phone did not stop receiving yet; it will try again');
+  if (record.status === 'rejected') console.warn('the phone record stays for now', (record.reason as { code?: string })?.code);
 }
 
+/** The phone's part in flight, if any: turning on waits for it (a few seconds at most). */
+let stopping: Promise<void> | null = null;
+
 /** The phone's part. Its mark is cleared only if it is still the current one. */
-async function disconnect(push: PushClient, mark: string): Promise<void> {
+function disconnect(push: PushClient, mark: string): Promise<void> {
   const wanted = () => kv().getItem(DROP_KEY) === mark;
-  await push.disconnect(wanted);
-  if (wanted()) kv().removeItem(DROP_KEY);
+  const run = (async () => {
+    await push.disconnect(wanted);
+    if (wanted()) kv().removeItem(DROP_KEY);
+  })();
+  const mine: Promise<void> = run.catch(() => undefined).finally(() => { if (stopping === mine) stopping = null; });
+  stopping = mine;
+  return run;
 }
+
+/** test seam: a phone that never answers would hold the next test's turn-on */
+export function forgetStoppingForTests(): void { stopping = null; }
 
 /**
  * Signing out: this phone must stop getting this parent's pushes (on a kid's
@@ -139,7 +157,10 @@ export async function forgetPhoneOnSignOut(
  * Finishes what a turn-off could not. Needs nobody signed in. Never throws:
  * the next start, a return to the app or the internet coming back tries again.
  */
-export async function finishForgetting(push: PushClient): Promise<void> {
+export async function finishForgetting(push: PushClient, limits = LIMITS): Promise<void> {
+  // start, online and focus can come together: let one that is running end,
+  // and try again only if it is stuck
+  if (stopping) await within(stopping, limits.leaveMs, 'phone-timeout').catch(() => undefined);
   const mark = kv().getItem(DROP_KEY);
   if (mark === null) return;
   await disconnect(push, mark).catch(() => undefined);
