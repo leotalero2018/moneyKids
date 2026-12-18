@@ -308,6 +308,7 @@ describe('forgetPhoneOnSignOut', () => {
     push.disconnect.mockImplementationOnce(answer);
     await forgetPhoneOnSignOut(db, push, owner, { ...LIMITS, leaveMs: 300 });
     expect(phone.subscribed).toBe(true);
+    forgetStoppingForTests(); // the next start: one stuck in this run is not piled on
     push.disconnect.mockRejectedValueOnce(new Error('not yet'));
     await finishForgetting(push, { ...LIMITS, leaveMs: 300 });
     expect(phone.subscribed).toBe(true);
@@ -400,5 +401,30 @@ describe('the pending turn-off mark', () => {
     await finishForgetting(push);
     expect(phone.subscribed).toBe(false);
     expect(kv().getItem('mk.notify.drop')).toBeNull();
+  });
+});
+
+describe('the pending turn-off mark, more', () => {
+  it('another tab clearing it is seen here', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockRejectedValueOnce(new Error('not now'));
+    await forgetPhoneOnSignOut(db, push, owner);
+    kv().removeItem('mk.notify.drop'); // the other tab finished it
+    push.getToken.mockClear();
+    expect(await turnOn(db, push, owner)).toBe('on');
+    expect(push.disconnect).toHaveBeenCalledOnce(); // nothing left to do here
+  });
+
+  it('a stuck one is not piled on by every return to the app', async () => {
+    const { push } = fakePush();
+    await turnOn(db, push, owner);
+    push.disconnect.mockImplementation(() => new Promise<void>(() => {}));
+    const fast = { ...LIMITS, leaveMs: 20 };
+    await forgetPhoneOnSignOut(db, push, owner, fast);
+    await finishForgetting(push, fast);
+    await finishForgetting(push, fast);
+    expect(push.disconnect).toHaveBeenCalledOnce();
+    push.disconnect.mockReset();
   });
 });

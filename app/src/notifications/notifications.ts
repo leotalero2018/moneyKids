@@ -16,24 +16,27 @@ const DROP_KEY = 'mk.notify.drop';
 const DISMISSED_KEY = 'mk.notify.dismissed';
 
 /**
- * The pending turn-off's mark. Kept in memory too: a phone that refuses
- * storage writes must still be able to turn off and sign out. undefined means
- * "not known in memory yet", so a new start reads what storage kept.
+ * The pending turn-off's mark. Storage first, so every tab sees the same one;
+ * memory only once storage refused, so such a phone can still turn off.
  */
-let memoryMark: string | null | undefined;
+let memoryMark: string | null = null;
+let storageRefused = false;
 function readMark(): string | null {
-  if (memoryMark !== undefined) return memoryMark;
-  try { return kv().getItem(DROP_KEY); } catch { return null; }
+  if (storageRefused) return memoryMark;
+  try { return kv().getItem(DROP_KEY); } catch { return memoryMark; }
 }
 function writeMark(mark: string | null): void {
   memoryMark = mark;
   try {
     if (mark === null) kv().removeItem(DROP_KEY);
     else kv().setItem(DROP_KEY, mark);
-  } catch { /* memory has it for this run */ }
+    storageRefused = false;
+  } catch {
+    storageRefused = true;
+  }
 }
 /** a generation stamp, not a secret: older phones lack randomUUID */
-const newMark = (): string => (typeof crypto.randomUUID === 'function'
+const newMark = (): string => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 const isOn = (uid: string): boolean => kv().getItem(ON_KEY) === uid;
@@ -73,7 +76,9 @@ async function save(db: Firestore, owner: Owner, token: string): Promise<void> {
 
 async function remove(db: Firestore, owner: Owner): Promise<void> {
   const ref = deviceRef(db, owner);
-  // offline, a delete waits for the network and never settles; this read fails
+  // Offline, a delete waits for the network and never settles; this read
+  // fails first. It must stay a SERVER read, before any write: a delete queued
+  // offline would replay after a sign-out, with nobody allowed to make it.
   if ((await getDocFromServer(ref)).exists()) await deleteDoc(ref);
 }
 
@@ -172,7 +177,7 @@ function disconnect(push: PushClient, mark: string): Promise<void> {
 }
 
 /** test seam: a phone that never answers would hold the next test's turn-on */
-export function forgetStoppingForTests(): void { stopping = null; running = 0; memoryMark = undefined; }
+export function forgetStoppingForTests(): void { stopping = null; running = 0; memoryMark = null; storageRefused = false; }
 
 /**
  * Signing out: this phone must stop getting this parent's pushes (on a kid's
@@ -198,6 +203,7 @@ export async function finishForgetting(push: PushClient, limits = LIMITS): Promi
   // start, online and focus can come together: let one that is running end,
   // and try again only if it is stuck
   if (stopping) await within(stopping, limits.leaveMs, 'phone-timeout').catch(() => undefined);
+  if (running > 0) return; // still stuck: one try at a time
   const mark = readMark();
   if (mark === null) return;
   await disconnect(push, mark).catch(() => undefined);
