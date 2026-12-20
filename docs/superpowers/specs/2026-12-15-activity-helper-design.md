@@ -51,7 +51,9 @@ conversation where the helper sent the kid to an adult.
   under-18 API guidance says personal data of children under 13 should not be
   processed without ZDR. `/v1/realtime` is ZDR-eligible, but ZDR needs prior
   approval from OpenAI. Parental consent alone does not satisfy this. Status:
-  not yet requested (an operational step, in `docs/voice-helper-production.md`).
+  no request or approval on record (an operational step, in
+  `docs/voice-helper-production.md`). **Decision (2026-12-15, product owner):**
+  the helper stays on for all ages while this is open; under-13s are not blocked.
 - The OpenAI key lives only in the Functions runtime as a Secret Manager secret
   (`OPENAI_API_KEY`), the project's first secret.
 - Existing app: React 18 + Vite PWA, Firebase v10 client, Functions v2 onCall,
@@ -168,9 +170,19 @@ conversation where the helper sent the kid to an adult.
   (my call): the helper's redirect line is fixed, so a turn containing it also
   counts even if the tool call was missed.
 - **The flag is set by the server**, not the phone: a Firestore trigger on
-  `helperSessions` writes `flagged: true` (and `flagReasons`) when any turn is a
-  `flag` turn or a helper turn contains the redirect line. Kids cannot write
+  each **created turn** (`helperSessions/{id}/turns/{turnId}`) writes
+  `flagged: true` (and `flagReasons`) on the session when that turn is a `flag`
+  turn or a helper turn contains the redirect line. Kids cannot write
   `flagged`/`flagReasons` (rules), and the trigger never unsets a flag.
+  - **No recursion:** it listens to turn creation only and writes only the
+    parent session document, so its own write never starts it again. It must not
+    be moved to a listener on `helperSessions/{id}`.
+  - **Idempotent:** Firestore may deliver an event more than once. The write is
+    `flagged: true` plus `arrayUnion(reason)`, so a repeat changes nothing, and
+    it never touches `seenByParentAt`, so a late repeat does not bring back a ⚠️
+    the parent already read.
+  - **Known gap:** the trigger does not retry, so a failed write loses that flag.
+    It is safe to turn retries on, because the write is idempotent.
 - Parent view: see "Progreso" below; plus a ⚠️ badge on the kid's card in Niños
   while that kid has a flagged conversation the parent hasn't opened
   (`seenByParentAt` set by a parent when they open it; parent-only field).
@@ -230,6 +242,13 @@ conversation where the helper sent the kid to an adult.
 - Rules: kid appends to own open session only; cannot rewrite or delete turns;
   cannot write after `endsBy + 2 min`; can set `invoiceId` once to own invoice;
   cannot touch `helperEnabled`; parent reads, sibling cannot.
+- Daily limit: starts sent at the same moment never pass it; exactly 20 minutes
+  can be booked; the day turns over at 05:00 UTC (midnight in Bogota).
+- Flag trigger: fires on created turns only; repeated and simultaneous delivery
+  leave one reason; a forged harmless turn cannot clear a flag.
+- Forged turns: a kid *can* write `flag` and `helper` turns in their own open
+  session (known limit, see Trust), never in a sibling's or an ended one.
+- Linking: for a repeated activity, each invoice gets only its own conversations.
 - App: "Ayúdame" hidden when off / visible when on; the sheet appends turns from
   mocked realtime events; sending an invoice links the sessions; InvoiceDetail
   shows the transcript; parent switch writes `helperEnabled`.

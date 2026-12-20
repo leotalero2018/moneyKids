@@ -116,6 +116,22 @@ describe('helper sessions', () => {
     await assertFails(updateDoc(doc(kdb, 'families/fam1/helperSessions/s1'), { flagged: true, invoiceId: 'inv1' }));
   });
 
+  // Known limit, pinned on purpose: the phone reports every turn, so the rules
+  // cannot tell a forged flag or helper line from a real one. If turns ever
+  // come from the server, the first two lines must become assertFails.
+  it("a kid can forge 'flag' and 'helper' turns, but only in their own open session", async () => {
+    const kdb = kidCtx(env, 'fam1', 'k1').firestore();
+    await assertSucceeds(setDoc(doc(kdb, 'families/fam1/helperSessions/s1/turns/t010'), turn({ who: 'flag', text: 'inventado' })));
+    await assertSucceeds(setDoc(doc(kdb, 'families/fam1/helperSessions/s1/turns/t011'), turn({ who: 'helper', text: 'inventado' })));
+    for (const who of ['flag', 'helper']) {
+      await assertFails(setDoc(doc(kdb, 'families/fam1/helperSessions/s2/turns/t012'), turn({ who }))); // sibling's
+      await assertFails(setDoc(doc(kdb, 'families/fam1/helperSessions/sOld/turns/t012'), turn({ who }))); // ended
+    }
+    // and what is written cannot be rewritten or removed
+    await assertFails(updateDoc(doc(kdb, 'families/fam1/helperSessions/s1/turns/t010'), { who: 'kid' }));
+    await assertFails(deleteDoc(doc(kdb, 'families/fam1/helperSessions/s1/turns/t010')));
+  });
+
   it('kid links invoiceId once to own invoice of the same activity', async () => {
     const kdb = kidCtx(env, 'fam1', 'k1').firestore();
     await assertSucceeds(updateDoc(doc(kdb, 'families/fam1/helperSessions/s1'), { invoiceId: 'inv1' }));

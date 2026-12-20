@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { HELPER_CONSENT_VERSION } from '@money-kids/shared';
+import { HELPER_CONSENT_VERSION, HELPER_DAILY_SESSIONS, HELPER_SESSION_SECONDS } from '@money-kids/shared';
 import { startHelperSessionCore, type HelperDeps } from './helperSession.js';
 
 let db: Firestore;
@@ -109,6 +109,39 @@ describe('startHelperSessionCore', () => {
     expect(await code(startHelperSessionCore(db, kidAuth, req, next))).toBe('ok');
     const sessions = await db.collection('families/fam1/helperSessions').get();
     expect(sessions.size).toBe(6); // 5 today + 1 tomorrow; the refused one wrote nothing
+  });
+
+  it('starts sent at the same moment never pass the daily limit', async () => {
+    const deps = makeDeps();
+    const results = await Promise.all(
+      Array.from({ length: HELPER_DAILY_SESSIONS + 3 }, () => code(startHelperSessionCore(db, kidAuth, req, deps))),
+    );
+    expect(results.filter((r) => r === 'ok')).toHaveLength(HELPER_DAILY_SESSIONS);
+    expect(results.filter((r) => r === 'resource-exhausted:daily-limit')).toHaveLength(3);
+    // a refused start writes no session and never asks OpenAI for a pass
+    expect((await db.collection('families/fam1/helperSessions').get()).size).toBe(HELPER_DAILY_SESSIONS);
+    expect(deps.mint).toHaveBeenCalledTimes(HELPER_DAILY_SESSIONS);
+    expect((await db.doc('families/fam1/helperUsage/k1_2026-12-15').get()).get('count')).toBe(HELPER_DAILY_SESSIONS);
+  }, 30_000);
+
+  it('books exactly 20 minutes a day: the start that reaches it is allowed, the next is not', async () => {
+    const deps = makeDeps();
+    const booked = async () => (await db.collection('families/fam1/helperSessions').get()).docs
+      .reduce((ms, d) => ms + d.get('endsBy').toMillis() - d.get('startedAt').toMillis(), 0) / 60_000;
+    for (let i = 0; i < HELPER_DAILY_SESSIONS - 1; i++) await startHelperSessionCore(db, kidAuth, req, deps);
+    expect(await booked()).toBe(20 - HELPER_SESSION_SECONDS / 60);
+    expect(await code(startHelperSessionCore(db, kidAuth, req, deps))).toBe('ok');
+    expect(await booked()).toBe(20);
+    expect(await code(startHelperSessionCore(db, kidAuth, req, deps))).toBe('resource-exhausted:daily-limit');
+    expect(await booked()).toBe(20);
+  });
+
+  it('the day turns over exactly at midnight in Bogota (05:00 UTC)', async () => {
+    const at = (iso: string) => ({ ...makeDeps(), now: () => new Date(iso) });
+    const lastMoment = at('2026-12-16T04:59:59.999Z');
+    for (let i = 0; i < HELPER_DAILY_SESSIONS; i++) await startHelperSessionCore(db, kidAuth, req, lastMoment);
+    expect(await code(startHelperSessionCore(db, kidAuth, req, lastMoment))).toBe('resource-exhausted:daily-limit');
+    expect(await code(startHelperSessionCore(db, kidAuth, req, at('2026-12-16T05:00:00.000Z')))).toBe('ok');
   });
 
   it('mint failure throws unavailable and keeps the session', async () => {

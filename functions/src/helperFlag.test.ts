@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { flagFromTurnCore } from './helperFlag.js';
+import { onHelperTurn } from './index.js';
 
 let db: Firestore;
 const REDIRECT = "Eso es importante, cuéntaselo a un adulto que te cuide";
@@ -59,8 +60,44 @@ describe('flagFromTurnCore', () => {
     expect(s.flagReasons).toEqual(['a', 'redirect']);
   });
 
+  it('the same turn delivered twice, even at once, leaves one reason', async () => {
+    // Firestore triggers are at-least-once
+    const turn = { who: 'flag', text: 'a' };
+    await Promise.all([flagFromTurnCore(db, 'fam1', 's1', turn), flagFromTurnCore(db, 'fam1', 's1', turn)]);
+    await flagFromTurnCore(db, 'fam1', 's1', turn);
+    expect(await read()).toEqual({ flagged: true, flagReasons: ['a'] });
+  });
+
+  it('a late redelivery does not mark a conversation the parent already read as unread', async () => {
+    const turn = { who: 'flag', text: 'a' };
+    await flagFromTurnCore(db, 'fam1', 's1', turn);
+    const seen = new Date('2026-12-15T16:00:00Z');
+    await db.doc('families/fam1/helperSessions/s1').update({ seenByParentAt: seen });
+    await flagFromTurnCore(db, 'fam1', 's1', turn);
+    expect((await read()).seenByParentAt.toDate()).toEqual(seen);
+  });
+
+  it('a forged harmless helper turn cannot clear a flag', async () => {
+    await flagFromTurnCore(db, 'fam1', 's1', { who: 'flag', text: 'a' });
+    await flagFromTurnCore(db, 'fam1', 's1', { who: 'helper', text: 'Todo bien' });
+    expect(await read()).toEqual({ flagged: true, flagReasons: ['a'] });
+  });
+
   it('does nothing when the session doc does not exist', async () => {
     expect(await flagFromTurnCore(db, 'fam1', 'nope', { who: 'flag', text: 'x' })).toBe(false);
     expect((await db.doc('families/fam1/helperSessions/nope').get()).exists).toBe(false);
+  });
+});
+
+describe('onHelperTurn trigger', () => {
+  // The trigger updates the session doc. Listening to turn creation only is
+  // what keeps that write from starting it again.
+  it('fires on a created turn, never on the session doc it writes', () => {
+    const trigger = (onHelperTurn as unknown as { __endpoint: { eventTrigger: {
+      eventType: string; eventFilterPathPatterns?: Record<string, string>;
+    } } }).__endpoint.eventTrigger;
+    expect(trigger.eventType).toBe('google.cloud.firestore.document.v1.created');
+    expect(trigger.eventFilterPathPatterns?.document)
+      .toBe('families/{familyId}/helperSessions/{sessionId}/turns/{turnId}');
   });
 });

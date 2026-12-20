@@ -40,7 +40,7 @@ No audio is stored. Only the text of each turn is saved (500 characters at most,
      ```
      These are one-time: once the bindings exist, later deploys do not need to add them.
    - **`scripts/check-prod-iam.sh` does NOT check any of this.** Do not read a passing run as proof that the secret or these bindings are in place.
-5. **Zero Data Retention for kids under 13. Not done yet.** OpenAI's under-18 API guidance says not to process personal data of children under 13 without ZDR in place. `/v1/realtime` is ZDR-eligible, but only OpenAI can enable it, after approving a request for the Money Kids OpenAI project. Until it is approved, a parent turning the helper on for a kid under 13 sends that kid's voice to OpenAI without ZDR. Parental consent does not replace this.
+5. **Zero Data Retention for kids under 13. Not done yet.** OpenAI's under-18 API guidance says not to process personal data of children under 13 without ZDR in place. `/v1/realtime` is ZDR-eligible, but only OpenAI can enable it, after approving a request for the Money Kids OpenAI project. Until it is approved, a parent turning the helper on for a kid under 13 sends that kid's voice to OpenAI without ZDR. Parental consent does not replace this. Decision (2026-12-15, product owner): the helper stays on for all ages meanwhile.
 6. **Kiwi legal review of the consent text** for children under 13 (COPPA and Colombian data protection law). The text is `helper.consent` in `app/src/i18n/es.json` and `en.json`. If the wording changes, bump `HELPER_CONSENT_VERSION` so every parent is asked again.
 7. **Manual check on real phones**, one Android and one iPhone:
    - talk to the helper and get an answer;
